@@ -1,0 +1,25 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor and operating system
+.DS_Store
+.idea/
+.vscode/
+
+# Common build artifacts and dependencies
+node_modules/
+dist/
+build/
+coverage/
+target/
+.gradle/
+.venv/
+__pycache__/
+*.pyc
+*.log
+backend/src/generated/
+*.tsbuildinfo

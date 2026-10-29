@@ -1,0 +1,14 @@
+schema: spec-driven
+
+context: |
+  Viết artifact bằng tiếng Việt. FulfillOps là một monorepo với đúng một
+  frontend, một backend modular monolith và một PostgreSQL cho mỗi môi trường.
+  Feature phải mở rộng khung chung, không tự tạo ứng dụng hay database riêng.
+
+rules:
+  proposal:
+    - Nêu rõ phần ngoài phạm vi và giữ nội dung ngắn.
+  design:
+    - Chỉ ghi quyết định cần để các module tích hợp nhất quán.
+  tasks:
+    - Mỗi task phải nêu đường dẫn hoặc phạm vi sửa và cách kiểm tra.

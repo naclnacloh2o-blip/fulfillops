@@ -1,4 +1,82 @@
 services:
+  frontend:
+    build: .
+    command: npm run dev --workspace=@fulfillops/frontend -- --host 0.0.0.0 --strictPort
+    environment:
+      VITE_API_TARGET: http://backend:3000
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync
+          path: ./frontend/src
+          target: /app/frontend/src
+        - action: sync
+          path: ./frontend/index.html
+          target: /app/frontend/index.html
+        - action: rebuild
+          path: ./frontend/vite.config.ts
+        - action: rebuild
+          path: ./frontend/tsconfig.json
+        - action: rebuild
+          path: ./frontend/package.json
+        - action: rebuild
+          path: ./backend/package.json
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./package-lock.json
+        - action: rebuild
+          path: ./Dockerfile
+
+  backend:
+    build: .
+    command: npm run dev:backend
+    environment:
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fulfillops}:${POSTGRES_PASSWORD:-fulfillops_local}@postgres:5432/${POSTGRES_DB:-fulfillops}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+    develop:
+      watch:
+        - action: sync
+          path: ./backend/src
+          target: /app/backend/src
+          ignore:
+            - generated/
+        - action: rebuild
+          path: ./backend/prisma
+        - action: rebuild
+          path: ./backend/prisma.config.ts
+        - action: rebuild
+          path: ./backend/nest-cli.json
+        - action: rebuild
+          path: ./backend/tsconfig.json
+        - action: rebuild
+          path: ./backend/tsconfig.build.json
+        - action: rebuild
+          path: ./backend/package.json
+        - action: rebuild
+          path: ./frontend/package.json
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./package-lock.json
+        - action: rebuild
+          path: ./Dockerfile
+
   postgres:
     image: postgres:17-alpine
     environment:

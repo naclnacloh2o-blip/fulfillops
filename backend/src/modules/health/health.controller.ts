@@ -5,8 +5,10 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { DatabaseService } from "../../database/database.service";
+import { Public } from "../auth/auth.decorators";
 
 @Controller("health")
+@Public()
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);
 

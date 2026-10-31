@@ -6,7 +6,12 @@
     "dev": "nest start --watch",
     "build": "nest build",
     "check": "tsc --noEmit",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:seed": "node prisma/seed.cjs",
+    "test:auth": "npm run build && node --test test/auth-security.test.cjs",
+    "test:auth:integration": "node --test test/auth-api.integration.test.cjs",
+    "test:database": "node --test test/database.integration.test.cjs"
   },
   "dependencies": {
     "@nestjs/common": "12.3.2",

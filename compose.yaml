@@ -38,6 +38,10 @@ services:
     environment:
       HOST: 0.0.0.0
       DATABASE_URL: postgresql://${POSTGRES_USER:-fulfillops}:${POSTGRES_PASSWORD:-fulfillops_local}@postgres:5432/${POSTGRES_DB:-fulfillops}
+      AUTH_CSRF_SECRET: ${AUTH_CSRF_SECRET:-}
+      AUTH_ALLOWED_ORIGINS: ${AUTH_ALLOWED_ORIGINS:-http://localhost:5173}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      FULFILLOPS_DEMO_PASSWORD: ${FULFILLOPS_DEMO_PASSWORD:-FulfillOps-Demo-2026!}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

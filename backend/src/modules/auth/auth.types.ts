@@ -1,0 +1,24 @@
+export const USER_ROLES = ["COORDINATOR", "WAREHOUSE_STAFF", "DRIVER"] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
+
+export interface AuthenticatedSession {
+  sessionId: string;
+  expiresAt: Date;
+  user: { id: string; username: string; role: UserRole };
+}
+
+export interface AuthRequest {
+  method: string;
+  headers: Record<string, string | string[] | undefined>;
+  auth?: AuthenticatedSession;
+}
+
+export interface CookieResponse {
+  append(name: string, value: string | readonly string[]): void;
+}
+
+export interface AuthResponse {
+  user: AuthenticatedSession["user"];
+  session_expires_at: string;
+}

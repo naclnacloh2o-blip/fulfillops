@@ -1,0 +1,4 @@
+order_code,recipient_name,delivery_address,product_code,quantity
+dh001,Khach hang mau A,Dia chi gia dinh 1,sp001,6
+dh001,Khach hang mau A,Dia chi gia dinh 1,sp002,2
+dh002,Khach hang mau B,Dia chi gia dinh 2,sp001,4

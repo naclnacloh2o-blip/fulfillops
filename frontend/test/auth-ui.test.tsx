@@ -1,0 +1,156 @@
+import { JSDOM } from "jsdom";
+import { test, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import React from "react";
+
+const nativeFetch = globalThis.fetch;
+const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+  url: "http://localhost:5173/",
+});
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  location: dom.window.location,
+  Event: dom.window.Event,
+  DOMException: dom.window.DOMException,
+});
+Object.defineProperty(globalThis, "navigator", {
+  value: dom.window.navigator,
+  configurable: true,
+});
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+const { render, screen, fireEvent, cleanup, waitFor } =
+  await import("@testing-library/react");
+const { App } = await import("../src/app/App");
+const session = {
+  user: { id: "demo", username: "driver01", role: "DRIVER" },
+  session_expires_at: "2099-01-01T00:00:00.000Z",
+};
+const json = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+  document.cookie = "fulfillops_csrf=; Max-Age=0; path=/";
+});
+
+test("giao diện login → workspace đúng role → logout với CSRF", async () => {
+  let logoutCsrf: string | null = null;
+  globalThis.fetch = async (input, init) => {
+    const path = String(input);
+    if (path === "/api/auth/me")
+      return json({ code: "AUTHENTICATION_REQUIRED" }, 401);
+    if (path === "/api/auth/login") {
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        username: "driver01",
+        password: "demo",
+      });
+      document.cookie = "fulfillops_csrf=test-csrf; path=/";
+      return json(session);
+    }
+    if (path === "/api/auth/logout") {
+      logoutCsrf = new Headers(init?.headers).get("X-CSRF-Token");
+      return new Response(null, { status: 204 });
+    }
+    throw new Error(`unexpected request ${path}`);
+  };
+  render(<App />);
+  const user = await screen.findByLabelText("Tên đăng nhập");
+  fireEvent.change(user, { target: { value: "driver01" } });
+  fireEvent.change(screen.getByLabelText("Mật khẩu"), {
+    target: { value: "demo" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /đăng nhập/i }));
+  assert.ok(await screen.findByText(/Xin chào, driver01/));
+  assert.ok(screen.getAllByText("Tài xế").length);
+  assert.equal(screen.queryByRole("link", { name: /kho & tồn kho/i }), null);
+  fireEvent.click(screen.getByRole("link", { name: /đơn hàng/i }));
+  assert.ok(await screen.findByText(/chức năng này đang được phát triển/i));
+  fireEvent.click(screen.getByRole("button", { name: /đăng xuất/i }));
+  assert.ok(await screen.findByLabelText("Tên đăng nhập"));
+  assert.equal(logoutCsrf, "test-csrf");
+});
+
+test("khôi phục phiên qua me khi tải lại và hiển thị lỗi kết nối", async () => {
+  globalThis.fetch = async () => json(session);
+  render(<App />);
+  assert.ok(await screen.findByText(/Xin chào, driver01/));
+  cleanup();
+  globalThis.fetch = async () => {
+    throw new Error("offline");
+  };
+  render(<App />);
+  await waitFor(() => assert.ok(screen.getByText("Chưa thể kết nối")));
+  assert.ok(screen.getByRole("button", { name: /thử lại/i }));
+});
+
+test(
+  "React DOM kết nối Vite → NestJS → PostgreSQL với ba role",
+  { skip: !process.env.AUTH_UI_REAL_BASE_URL },
+  async () => {
+    const base = process.env.AUTH_UI_REAL_BASE_URL!;
+    if (!/^http:\/\/(localhost|127\.0\.0\.1):[0-9]+$/.test(base))
+      throw new Error("Chỉ được test trên server local.");
+    const browserUrl = "http://localhost:5173";
+    const cookieJar = dom.cookieJar;
+    globalThis.fetch = async (input, init) => {
+      const path = String(input);
+      const headers = new Headers(init?.headers);
+      const cookie = cookieJar.getCookieStringSync(browserUrl);
+      if (cookie) headers.set("cookie", cookie);
+      if ((init?.method ?? "GET").toUpperCase() !== "GET")
+        headers.set("origin", browserUrl);
+      const result = await nativeFetch(`${base}${path}`, { ...init, headers });
+      for (const setCookie of result.headers.getSetCookie())
+        cookieJar.setCookieSync(setCookie, browserUrl);
+      return result;
+    };
+    for (const [username, roleLabel] of [
+      ["coordinator01", "Điều phối viên"],
+      ["warehouse01", "Nhân viên kho"],
+      ["driver01", "Tài xế"],
+    ]) {
+      render(<App />);
+      fireEvent.change(await screen.findByLabelText("Tên đăng nhập"), {
+        target: { value: username },
+      });
+      fireEvent.change(screen.getByLabelText("Mật khẩu"), {
+        target: {
+          value:
+            process.env.FULFILLOPS_DEMO_PASSWORD || "FulfillOps-Demo-2026!",
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /đăng nhập/i }));
+      assert.ok(
+        await screen.findByText(
+          new RegExp(`Xin chào, ${username}`),
+          {},
+          { timeout: 10000 },
+        ),
+      );
+      assert.ok(screen.getAllByText(roleLabel).length > 0);
+      cleanup();
+      render(<App />);
+      assert.ok(
+        await screen.findByText(
+          new RegExp(`Xin chào, ${username}`),
+          {},
+          { timeout: 10000 },
+        ),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /đăng xuất/i }));
+      assert.ok(
+        await screen.findByLabelText("Tên đăng nhập", {}, { timeout: 10000 }),
+      );
+      cleanup();
+      window.history.replaceState(null, "", "/");
+    }
+    globalThis.fetch = nativeFetch;
+  },
+);

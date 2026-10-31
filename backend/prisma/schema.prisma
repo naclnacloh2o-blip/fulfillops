@@ -8,4 +8,137 @@ datasource db {
   provider = "postgresql"
 }
 
-// Các model nghiệp vụ chỉ được thêm sau khi thiết kế database được duyệt.
+enum UserRole {
+  COORDINATOR
+  WAREHOUSE_STAFF
+  DRIVER
+
+  @@map("user_role")
+}
+
+enum ProductUnit {
+  cai
+  hop
+  thung
+  chai
+  tui
+  goi
+
+  @@map("product_unit")
+}
+
+enum OrderStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+
+  @@map("order_status")
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  username     String    @unique @db.VarChar(50)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  role         UserRole
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sessions     Session[]
+  orders       Order[]   @relation("OrderCreatedBy")
+
+  @@map("users")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Product {
+  id                  String      @id @default(uuid()) @db.Uuid
+  productCode         String      @unique @map("product_code") @db.VarChar(50)
+  name                String      @db.VarChar(200)
+  unit                ProductUnit
+  currentUnitPriceVnd BigInt      @map("current_unit_price_vnd") @db.BigInt
+  unitWeightKg        Decimal?    @map("unit_weight_kg") @db.Decimal(9, 3)
+  active              Boolean     @default(true)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  inventories         Inventory[]
+  orderItems          OrderItem[]
+
+  @@map("products")
+}
+
+model Warehouse {
+  id            String      @id @default(uuid()) @db.Uuid
+  warehouseCode String      @unique @map("warehouse_code") @db.VarChar(50)
+  name          String      @db.VarChar(200)
+  address       String      @db.VarChar(500)
+  active        Boolean     @default(true)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  inventories   Inventory[]
+
+  @@map("warehouses")
+}
+
+model Inventory {
+  id          String    @id @default(uuid()) @db.Uuid
+  warehouseId String    @map("warehouse_id") @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  quantity    Int
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([warehouseId, productId])
+  @@index([productId])
+  @@map("inventories")
+}
+
+model Order {
+  id              String      @id @default(uuid()) @db.Uuid
+  orderCode       String      @unique @map("order_code") @db.VarChar(50)
+  recipientName   String      @map("recipient_name") @db.VarChar(200)
+  deliveryAddress String      @map("delivery_address") @db.VarChar(500)
+  status          OrderStatus @default(DRAFT)
+  createdById     String      @map("created_by") @db.Uuid
+  confirmedAt     DateTime?   @map("confirmed_at") @db.Timestamptz(3)
+  cancelledAt     DateTime?   @map("cancelled_at") @db.Timestamptz(3)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       User        @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  items           OrderItem[]
+
+  @@index([createdById])
+  @@index([status, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                   String      @id @default(uuid()) @db.Uuid
+  orderId              String      @map("order_id") @db.Uuid
+  productId            String      @map("product_id") @db.Uuid
+  quantity             Int
+  productCodeSnapshot  String      @map("product_code_snapshot") @db.VarChar(50)
+  productNameSnapshot  String      @map("product_name_snapshot") @db.VarChar(200)
+  unitSnapshot         ProductUnit @map("unit_snapshot")
+  unitPriceVndSnapshot BigInt      @map("unit_price_vnd_snapshot") @db.BigInt
+  unitWeightKgSnapshot Decimal?    @map("unit_weight_kg_snapshot") @db.Decimal(9, 3)
+  order                Order       @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  product              Product     @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([orderId, productId])
+  @@index([productId])
+  @@map("order_items")
+}

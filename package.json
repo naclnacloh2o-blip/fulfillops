@@ -2,16 +2,29 @@
   "name": "fulfillops",
   "version": "0.1.0",
   "private": true,
-  "workspaces": ["frontend", "backend"],
-  "engines": { "node": ">=24 <25 || >=26 <27" },
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "engines": {
+    "node": ">=24 <25 || >=26 <27"
+  },
   "scripts": {
     "setup": "npm run prisma:generate --workspace=@fulfillops/backend",
     "dev:frontend": "npm run dev --workspace=@fulfillops/frontend",
     "dev:backend": "npm run dev --workspace=@fulfillops/backend",
     "check": "npm run check --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "lint": "eslint frontend/src backend/src --max-warnings=0"
   },
   "devDependencies": {
-    "@fission-ai/openspec": "1.15.0"
+    "@fission-ai/openspec": "1.15.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@typescript-eslint/parser": "^8.72.1",
+    "eslint": "^10.14.0",
+    "jsdom": "^30.1.3",
+    "prettier": "^3.9.10",
+    "tsx": "^4.23.15"
   }
 }

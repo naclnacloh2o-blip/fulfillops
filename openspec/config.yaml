@@ -4,6 +4,11 @@ context: |
   Viết artifact bằng tiếng Việt. FulfillOps là một monorepo với đúng một
   frontend, một backend modular monolith và một PostgreSQL cho mỗi môi trường.
   Feature phải mở rộng khung chung, không tự tạo ứng dụng hay database riêng.
+  Nội dung do AI tạo phải được con người đọc, hiểu, review và kiểm thử. AI không
+  tự đổi mục tiêu đã duyệt, schema hoặc API dùng chung khi chưa có TV1 phê duyệt;
+  khi spec thiếu hoặc mâu thuẫn phải nêu ra thay vì âm thầm sửa. Không đưa secret,
+  dữ liệu cá nhân thật hoặc cấu hình môi trường thật vào artifact, prompt hay mã.
+  Đây là quy ước làm việc của nhóm, không phải cơ chế GitHub/CI tự động chặn.
 
 rules:
   proposal:

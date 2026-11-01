@@ -46,7 +46,7 @@ Kho MUST có mã duy nhất sau chuẩn hóa, tên và một trường địa ch
 - **THEN** hệ thống từ chối và nêu trường cần sửa
 
 ### Requirement: Ngừng hoạt động thay vì xóa dữ liệu đã phát sinh
-Sprint 1 MUST không cung cấp xóa cứng Product/Warehouse, kể cả đối tượng chưa được sử dụng; coordinator SHALL có thể chuyển active=false. Đối tượng inactive MUST không được dùng cho thao tác mới nhưng dữ liệu cũ vẫn đọc được.
+Sprint 1 MUST không cung cấp xóa cứng Product/Warehouse, kể cả đối tượng chưa được sử dụng; coordinator SHALL có thể chuyển active=false. Product inactive MUST không được thêm vào đơn mới hoặc tăng quantity đã đặt; dữ liệu cũ vẫn đọc được và đơn đã xác nhận vẫn được tiếp tục xử lý. Quy tắc ghi tồn cho Product/Warehouse inactive nằm trong spec tồn kho.
 
 #### Scenario: Ngừng sản phẩm đã có trong đơn
 - **WHEN** coordinator ngừng hoạt động sản phẩm đã được dùng

@@ -35,6 +35,10 @@ Mỗi lần kiểm tra MUST tính từ OrderItem/Inventory hiện tại và tr�
 - **WHEN** dữ liệu thay đổi rồi kiểm tra lại
 - **THEN** hệ thống trả kết quả mới
 
+#### Scenario: Kiểm tra đơn cancelled
+- **WHEN** Coordinator hoặc Warehouse kiểm tra availability của đơn `CANCELLED`
+- **THEN** hệ thống tính kết quả tham khảo từ snapshot/tồn hiện tại mà không khôi phục đơn, đổi trạng thái hoặc thay đổi tồn
+
 ### Requirement: Không thay đổi tồn hoặc ghép kho
 Availability MUST không reserve, allocate, decrement hoặc cộng nhiều kho thành phương án đáp ứng.
 

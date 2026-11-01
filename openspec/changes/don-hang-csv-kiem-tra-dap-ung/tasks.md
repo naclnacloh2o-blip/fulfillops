@@ -3,13 +3,14 @@
 ## 1. Đồng bộ contract và migration
 
 - [ ] 1.1 Đối chiếu ERD/API/CSV mẫu, projection role và error envelope với ba spec; TV1 xác nhận không còn tài liệu hai-file mâu thuẫn.
-- [ ] 1.2 Phối hợp TV1 trong một migration nghiệp vụ đầu dùng chung cho các change; kiểm tra Order/OrderItem, UUID, unique, FK, quantity, status và snapshot trên database sạch. Không tự tạo migration đầu riêng.
+- [ ] 1.2 Đối chiếu migration đầu đã có với Order/OrderItem, UUID, unique, FK, quantity, status và snapshot trên database sạch; nếu cần thay đổi, phối hợp TV1 review migration tiếp theo.
 
 ## 2. Quản lý đơn
 
 - [ ] 2.1 Thêm module/validator đơn dùng chung; test mã, address, item, duplicate và product active.
-- [ ] 2.2 Thực hiện transitions DRAFT/CONFIRMED/CANCELLED và snapshot; test sửa quantity giữ giá, add/replace lấy snapshot mới, cancelled chỉ đọc.
-- [ ] 2.3 Áp dụng projection Coordinator/Warehouse/Driver và UI chung; test không lộ recipient/address/price cho Warehouse/Driver.
+- [ ] 2.2 Thực hiện transitions DRAFT/CONFIRMED/CANCELLED và snapshot; test sửa quantity giữ giá, add/replace lấy snapshot mới, cancelled chỉ đọc nhưng vẫn có availability tham khảo.
+- [ ] 2.3 Test Product inactive không được dùng khi tạo đơn mới hoặc tăng quantity; confirmed cũ giữ snapshot và tiếp tục xử lý. Chưa triển khai việc thêm Product inactive vào đơn đã tồn tại, giảm quantity hoặc hành vi xác nhận/sửa DRAFT chứa Product vừa inactive trước khi TV1 chốt.
+- [ ] 2.4 Áp dụng projection Coordinator/Warehouse/Driver và UI chung; test không lộ recipient/address/price cho Warehouse/Driver.
 
 ## 3. Một file CSV
 

@@ -3,7 +3,7 @@
 ## 1. Contract và migration
 
 - [ ] 1.1 Đối chiếu ERD/API với unit cố định, VND, kg nullable/giới hạn, address và active; TV1 xác nhận không còn contract mâu thuẫn.
-- [ ] 1.2 Phối hợp TV1 trong một migration nghiệp vụ đầu dùng chung cho các change; kiểm tra Product/Warehouse/Inventory, UUID, unique, FK và check constraint trên database sạch. Không tự tạo migration đầu riêng.
+- [ ] 1.2 Đối chiếu migration đầu đã có với Product/Warehouse/Inventory, UUID, unique, FK và check constraint trên database sạch. Nếu cần thay đổi, phối hợp TV1 review migration chung; không tạo lại migration đầu.
 - [ ] 1.3 Thêm seed giả chạy lặp an toàn với đủ ENOUGH/SHORTAGE/UNKNOWN; không chứa secret/dữ liệu thật.
 
 ## 2. Backend/frontend

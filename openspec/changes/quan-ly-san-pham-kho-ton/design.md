@@ -16,7 +16,7 @@ Prisma/PostgreSQL hiện chưa có model nghiệp vụ. Catalog và inventory ph
 2. Mã nghiệp vụ được trim/lowercase ở biên và database vẫn có unique để chống race.
 3. Product có tên, `unit` thuộc đúng sáu giá trị `cai`, `hop`, `thung`, `chai`, `tui`, `goi` (API dùng giá trị ổn định; UI hiển thị tiếng Việt), giá bán VND nguyên không âm, khối lượng kg nullable. Nếu có, khối lượng > 0, <= 100.000 và tối đa ba chữ số thập phân.
 4. Warehouse có tên và địa chỉ bắt buộc sau trim, tối đa 500 ký tự.
-5. Product/Warehouse có `active`. Sprint 1 không cung cấp xóa cứng, kể cả đối tượng chưa sử dụng; inactive vẫn hiển thị qua snapshot/dữ liệu cũ, không dùng cho thao tác mới. Kho inactive không tham gia availability mới.
+5. Product/Warehouse có `active`. Sprint 1 không cung cấp xóa cứng, kể cả đối tượng chưa sử dụng; inactive vẫn hiển thị qua snapshot/dữ liệu cũ, không thêm sản phẩm inactive vào đơn mới hoặc tăng quantity đã đặt; đơn đã xác nhận vẫn giữ thông tin để tiếp tục xử lý. Kho inactive không tham gia availability mới.
 6. Inventory quantity là số nguyên không âm. Thiếu row biểu diễn unknown; không tạo tự động row `0` cho mọi cặp.
 7. Coordinator ghi/đọc catalog và tồn; Warehouse đọc; Driver không gọi API catalog/tồn. Driver nhận tên/mã hàng cần thiết qua projection đơn.
 8. Module orders dùng service nội bộ đã định kiểu, không tự duy trì bản sao catalog/tồn hoặc truy cập đường vòng.
@@ -31,7 +31,7 @@ Prisma/PostgreSQL hiện chưa có model nghiệp vụ. Catalog và inventory ph
 
 ## Migration Plan
 
-1. Đồng bộ ERD/API, sau đó TV1 tạo migration đầu; TV3/TV4 góp ý.
+1. Đối chiếu ERD/API với migration đầu đã có; TV1 review các thay đổi schema/migration tiếp theo, TV3/TV4 góp ý.
 2. Test migration trên database sạch, constraint tiền/khối lượng/quantity/address và unique/FK.
 3. Thêm seed giả chạy lặp, backend/frontend và contract tests.
 4. Chỉ merge khi database sạch/đã seed đều chạy và quyền ba role đúng.

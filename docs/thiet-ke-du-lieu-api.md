@@ -190,6 +190,8 @@ Không lưu số loại sản phẩm hoặc tổng tiền thành cột; API tín
 - CSV luôn tạo `DRAFT`.
 - Sửa `CONFIRMED` hợp lệ vẫn giữ `CONFIRMED`; availability cũ không còn hiệu lực.
 - `CANCELLED` là terminal: chỉ xem, không sửa, xác nhận lại, phục hồi hoặc xóa cứng.
+- Availability của `CANCELLED` vẫn được tính từ snapshot dòng đơn và Inventory hiện tại để tham khảo; không khôi phục đơn, không reserve/decrement tồn và không đổi trạng thái.
+- Product inactive không được dùng khi tạo đơn mới hoặc dùng để tăng quantity của dòng hiện hữu. Đơn đã `CONFIRMED` trước khi Product chuyển inactive vẫn giữ snapshot và tiếp tục được chuẩn bị/giao. Việc thêm Product inactive vào đơn đã tồn tại, giảm quantity và các thao tác với `DRAFT` chứa Product vừa inactive còn chờ TV1 xác nhận tại mục 12.
 - Sprint 1 không xóa cứng Product/Warehouse; dùng `active = false`, kể cả bản ghi chưa phát sinh liên kết.
 
 ### 3.7. Availability
@@ -538,11 +540,11 @@ Coordinator nhận projection đầy đủ; Warehouse staff/Driver nhận projec
 }
 ```
 
-Product đã có trước PATCH giữ snapshot, product mới nhận snapshot hiện tại, product bị bỏ bị xóa khỏi đơn. `items: []` sai. Sửa CONFIRMED giữ status/`confirmed_at`; CANCELLED trả `409 ORDER_STATE_CONFLICT`. Cách xử lý dòng sản phẩm cũ đã inactive khi sửa/xác nhận là điểm nghiệp vụ chưa chốt tại mục 12, không tự suy. `200` trả Coordinator projection; lỗi product/duplicate/validation như POST, thêm `404 ORDER_NOT_FOUND`.
+Product đã có trước PATCH giữ snapshot, product mới nhận snapshot hiện tại, product bị bỏ bị xóa khỏi đơn. `items: []` sai. Sửa CONFIRMED giữ status/`confirmed_at`; CANCELLED trả `409 ORDER_STATE_CONFLICT`. Không được tăng quantity của dòng đang tham chiếu Product đã inactive. Đơn đã `CONFIRMED` trước lúc Product inactive vẫn giữ snapshot và tiếp tục được chuẩn bị/giao; API không được làm mất dòng lịch sử đó. Việc thêm Product inactive vào đơn đã tồn tại, giảm quantity hoặc sửa/xác nhận đơn `DRAFT` chứa Product vừa inactive vẫn là điểm cần TV1 quyết định tại mục 12; không suy rộng quy tắc tạo đơn mới sang PATCH. `200` trả Coordinator projection; lỗi trùng product và validation theo POST, thêm `404 ORDER_NOT_FOUND`. Mã lỗi cho các trường hợp inactive còn mở sẽ xác định sau khi TV1 chốt; không áp dụng máy móc lỗi của POST cho PATCH.
 
 - `POST /api/orders/:id/confirm`: không body. Chỉ DRAFT chuyển CONFIRMED, đặt `confirmed_at`, trả `200` projection. CONFIRMED/CANCELLED trả `409 ORDER_STATE_CONFLICT`; đơn không hợp lệ trả `422 ORDER_NOT_CONFIRMABLE`.
 - `POST /api/orders/:id/cancel`: không body. DRAFT/CONFIRMED chuyển CANCELLED, đặt `cancelled_at`, trả `200` projection; không trừ/hoàn tồn. CANCELLED trả `409 ORDER_STATE_CONFLICT`.
-- `GET /api/orders/:id/availability`: không body/query. Với đơn không CANCELLED, `200`:
+- `GET /api/orders/:id/availability`: không body/query. Với đơn ở mọi trạng thái, kể cả `CANCELLED`, `200`:
 
 ```json
 {
@@ -576,7 +578,7 @@ Product đã có trước PATCH giữ snapshot, product mới nhận snapshot hi
 }
 ```
 
-Chỉ kho active; sắp theo warehouse code, item theo product code snapshot. Với `ENOUGH`, `shortage_quantity` là `0`; `SHORTAGE` là số nguyên dương bằng nhu cầu trừ tồn; `UNKNOWN` có `available_quantity` và `shortage_quantity` là `null`. Driver nhận `403`; lỗi `404 ORDER_NOT_FOUND`. **Hành vi với order CANCELLED chưa được nghiệp vụ chốt; implementation không được tự chọn response.**
+Chỉ kho active; sắp theo warehouse code, item theo product code snapshot. Với `ENOUGH`, `shortage_quantity` là `0`; `SHORTAGE` là số nguyên dương bằng nhu cầu trừ tồn; `UNKNOWN` có `available_quantity` và `shortage_quantity` là `null`. Với order `CANCELLED`, kết quả vẫn tính từ snapshot/tồn hiện tại nhưng chỉ để tham khảo: `reservation_created` luôn `false`, không khôi phục đơn, không đổi trạng thái và không thay đổi tồn. Driver nhận `403`; lỗi `404 ORDER_NOT_FOUND`.
 
 ### 7.4. CSV import — TV4
 
@@ -689,8 +691,10 @@ Contract đã khóa pagination, JSON VND, partial update, projection, giới h�
 
 ### 12.1. Cần quyết định nghiệp vụ
 
-- Availability đối với order `CANCELLED`: trả kết quả từ snapshot/tồn hiện tại hay từ chối; chưa được tự chọn.
-- Product trong đơn nháp/đơn đã xác nhận sau đó bị inactive: có cho giữ dòng cũ, sửa quantity hoặc xác nhận đơn nháp hay không; chưa được tự chọn.
+- Product trong đơn `DRAFT` sau đó bị inactive: cần TV1 xác nhận có cho giữ hay phải bỏ/thay dòng, có được giảm quantity, sửa thông tin khác và xác nhận đơn hay không.
+- Thêm Product inactive vào một đơn đã tồn tại (khác với tạo đơn mới) chưa được chốt. Trong lúc chưa chốt, implementation không được tự chọn hành vi hoặc suy rộng quy tắc của `POST /api/orders` sang PATCH.
+
+Đã chốt: availability của `CANCELLED` vẫn tính để tham khảo; đơn `CONFIRMED` cũ giữ snapshot và tiếp tục xử lý khi Product chuyển inactive; Product inactive không được dùng để tạo đơn mới và không được tăng quantity của dòng tham chiếu Product inactive.
 
 ### 12.2. Đã có phương án kỹ thuật nhưng chưa đủ bằng chứng môi trường
 

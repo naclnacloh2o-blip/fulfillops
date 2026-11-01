@@ -38,6 +38,10 @@ Order mới SHALL là `DRAFT`; Coordinator SHALL confirm thành `CONFIRMED`, s�
 - **WHEN** coordinator sửa đơn `CONFIRMED` bằng dữ liệu hợp lệ
 - **THEN** hệ thống lưu, giữ `CONFIRMED` và yêu cầu availability được tính lại
 
+#### Scenario: Product của confirmed chuyển inactive
+- **WHEN** Product trong đơn `CONFIRMED` chuyển inactive sau khi đơn đã được xác nhận
+- **THEN** hệ thống giữ snapshot/dòng đơn để tiếp tục chuẩn bị và giao, không làm mất thông tin đơn cũ
+
 #### Scenario: Sửa cancelled
 - **WHEN** coordinator cố sửa hoặc phục hồi đơn `CANCELLED`
 - **THEN** hệ thống từ chối và giữ nguyên đơn
@@ -52,6 +56,14 @@ OrderItem MUST giữ product code/name/unit, giá bán nguyên VND và nullable 
 #### Scenario: Thêm hoặc đổi sản phẩm
 - **WHEN** coordinator thêm Product mới vào đơn hoặc đổi Product bằng xóa/thêm
 - **THEN** item mới nhận snapshot catalog hiện tại của Product mới
+
+#### Scenario: Tạo đơn mới với Product inactive
+- **WHEN** coordinator tạo đơn mới có Product inactive
+- **THEN** hệ thống từ chối và không tạo Order hoặc OrderItem
+
+#### Scenario: Tăng quantity của Product inactive
+- **WHEN** coordinator tăng quantity của dòng hiện hữu sau khi Product chuyển inactive
+- **THEN** hệ thống từ chối và giữ quantity cũ, bất kể đơn đang `DRAFT` hay `CONFIRMED`
 
 ### Requirement: Projection theo vai trò
 Coordinator SHALL xem dữ liệu đầy đủ. Warehouse/Driver SHALL nhận `id` kỹ thuật, order code/status, `item_type_count` được tính từ các dòng, và item product code/name/quantity/unit; MUST không nhận recipient, address hoặc price. Danh sách có tổng số đơn theo bộ lọc cho cả ba vai trò.

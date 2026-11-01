@@ -34,7 +34,7 @@ Quy tắc đã duyệt:
 - Khối lượng dùng kg, có thể để trống. Nếu nhập phải lớn hơn `0`, tối đa `100.000 kg` và tối đa ba chữ số sau dấu thập phân; không dùng `0` thay cho chưa biết.
 - Địa chỉ kho và địa chỉ giao là một trường văn bản bắt buộc, bỏ khoảng trắng ngoài, không rỗng, tối đa 500 ký tự.
 - Số lượng tồn là số nguyên không âm; số lượng đặt là số nguyên dương.
-- Sprint 1 không cung cấp xóa cứng sản phẩm/kho, kể cả khi chưa sử dụng; người điều phối có thể ngừng hoạt động. Sản phẩm inactive không được thêm vào đơn mới; kho inactive không tham gia kết quả đáp ứng mới. Dữ liệu lịch sử vẫn đọc được.
+- Sprint 1 không cung cấp xóa cứng sản phẩm/kho, kể cả khi chưa sử dụng; người điều phối có thể ngừng hoạt động. Sản phẩm inactive không được thêm vào đơn mới hoặc dùng để tăng số lượng đã đặt. Đơn đã `CONFIRMED` trước khi sản phẩm chuyển inactive vẫn giữ nguyên snapshot và tiếp tục được chuẩn bị/giao; không làm mất thông tin lịch sử. Kho inactive không tham gia kết quả đáp ứng mới.
 
 ## 3. Ma trận quyền Sprint 1
 
@@ -77,6 +77,8 @@ DRAFT --xác nhận--> CONFIRMED
 - Đơn thiếu hàng vẫn có thể được người điều phối xác nhận; xác nhận không giữ hoặc trừ tồn.
 - Đơn `CONFIRMED` được sửa hợp lệ và vẫn giữ `CONFIRMED`; sau sửa phải tính lại availability khi xem.
 - Đơn `CANCELLED` chỉ được xem; không sửa, phục hồi hoặc xóa cứng.
+- Đơn `CANCELLED` vẫn được kiểm tra availability từ snapshot của đơn và tồn hiện tại để tham khảo. Thao tác này không khôi phục đơn, không giữ/trừ tồn và không làm thay đổi trạng thái.
+- Cách xử lý đơn `DRAFT` đã chứa sản phẩm vừa chuyển inactive vẫn cần TV1 xác nhận: giữ/buộc bỏ dòng, giảm quantity, sửa thông tin khác hoặc xác nhận đơn. Việc thêm Product inactive vào một đơn đã tồn tại cũng chưa được chốt. Implementation không được tự chọn các hành vi này; quy tắc đã chốt chỉ cấm dùng Product inactive khi tạo đơn mới và cấm tăng quantity của dòng đã có.
 
 ## 6. Kiểm tra khả năng đáp ứng
 
@@ -87,6 +89,8 @@ Với từng kho hoạt động và từng dòng đơn:
 - `UNKNOWN`: chưa có bản ghi tồn; không tự coi là `0`.
 
 Kết luận kho là `ENOUGH` khi mọi dòng đủ; `SHORTAGE` khi có ít nhất một dòng thiếu, kể cả khi dòng khác chưa có dữ liệu; `UNKNOWN` khi không có dòng thiếu nhưng còn dòng chưa có dữ liệu. Chi tiết luôn nêu cả dòng thiếu và dòng chưa có dữ liệu. Kết quả tính lại từ tồn hiện tại và không phải cam kết giữ hàng.
+
+Quy tắc này áp dụng cả khi đơn đã `CANCELLED`: kết quả chỉ để tham khảo từ snapshot/tồn hiện tại, không thay đổi đơn hoặc tồn.
 
 ## 7. Nhập đơn bằng một file CSV
 

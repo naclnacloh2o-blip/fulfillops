@@ -11,7 +11,7 @@
 - Kho có địa chỉ bắt buộc dạng văn bản tối đa 500 ký tự.
 - Một bản ghi tồn hiện tại duy nhất cho mỗi cặp sản phẩm–kho; số lượng nguyên không âm; thiếu bản ghi là unknown, khác `0`.
 - Người điều phối được ghi catalog/tồn; nhân viên kho được đọc; tài xế không đọc catalog hoặc tồn độc lập với đơn.
-- Kho/sản phẩm inactive vẫn đọc được trong dữ liệu cũ, nhưng không dùng cho thao tác mới; kho inactive không tham gia availability mới.
+- Kho/sản phẩm inactive vẫn đọc được trong dữ liệu cũ, nhưng không thêm sản phẩm inactive vào đơn mới hoặc tăng quantity đã đặt; đơn đã xác nhận vẫn giữ thông tin để tiếp tục xử lý; kho inactive không tham gia availability mới.
 - Ngoài phạm vi: ledger nhập/xuất/điều chỉnh, lô/hạn dùng, reservation, allocation và quy đổi đơn vị.
 
 ## Capabilities
@@ -27,4 +27,4 @@ Không có.
 
 ## Impact
 
-Đặc tả đã đồng bộ theo quyết định TV1, chưa phải implementation. Thay đổi dự kiến tác động các model `Product`, `Warehouse`, `Inventory` trong Prisma chung, module/feature catalog–inventory, seed giả và API phân quyền. TV1 là owner migration đầu; không tạo migration từ proposal này khi ERD/API chung chưa được đồng bộ xong.
+Đặc tả đã đồng bộ theo quyết định TV1, chưa phải implementation. Thay đổi dự kiến tác động các model `Product`, `Warehouse`, `Inventory` trong Prisma chung, module/feature catalog–inventory, seed giả và API phân quyền. Migration đầu đã có; mọi thay đổi schema/migration sau đó cần TV1 review và đồng bộ ERD/API.

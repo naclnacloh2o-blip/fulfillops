@@ -14,8 +14,8 @@ Ghi commit, hệ điều hành, dữ liệu và kết quả cho mỗi lần ch�
 | T03 | Sản phẩm/kho active và inactive | Xem/tạo/sửa theo quyền; mã chuẩn hóa và duy nhất; không có thao tác xóa cứng kể cả dữ liệu chưa dùng; không thêm sản phẩm inactive vào đơn mới. |
 | T04 | Tồn 0, tồn âm, thiếu bản ghi, trùng cặp | 0 là dữ liệu đã biết; số âm/trùng cặp bị từ chối; thiếu bản ghi là chưa có dữ liệu, không mặc định bằng 0. |
 | T05 | Đơn có nhiều dòng, mã trùng, sản phẩm trùng, số lượng sai | Một đơn liên kết nhiều dòng; báo lỗi mã trùng, sản phẩm lặp trong cùng đơn và số lượng không hợp lệ; không tự gộp. |
-| T06 | Đơn nháp → xác nhận → sửa hoặc hủy | Sửa `CONFIRMED` vẫn giữ trạng thái; `CANCELLED` chỉ xem, không sửa/phục hồi/xóa; không trừ/giữ hàng. |
-| T07 | Snapshot và dữ liệu sản phẩm | Giữ mã/tên/đơn vị/giá/khối lượng; sửa quantity giữ snapshot, thêm sản phẩm lấy snapshot mới; inactive không dùng cho thao tác mới. |
+| T06 | Đơn nháp → xác nhận → sửa hoặc hủy | Sửa `CONFIRMED` vẫn giữ trạng thái; `CANCELLED` chỉ đọc và có thể kiểm tra availability tham khảo, không sửa/phục hồi/xóa, không trừ/giữ hàng. |
+| T07 | Snapshot và dữ liệu sản phẩm | Giữ mã/tên/đơn vị/giá/khối lượng; inactive không thêm vào đơn mới hoặc tăng quantity; đơn đã CONFIRMED vẫn giữ thông tin để tiếp tục xử lý. DRAFT chứa sản phẩm vừa inactive chờ TV1 chốt chi tiết. |
 | T08 | CSV một file hợp lệ | Năm cột đúng/đủ, thứ tự linh hoạt; nhóm dòng cùng mã thành đơn nháp; transaction tạo đúng số đơn/dòng; không có preview riêng. |
 | T09 | CSV sai | Thử cột thừa/thiếu/trùng, thông tin cùng đơn lệch, trùng cặp order-product, mã đơn DB trùng, product sai, quantity sai, UTF-8/BOM, vượt 5 MiB/5.000 bản ghi CSV logic; không lưu gì; trả tối đa 100 lỗi đầu theo dòng/cột/lý do. |
 | T10 | Kho đủ, thiếu và chưa có bản ghi | Thiếu đã biết ưu tiên kết luận `SHORTAGE`, vẫn nêu dòng `UNKNOWN`; nếu không có thiếu nhưng có missing thì `UNKNOWN`; availability chỉ coordinator/warehouse xem. |
@@ -25,7 +25,7 @@ Ghi commit, hệ điều hành, dữ liệu và kết quả cho mỗi lần ch�
 | T14 | Tồn của một cặp chưa khai báo | Lọc sản phẩm tồn tại tại kho chưa khai báo trả `inventory_status=UNKNOWN`, không tự tạo quantity 0; product hoặc warehouse inactive không được ghi tồn. |
 | T15 | Origin, CSRF và phiên | Login thiếu/sai Origin bị chặn; request ghi thiếu/sai token hoặc token thuộc phiên khác bị chặn; logout chỉ thu hồi phiên hiện tại. |
 
-**Tự động hóa đề xuất:** kiểm tra validation, tính đáp ứng và CSV; công cụ test/việc bổ sung dependency phải được TV1 quyết định khi triển khai. `npm run check` và `npm run build` đã có, nhưng chúng không thay thế kiểm thử nghiệp vụ. Chưa có CI/test runner nghiệp vụ được xác nhận.
+**Tự động hóa đề xuất:** kiểm tra validation, tính đáp ứng và CSV; công cụ test/việc bổ sung dependency phải được TV1 quyết định khi triển khai. `npm run check` và `npm run build` đã có, nhưng chúng không thay thế kiểm thử nghiệp vụ. Hiện có các script test auth/frontend; chưa có test runner nghiệp vụ product/order hoặc CI được xác nhận.
 
 ## Kịch bản trình bày — 8 bước
 

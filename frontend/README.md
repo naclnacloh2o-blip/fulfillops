@@ -17,13 +17,13 @@ npm run build --workspace=@fulfillops/frontend
 
 Đọc [phân công](../docs/phan-cong.md), [nghiệp vụ](../docs/nghiep-vu-sprint-1.md), [API contract](../docs/thiet-ke-du-lieu-api.md) và OpenSpec liên quan. Đặt code trong `src/features/<feature>/`; nối màn hình và route có kiểm tra vai trò trong `src/app/App.tsx`, thay đúng placeholder đang phát triển. Dùng request client chung, không tạo app hay API client riêng. Backend vẫn phải kiểm tra quyền kể cả khi frontend ẩn điều hướng. Mock chỉ được dùng để phát triển/test, không chứng minh tích hợp.
 
-Chưa kiểm thử giao diện bằng trình duyệt thực tế hoặc trên Windows trong môi trường hiện tại; cần kiểm tra tiếp trước demo.
+Trước khi demo, kiểm tra lại giao diện trên trình duyệt và hệ điều hành sẽ sử dụng.
 
 Test UI dùng React Testing Library và JSDOM. Để test DOM qua API/PostgreSQL thật, khi Vite và backend demo đã chạy, đặt `AUTH_UI_REAL_BASE_URL=http://127.0.0.1:5173` rồi chạy `npm run test:ui --workspace=@fulfillops/frontend`. Test dùng cookie jar mô phỏng, không thay thế kiểm thử Chrome.
 
 ## Lưu ý cho Windows PowerShell
 
-Windows hiện là **NOT TESTED**; [README gốc](../README.md#windows-1011-powershell--not-tested) là quy trình chạy chính. Khi chạy frontend trên host, thực hiện lệnh từ thư mục gốc repository, không tạo `package.json` hay app React riêng:
+[README gốc](../README.md#bắt-đầu) hướng dẫn cách chạy dự án trên Windows và macOS. Khi chạy frontend trên host, thực hiện lệnh từ thư mục gốc repository, không tạo `package.json` hay app React riêng:
 
 ```powershell
 npm ci

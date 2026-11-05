@@ -29,7 +29,7 @@ Với PostgreSQL test riêng đã migrate/seed, có thể chạy `AUTH_TEST_DATA
 
 ## Lưu ý cho Windows PowerShell
 
-Windows hiện là **NOT TESTED**; [README gốc](../README.md#windows-1011-powershell--not-tested) hướng dẫn Docker Desktop/WSL 2, migration, seed và đăng nhập ba role. Các lệnh Prisma và npm không phụ thuộc Bash, nhưng phải chạy từ thư mục gốc repository để backend nạp đúng `.env` ở root.
+[README gốc](../README.md#bắt-đầu) hướng dẫn Docker Desktop/WSL 2, migration, seed và đăng nhập ba role. Các lệnh Prisma và npm không phụ thuộc Bash, nhưng phải chạy từ thư mục gốc repository để backend nạp đúng `.env` ở root.
 
 Chạy backend trên Windows host:
 

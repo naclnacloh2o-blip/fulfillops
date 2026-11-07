@@ -1,6 +1,7 @@
 import { Injectable, ConflictException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
 
 @Injectable()
 export class ProductsService {
@@ -37,5 +38,38 @@ export class ProductsService {
       orderBy: [{ product_code: 'asc' }, { id: 'asc' }],
     });
     return { items };
+  }
+  async findOne(id: string) {
+    const product = await this.db.product.findUnique({ where: { id } });
+    if (!product) {
+      throw new NotFoundException({
+        code: 'PRODUCT_NOT_FOUND',
+        message: 'Không tìm thấy sản phẩm',
+      });
+    }
+    return product;
+  }
+
+  async update(id: string, dto: UpdateProductDto) {
+    await this.findOne(id); // Kiểm tra xem sản phẩm có tồn tại không
+
+    // Nếu có yêu cầu đổi mã sản phẩm, phải kiểm tra xem mã mới có bị trùng không
+    if (dto.product_code) {
+      const existing = await this.db.product.findUnique({
+        where: { product_code: dto.product_code },
+      });
+      if (existing && existing.id !== id) {
+        throw new ConflictException({
+          code: 'PRODUCT_CODE_DUPLICATE',
+          message: 'Mã sản phẩm đã tồn tại',
+          details: [{ field: 'product_code', reason: 'duplicate' }]
+        });
+      }
+    }
+
+    return this.db.product.update({
+      where: { id },
+      data: dto as any,
+    });
   }
 }

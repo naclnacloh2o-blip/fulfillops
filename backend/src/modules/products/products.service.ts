@@ -1,4 +1,4 @@
-import { Injectable, ConflictException } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -8,9 +8,9 @@ export class ProductsService {
   constructor(private db: DatabaseService) {}
 
   async create(dto: CreateProductDto) {
-    // Kiểm tra mã sản phẩm đã tồn tại chưa
+    // 1. Kiểm tra mã sản phẩm đã tồn tại chưa (dùng productCode)
     const existing = await this.db.product.findUnique({
-      where: { product_code: dto.product_code },
+      where: { productCode: dto.product_code },
     });
     
     if (existing) {
@@ -21,24 +21,38 @@ export class ProductsService {
       });
     }
 
-    return this.db.product.create({
+    // 2. Tạo sản phẩm mới (map từ snake_case sang camelCase)
+    const product = await this.db.product.create({
       data: {
-        product_code: dto.product_code,
+        productCode: dto.product_code,
         name: dto.name,
         unit: dto.unit as any, 
-        current_unit_price_vnd: dto.current_unit_price_vnd,
-        unit_weight_kg: dto.unit_weight_kg,
+        currentUnitPriceVnd: BigInt(dto.current_unit_price_vnd),
+        unitWeightKg: dto.unit_weight_kg,
         active: true,
       },
     });
+
+    // Ép kiểu BigInt thành String để tránh lỗi JSON khi trả kết quả về
+    return {
+      ...product,
+      currentUnitPriceVnd: product.currentUnitPriceVnd ? product.currentUnitPriceVnd.toString() : null,
+    };
   }
 
   async findAll() {
     const items = await this.db.product.findMany({
-      orderBy: [{ product_code: 'asc' }, { id: 'asc' }],
+      orderBy: [{ productCode: 'asc' }, { id: 'asc' }],
     });
-    return { items };
+    
+    return { 
+      items: items.map(item => ({
+        ...item,
+        currentUnitPriceVnd: item.currentUnitPriceVnd ? item.currentUnitPriceVnd.toString() : null,
+      }))
+    };
   }
+
   async findOne(id: string) {
     const product = await this.db.product.findUnique({ where: { id } });
     if (!product) {
@@ -47,16 +61,20 @@ export class ProductsService {
         message: 'Không tìm thấy sản phẩm',
       });
     }
-    return product;
+    
+    return {
+      ...product,
+      currentUnitPriceVnd: product.currentUnitPriceVnd ? product.currentUnitPriceVnd.toString() : null,
+    };
   }
 
   async update(id: string, dto: UpdateProductDto) {
     await this.findOne(id); // Kiểm tra xem sản phẩm có tồn tại không
 
-    // Nếu có yêu cầu đổi mã sản phẩm, phải kiểm tra xem mã mới có bị trùng không
+    // Nếu có yêu cầu đổi mã, kiểm tra xem mã mới có trùng với sản phẩm khác không
     if (dto.product_code) {
       const existing = await this.db.product.findUnique({
-        where: { product_code: dto.product_code },
+        where: { productCode: dto.product_code },
       });
       if (existing && existing.id !== id) {
         throw new ConflictException({
@@ -67,9 +85,25 @@ export class ProductsService {
       }
     }
 
-    return this.db.product.update({
+    // Khởi tạo object để map dữ liệu cập nhật
+    const updateData: any = {};
+    if (dto.product_code !== undefined) updateData.productCode = dto.product_code;
+    if (dto.name !== undefined) updateData.name = dto.name;
+    if (dto.unit !== undefined) updateData.unit = dto.unit;
+    if (dto.unit_weight_kg !== undefined) updateData.unitWeightKg = dto.unit_weight_kg;
+    if (dto.active !== undefined) updateData.active = dto.active;
+    if (dto.current_unit_price_vnd !== undefined) {
+      updateData.currentUnitPriceVnd = dto.current_unit_price_vnd ? BigInt(dto.current_unit_price_vnd) : null;
+    }
+
+    const updatedProduct = await this.db.product.update({
       where: { id },
-      data: dto as any,
+      data: updateData,
     });
+
+    return {
+      ...updatedProduct,
+      currentUnitPriceVnd: updatedProduct.currentUnitPriceVnd ? updatedProduct.currentUnitPriceVnd.toString() : null,
+    };
   }
 }

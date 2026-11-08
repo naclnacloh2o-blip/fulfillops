@@ -6,6 +6,7 @@ import React, {
   type MouseEvent,
 } from "react";
 import { authApi, type Role, type Session } from "../features/auth/auth-api";
+import { OrdersPage } from "../features/orders/OrdersPage";
 import { ApiError } from "../shared/api/client";
 
 const roleNames: Record<Role, string> = {
@@ -435,6 +436,15 @@ function Workspace({
                 </p>
               </div>
             </>
+           ) : path === "/orders" && currentFeature ? (
+        <OrdersPage
+          role={session.user.role}
+          onNavigateImports={
+            session.user.role === "COORDINATOR"
+              ? () => navigate("/imports")
+              : undefined
+          }
+        />
           ) : (
             <section className="connection-box">
               <span className="eyebrow pink">

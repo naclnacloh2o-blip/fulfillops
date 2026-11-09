@@ -3,10 +3,16 @@ import { DatabaseService } from "../../database/database.service";
 import { apiError } from "../auth/api-error";
 import { UserRole } from "../auth/auth.types";
 import {
+  decodeAndValidateCsvGroups,
+  throwCsvValidationFailed,
+} from "./csv-import.parser";
+import {
   projectOrderDetail,
   projectOrderListItem,
 } from "./orders.projection";
 import {
+  CsvImportSuccessResponse,
+  CsvRowErrorDetail,
   OrderDetailResponse,
   OrderListItemResponse,
   OrderRecord,
@@ -15,6 +21,7 @@ import {
 } from "./orders.types";
 import {
   assertUuid,
+  CODE_PATTERN,
   validateCreateOrderBody,
   validateListOrdersQuery,
   validateUpdateOrderBody,
@@ -38,6 +45,8 @@ const ORDER_INCLUDE_SORTED_ITEMS = {
 @Injectable()
 export class OrdersService {
   constructor(private readonly database: DatabaseService) {}
+
+  // 1. GET /api/orders/suggest-code 
   async suggestCode(): Promise<{ order_code: string }> {
     const now = new Date();
     const vnTime = new Date(now.getTime() + 7 * 60 * 60 * 1000);
@@ -64,6 +73,7 @@ export class OrdersService {
     return { order_code: `${prefix}${padded}` };
   }
 
+  // 2. POST /api/orders 
   async createOrder(
     userId: string,
     rawBody: unknown,
@@ -153,6 +163,7 @@ export class OrdersService {
     }
   }
 
+  // 3. GET /api/orders 
   async listOrders(
     role: UserRole,
     rawQuery: Record<string, unknown>,
@@ -216,6 +227,7 @@ export class OrdersService {
     };
   }
 
+  // 4. GET /api/orders/:id 
   async getOrderById(
     role: UserRole,
     rawId: string,
@@ -233,7 +245,7 @@ export class OrdersService {
     return projectOrderDetail(order as unknown as OrderRecord, role);
   }
 
-
+  // 5. PATCH /api/orders/:id 
   async updateOrder(
     rawId: string,
     rawBody: unknown,
@@ -322,7 +334,6 @@ export class OrdersService {
               [{ field: "items", reason: "PRODUCT_INACTIVE" }],
             );
           }
-          // Giữ nguyên toàn bộ snapshot lịch sử của dòng đã có trước PATCH
           preparedItems.push({
             productId: previousItem.productId,
             quantity: item.quantity,
@@ -333,6 +344,14 @@ export class OrdersService {
             unitWeightKgSnapshot: previousItem.unitWeightKgSnapshot,
           });
         } else {
+          if (!product.active) {
+            throw apiError(
+              422,
+              "PRODUCT_INACTIVE",
+              "Không được thêm sản phẩm ngừng hoạt động vào đơn hàng.",
+              [{ field: "items", reason: "PRODUCT_INACTIVE" }],
+            );
+          }
           preparedItems.push({
             productId: product.id,
             quantity: item.quantity,
@@ -400,7 +419,7 @@ export class OrdersService {
     }
   }
 
- 
+  // 6. POST /api/orders/:id/confirm 
   async confirmOrder(rawId: string): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
     const existing = await this.database.order.findUnique({
@@ -444,7 +463,7 @@ export class OrdersService {
     return projectOrderDetail(updated as unknown as OrderRecord, "COORDINATOR");
   }
 
-
+  // 7. POST /api/orders/:id/cancel 
   async cancelOrder(rawId: string): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
     const existing = await this.database.order.findUnique({
@@ -478,5 +497,137 @@ export class OrdersService {
     });
 
     return projectOrderDetail(updated as unknown as OrderRecord, "COORDINATOR");
+  }
+
+  // 8. POST /api/order-imports/csv 
+  async importCsvOrders(
+    userId: string,
+    fileBuffer: Buffer,
+  ): Promise<CsvImportSuccessResponse> {
+    const { groups, validationErrors } = decodeAndValidateCsvGroups(fileBuffer);
+    const allValidationErrors: CsvRowErrorDetail[] = [...validationErrors];
+
+    const allProductCodes = Array.from(
+      new Set(
+        groups.flatMap((g) => g.items.map((item) => item.product_code)),
+      ),
+    ).filter((code) => CODE_PATTERN.test(code));
+
+    const allOrderCodes = groups.map((g) => g.order_code);
+
+    const [products, existingOrders] = await Promise.all([
+      allProductCodes.length > 0
+        ? this.database.product.findMany({
+            where: { productCode: { in: allProductCodes } },
+          })
+        : Promise.resolve([]),
+      allOrderCodes.length > 0
+        ? this.database.order.findMany({
+            where: { orderCode: { in: allOrderCodes } },
+            select: { orderCode: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const productByCode = new Map(products.map((p) => [p.productCode, p]));
+    const existingOrderCodeSet = new Set(
+      existingOrders.map((o) => o.orderCode),
+    );
+
+    for (const group of groups) {
+      for (const item of group.items) {
+        if (!CODE_PATTERN.test(item.product_code)) continue;
+        const product = productByCode.get(item.product_code);
+        if (!product) {
+          allValidationErrors.push({
+            row: item.row,
+            field: "product_code",
+            reason: "PRODUCT_NOT_FOUND",
+          });
+        } else if (!product.active) {
+          allValidationErrors.push({
+            row: item.row,
+            field: "product_code",
+            reason: "PRODUCT_INACTIVE",
+          });
+        }
+      }
+    }
+
+    if (allValidationErrors.length > 0) {
+      allValidationErrors.sort((a, b) => a.row - b.row);
+      throwCsvValidationFailed(allValidationErrors);
+    }
+
+    const duplicateOrderErrors: CsvRowErrorDetail[] = [];
+    for (const group of groups) {
+      if (existingOrderCodeSet.has(group.order_code)) {
+        duplicateOrderErrors.push({
+          row: group.first_row,
+          field: "order_code",
+          reason: "ORDER_CODE_DUPLICATE",
+        });
+      }
+    }
+
+    if (duplicateOrderErrors.length > 0) {
+      throw apiError(
+        409,
+        "ORDER_CODE_DUPLICATE",
+        "Mã đơn trong file CSV đã tồn tại trong hệ thống.",
+        duplicateOrderErrors,
+      );
+    }
+
+    let createdOrderCount = 0;
+    let createdItemCount = 0;
+
+    try {
+      await this.database.$transaction(async (tx) => {
+        for (const group of groups) {
+          await tx.order.create({
+            data: {
+              orderCode: group.order_code,
+              recipientName: group.recipient_name,
+              deliveryAddress: group.delivery_address,
+              status: "DRAFT",
+              createdById: userId,
+              items: {
+                create: group.items.map((item) => {
+                  const product = productByCode.get(item.product_code)!;
+                  return {
+                    productId: product.id,
+                    quantity: item.quantity,
+                    productCodeSnapshot: product.productCode,
+                    productNameSnapshot: product.name,
+                    unitSnapshot: product.unit,
+                    unitPriceVndSnapshot: product.currentUnitPriceVnd,
+                    unitWeightKgSnapshot: product.unitWeightKg,
+                  };
+                }),
+              },
+            },
+          });
+          createdOrderCount += 1;
+          createdItemCount += group.items.length;
+        }
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw apiError(
+          409,
+          "ORDER_CODE_DUPLICATE",
+          "Mã đơn đã tồn tại do xung đột khi ghi dữ liệu.",
+          [{ field: "order_code", reason: "ORDER_CODE_DUPLICATE" }],
+        );
+      }
+      throw error;
+    }
+
+    return {
+      created_order_count: createdOrderCount,
+      created_item_count: createdItemCount,
+      status: "DRAFT",
+    };
   }
 }

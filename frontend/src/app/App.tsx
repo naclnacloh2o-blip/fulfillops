@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { authApi, type Role, type Session } from "../features/auth/auth-api";
 import { OrdersPage } from "../features/orders/OrdersPage";
+import { OrderCsvImportPage } from "../features/orders/OrderCsvImportPage";
 import { ApiError } from "../shared/api/client";
 
 const roleNames: Record<Role, string> = {
@@ -438,14 +439,16 @@ function Workspace({
             </>
            ) : path === "/orders" && currentFeature ? (
         <OrdersPage
-          role={session.user.role}
-          onNavigateImports={
-            session.user.role === "COORDINATOR"
-              ? () => navigate("/imports")
-              : undefined
-          }
-        />
-          ) : (
+               role={session.user.role}
+               onNavigateImports={
+                 session.user.role === "COORDINATOR"
+                   ? () => navigate("/imports")
+                   : undefined
+               }
+             />
+           ) : path === "/imports" && currentFeature ? (
+             <OrderCsvImportPage onNavigateOrders={() => navigate("/orders")} />
+           ) : (
             <section className="connection-box">
               <span className="eyebrow pink">
                 {currentFeature

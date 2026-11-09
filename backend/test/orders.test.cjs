@@ -1,16 +1,43 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { test } = require("node:test");
+
+function requireBuiltModule(moduleBaseName) {
+  const candidates = [
+    path.resolve(
+      __dirname,
+      "../dist/src/modules/orders",
+      `${moduleBaseName}.js`,
+    ),
+    path.resolve(
+      __dirname,
+      "../dist/modules/orders",
+      `${moduleBaseName}.js`,
+    ),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return require(candidate);
+    }
+  }
+  throw new Error(
+    `Không tìm thấy file build cho ${moduleBaseName}. Hãy chạy "npm run build" trước khi chạy test.`,
+  );
+}
+
 const {
   validateCreateOrderBody,
   validateUpdateOrderBody,
-} = require("../dist/src/modules/orders/orders.validation.js");
+} = requireBuiltModule("orders.validation");
 const {
   projectOrderDetail,
   projectOrderListItem,
-} = require("../dist/src/modules/orders/orders.projection.js");
+} = requireBuiltModule("orders.projection");
 const {
-  OrdersService,
-} = require("../dist/src/modules/orders/orders.service.js");
+  decodeAndValidateCsvGroups,
+} = requireBuiltModule("csv-import.parser");
+const { OrdersService } = requireBuiltModule("orders.service");
 
 const SAMPLE_PRODUCT_1 = "7b56d3de-7cba-4c02-849b-9603f16759fc";
 const SAMPLE_PRODUCT_2 = "8b56d3de-7cba-4c02-849b-9603f16759fd";
@@ -134,7 +161,6 @@ test("Task 2.2: transitions DRAFT -> CONFIRMED -> CANCELLED và giữ snapshot k
   });
 
   assert.equal(updated.status, "CONFIRMED");
-  // Sản phẩm cũ (nuoc001) giữ nguyên giá snapshot 6000 chứ không lấy giá mới 99000
   const oldLine = updated.items.find(
     (i) => i.product_code_snapshot === "nuoc001",
   );
@@ -142,7 +168,6 @@ test("Task 2.2: transitions DRAFT -> CONFIRMED -> CANCELLED và giữ snapshot k
   assert.equal(oldLine.quantity, 20);
   assert.equal(oldLine.line_total_vnd, "120000");
 
-  // Sản phẩm mới thêm (banh001) lấy snapshot hiện tại 45000
   const newLine = updated.items.find(
     (i) => i.product_code_snapshot === "banh001",
   );
@@ -282,4 +307,63 @@ test("Task 2.4: projection ẩn hoàn toàn người nhận, địa chỉ và gi
   assert.equal(warehouseList.item_type_count, 2);
   assert.equal("items" in warehouseList, false);
   assert.equal("recipient_name" in warehouseList, false);
+});
+
+test("Task 3.1: CSV parser hỗ trợ BOM, đổi thứ tự cột, newline trong dấu nháy và theo dõi đúng dòng vật lý", () => {
+  const csvContent =
+    "\uFEFFquantity,product_code,delivery_address,recipient_name,order_code\r\n" +
+    '10,NUOC001,"10 Lê Lợi,\r\nHà Nội",Khách A,DH001\r\n' +
+    '5,banh001,"10 Lê Lợi,\r\nHà Nội",Khách A,dh001\r\n';
+  const parsed = decodeAndValidateCsvGroups(Buffer.from(csvContent, "utf8"));
+  assert.equal(parsed.validationErrors.length, 0);
+  assert.equal(parsed.groups.length, 1);
+  assert.equal(parsed.groups[0].order_code, "dh001");
+  assert.deepEqual(parsed.groups[0].rows, [2, 4]);
+});
+
+test("Task 3.2 & 3.3: importCsvOrders kiểm tra nguyên tử (rollback nếu có lỗi) và trả tối đa 100 lỗi đầu", async () => {
+  let transactionCalled = false;
+  const service = new OrdersService({
+    product: {
+      findMany: async () => [
+        {
+          id: SAMPLE_PRODUCT_1,
+          productCode: "nuoc001",
+          name: "Nước suối",
+          unit: "chai",
+          currentUnitPriceVnd: 6000n,
+          unitWeightKg: "0.520",
+          active: true,
+        },
+      ],
+    },
+    order: {
+      findMany: async () => [],
+    },
+    $transaction: async () => {
+      transactionCalled = true;
+    },
+  });
+
+  const invalidCsv =
+    "order_code,recipient_name,delivery_address,product_code,quantity\n" +
+    "dh001,Khách A,10 Lê Lợi,nuoc001,10\n" +
+    "dh002,Khách B,20 Trần Phú,khong_ton_tai,5\n";
+
+  await assert.rejects(
+    () =>
+      service.importCsvOrders(SAMPLE_USER_ID, Buffer.from(invalidCsv, "utf8")),
+    (err) => {
+      const res = err.getResponse();
+      return (
+        err.getStatus() === 422 &&
+        res.code === "CSV_VALIDATION_FAILED" &&
+        res.error_count_returned === 1 &&
+        res.has_more_errors === false &&
+        res.details[0].row === 3 &&
+        res.details[0].reason === "PRODUCT_NOT_FOUND"
+      );
+    },
+  );
+  assert.equal(transactionCalled, false);
 });

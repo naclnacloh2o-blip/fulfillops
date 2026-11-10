@@ -17,6 +17,7 @@ import { MAX_CSV_FILE_BYTES } from "./csv-import.parser";
 import { OrdersService } from "./orders.service";
 import {
   CsvImportSuccessResponse,
+  OrderAvailabilityResponse,
   OrderDetailResponse,
   OrderListItemResponse,
   PaginatedResponse,
@@ -244,6 +245,14 @@ export class OrdersController {
   @HttpCode(200)
   async cancelOrder(@Param("id") id: string): Promise<OrderDetailResponse> {
     return this.ordersService.cancelOrder(id);
+  }
+
+  @Get(":id/availability")
+  @Authorized("COORDINATOR", "WAREHOUSE_STAFF")
+  async getAvailability(
+    @Param("id") id: string,
+  ): Promise<OrderAvailabilityResponse> {
+    return this.ordersService.getOrderAvailability(id);
   }
 }
 

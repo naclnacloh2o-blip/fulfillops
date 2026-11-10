@@ -11,8 +11,12 @@ import {
   projectOrderListItem,
 } from "./orders.projection";
 import {
+  AvailabilityStatus,
   CsvImportSuccessResponse,
   CsvRowErrorDetail,
+  OrderAvailabilityItemResponse,
+  OrderAvailabilityResponse,
+  OrderAvailabilityWarehouseResponse,
   OrderDetailResponse,
   OrderListItemResponse,
   OrderRecord,
@@ -73,7 +77,7 @@ export class OrdersService {
     return { order_code: `${prefix}${padded}` };
   }
 
-  // 2. POST /api/orders 
+  // 2. POST /api/orders
   async createOrder(
     userId: string,
     rawBody: unknown,
@@ -227,7 +231,7 @@ export class OrdersService {
     };
   }
 
-  // 4. GET /api/orders/:id 
+  // 4. GET /api/orders/:id
   async getOrderById(
     role: UserRole,
     rawId: string,
@@ -419,7 +423,7 @@ export class OrdersService {
     }
   }
 
-  // 6. POST /api/orders/:id/confirm 
+  // 6. POST /api/orders/:id/confirm
   async confirmOrder(rawId: string): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
     const existing = await this.database.order.findUnique({
@@ -463,7 +467,7 @@ export class OrdersService {
     return projectOrderDetail(updated as unknown as OrderRecord, "COORDINATOR");
   }
 
-  // 7. POST /api/orders/:id/cancel 
+  // 7. POST /api/orders/:id/cancel
   async cancelOrder(rawId: string): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
     const existing = await this.database.order.findUnique({
@@ -499,7 +503,7 @@ export class OrdersService {
     return projectOrderDetail(updated as unknown as OrderRecord, "COORDINATOR");
   }
 
-  // 8. POST /api/order-imports/csv 
+  // 8. POST /api/order-imports/csv
   async importCsvOrders(
     userId: string,
     fileBuffer: Buffer,
@@ -628,6 +632,105 @@ export class OrdersService {
       created_order_count: createdOrderCount,
       created_item_count: createdItemCount,
       status: "DRAFT",
+    };
+  }
+
+  // 9. GET /api/orders/:id/availability
+  async getOrderAvailability(
+    rawId: string,
+  ): Promise<OrderAvailabilityResponse> {
+    const id = assertUuid(rawId);
+    const order = await this.database.order.findUnique({
+      where: { id },
+      include: ORDER_INCLUDE_SORTED_ITEMS,
+    });
+
+    if (!order) {
+      throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
+    }
+
+    const productIds = order.items.map((item) => item.productId);
+    const activeWarehouses = await this.database.warehouse.findMany({
+      where: { active: true },
+      orderBy: [{ warehouseCode: "asc" }, { id: "asc" }],
+      include: {
+        inventories: {
+          where: { productId: { in: productIds } },
+        },
+      },
+    });
+
+    const warehouseResults: OrderAvailabilityWarehouseResponse[] =
+      activeWarehouses.map((warehouse) => {
+        const invByProductId = new Map(
+          warehouse.inventories.map((inv) => [inv.productId, inv]),
+        );
+
+        let hasShortage = false;
+        let hasUnknown = false;
+
+        const items: OrderAvailabilityItemResponse[] = order.items.map(
+          (orderItem) => {
+            const inv = invByProductId.get(orderItem.productId);
+            if (!inv) {
+              hasUnknown = true;
+              return {
+                product_code: orderItem.productCodeSnapshot,
+                product_name: orderItem.productNameSnapshot,
+                unit: orderItem.unitSnapshot as ProductUnit,
+                required_quantity: orderItem.quantity,
+                available_quantity: null,
+                shortage_quantity: null,
+                status: "UNKNOWN",
+              };
+            }
+
+            if (inv.quantity >= orderItem.quantity) {
+              return {
+                product_code: orderItem.productCodeSnapshot,
+                product_name: orderItem.productNameSnapshot,
+                unit: orderItem.unitSnapshot as ProductUnit,
+                required_quantity: orderItem.quantity,
+                available_quantity: inv.quantity,
+                shortage_quantity: 0,
+                status: "ENOUGH",
+              };
+            }
+
+            hasShortage = true;
+            return {
+              product_code: orderItem.productCodeSnapshot,
+              product_name: orderItem.productNameSnapshot,
+              unit: orderItem.unitSnapshot as ProductUnit,
+              required_quantity: orderItem.quantity,
+              available_quantity: inv.quantity,
+              shortage_quantity: orderItem.quantity - inv.quantity,
+              status: "SHORTAGE",
+            };
+          },
+        );
+        let warehouseStatus: AvailabilityStatus = "ENOUGH";
+        if (hasShortage) {
+          warehouseStatus = "SHORTAGE";
+        } else if (hasUnknown) {
+          warehouseStatus = "UNKNOWN";
+        }
+
+        return {
+          warehouse_id: warehouse.id,
+          warehouse_code: warehouse.warehouseCode,
+          warehouse_name: warehouse.name,
+          status: warehouseStatus,
+          items,
+        };
+      });
+
+    return {
+      order_id: order.id,
+      order_code: order.orderCode,
+      calculated_at: new Date().toISOString(),
+      reservation_created: false,
+      warehouses: warehouseResults,
     };
   }
 }

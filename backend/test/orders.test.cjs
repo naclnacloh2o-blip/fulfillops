@@ -44,7 +44,7 @@ const SAMPLE_PRODUCT_2 = "8b56d3de-7cba-4c02-849b-9603f16759fd";
 const SAMPLE_ORDER_ID = "44444444-4444-4444-8444-444444444444";
 const SAMPLE_USER_ID = "11111111-1111-4111-8111-111111111111";
 
-test("Task 2.1: validator chuẩn hóa order_code và từ chối sản phẩm lặp trong cùng đơn", () => {
+test("validator chuẩn hóa order_code và từ chối sản phẩm lặp trong cùng đơn", () => {
   const valid = validateCreateOrderBody({
     order_code: "  DH-2026_01 ",
     recipient_name: "  Khách A ",
@@ -78,7 +78,7 @@ test("Task 2.1: validator chuẩn hóa order_code và từ chối sản phẩm l
   );
 });
 
-test("Task 2.2: transitions DRAFT -> CONFIRMED -> CANCELLED và giữ snapshot khi sửa quantity", async () => {
+test("cập nhật đơn hàng giữ nguyên snapshot dòng cũ và lấy snapshot mới cho dòng mới", async () => {
   let savedItems = null;
   const existingOrder = {
     id: SAMPLE_ORDER_ID,
@@ -176,7 +176,7 @@ test("Task 2.2: transitions DRAFT -> CONFIRMED -> CANCELLED và giữ snapshot k
   assert.equal(updated.order_total_vnd, "210000");
 });
 
-test("Task 2.3: từ chối tạo đơn mới với Product inactive và từ chối tăng quantity dòng Product inactive", async () => {
+test("từ chối tạo đơn mới với sản phẩm ngừng hoạt động và từ chối tăng số lượng dòng ngừng hoạt động", async () => {
   const serviceCreate = new OrdersService({
     product: {
       findMany: async () => [
@@ -258,7 +258,7 @@ test("Task 2.3: từ chối tạo đơn mới với Product inactive và từ ch
   );
 });
 
-test("Task 2.4: projection ẩn hoàn toàn người nhận, địa chỉ và giá đối với Warehouse/Driver", () => {
+test("projection ẩn hoàn toàn người nhận, địa chỉ và giá đối với nhân viên kho và tài xế", () => {
   const sampleOrder = {
     id: SAMPLE_ORDER_ID,
     orderCode: "dh-2026-001",
@@ -309,7 +309,7 @@ test("Task 2.4: projection ẩn hoàn toàn người nhận, địa chỉ và gi
   assert.equal("recipient_name" in warehouseList, false);
 });
 
-test("Task 3.1: CSV parser hỗ trợ BOM, đổi thứ tự cột, newline trong dấu nháy và theo dõi đúng dòng vật lý", () => {
+test("CSV parser hỗ trợ UTF-8 BOM, đổi thứ tự cột, xuống dòng trong dấu nháy và giữ đúng dòng vật lý", () => {
   const csvContent =
     "\uFEFFquantity,product_code,delivery_address,recipient_name,order_code\r\n" +
     '10,NUOC001,"10 Lê Lợi,\r\nHà Nội",Khách A,DH001\r\n' +
@@ -321,7 +321,7 @@ test("Task 3.1: CSV parser hỗ trợ BOM, đổi thứ tự cột, newline tron
   assert.deepEqual(parsed.groups[0].rows, [2, 4]);
 });
 
-test("Task 3.2 & 3.3: importCsvOrders kiểm tra nguyên tử (rollback nếu có lỗi) và trả tối đa 100 lỗi đầu", async () => {
+test("nhập đơn CSV kiểm tra nguyên tử (không ghi đơn nào nếu có lỗi) và trả tối đa 100 lỗi đầu tiên", async () => {
   let transactionCalled = false;
   const service = new OrdersService({
     product: {
@@ -366,4 +366,59 @@ test("Task 3.2 & 3.3: importCsvOrders kiểm tra nguyên tử (rollback nếu c�
     },
   );
   assert.equal(transactionCalled, false);
+});
+
+test("kiểm tra khả năng đáp ứng ưu tiên SHORTAGE trước UNKNOWN, hỗ trợ cả đơn CANCELLED và không giữ hàng", async () => {
+  const service = new OrdersService({
+    order: {
+      findUnique: async () => ({
+        id: SAMPLE_ORDER_ID,
+        orderCode: "dh-2026-001",
+        status: "CANCELLED",
+        items: [
+          {
+            productId: SAMPLE_PRODUCT_1,
+            productCodeSnapshot: "banh001",
+            productNameSnapshot: "Bánh quy",
+            unitSnapshot: "hop",
+            quantity: 5,
+          },
+          {
+            productId: SAMPLE_PRODUCT_2,
+            productCodeSnapshot: "nuoc001",
+            productNameSnapshot: "Nước suối",
+            unitSnapshot: "chai",
+            quantity: 20,
+          },
+        ],
+      }),
+    },
+    warehouse: {
+      findMany: async () => [
+        {
+          id: "22222222-2222-4222-8222-222222222222",
+          warehouseCode: "kho-hn",
+          name: "Kho Hà Nội",
+          active: true,
+          inventories: [
+            {
+              productId: SAMPLE_PRODUCT_2,
+              quantity: 12,
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  const availability = await service.getOrderAvailability(SAMPLE_ORDER_ID);
+  assert.equal(availability.reservation_created, false);
+  assert.equal(availability.warehouses.length, 1);
+  assert.equal(availability.warehouses[0].status, "SHORTAGE");
+  assert.equal(availability.warehouses[0].items[0].status, "UNKNOWN");
+  assert.equal(availability.warehouses[0].items[0].available_quantity, null);
+  assert.equal(availability.warehouses[0].items[0].shortage_quantity, null);
+  assert.equal(availability.warehouses[0].items[1].status, "SHORTAGE");
+  assert.equal(availability.warehouses[0].items[1].available_quantity, 12);
+  assert.equal(availability.warehouses[0].items[1].shortage_quantity, 8);
 });

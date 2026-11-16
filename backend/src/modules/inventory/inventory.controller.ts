@@ -1,33 +1,31 @@
-import { Controller, Get, Post, Body, Query } from '@nestjs/common';
-import { InventoryService } from './inventory.service';
-import { UpdateInventoryDto } from './dto/update-inventory.dto';
-import { Authorized } from '../auth/auth.decorators';
+import { Body, Controller, Get, Param, Put, Query, Req } from "@nestjs/common";
+import { IncomingMessage } from "node:http";
+import { Authorized } from "../auth/auth.decorators";
+import { InventoryService } from "./inventory.service";
+import { assertJsonContentType } from "./inventory.validation";
 
-@Controller('inventory')
+@Controller("warehouses/:warehouseId/inventory")
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
 
-  // Lấy toàn bộ tồn kho (GET /api/inventory)
-  @Authorized('COORDINATOR', 'WAREHOUSE_STAFF')
   @Get()
-  async findAll() {
-    return this.inventoryService.findAll();
-  }
-
-  // Kiểm tra tồn kho 1 mặt hàng (GET /api/inventory/check?productCode=...&warehouseCode=...)
-  @Authorized('COORDINATOR', 'WAREHOUSE_STAFF')
-  @Get('check')
-  async checkStock(
-    @Query('productCode') productCode: string,
-    @Query('warehouseCode') warehouseCode: string,
+  @Authorized("COORDINATOR", "WAREHOUSE_STAFF")
+  async listInventory(
+    @Param("warehouseId") warehouseId: string,
+    @Query() query: Record<string, unknown>,
   ) {
-    return this.inventoryService.checkStock(productCode, warehouseCode);
+    return this.inventoryService.listInventory(warehouseId, query);
   }
 
-  // Cập nhật số lượng tồn kho (POST /api/inventory/update)
-  @Authorized('COORDINATOR')
-  @Post('update')
-  async updateStock(@Body() dto: UpdateInventoryDto) {
-    return this.inventoryService.updateStock(dto);
+  @Put(":productId")
+  @Authorized("COORDINATOR")
+  async setInventory(
+    @Req() request: IncomingMessage,
+    @Param("warehouseId") warehouseId: string,
+    @Param("productId") productId: string,
+    @Body() body: unknown,
+  ) {
+    assertJsonContentType(request.headers);
+    return this.inventoryService.setInventory(warehouseId, productId, body);
   }
 }

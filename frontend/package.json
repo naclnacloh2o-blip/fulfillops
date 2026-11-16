@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "check": "tsc --noEmit",
-    "test": "node --test test/api.test.mjs && node --import tsx --test test/auth-ui.test.tsx",
+    "test": "node --test test/api.test.mjs && node --import tsx --test test/orders-api.test.ts test/auth-ui.test.tsx",
     "test:ui": "node --import tsx --test test/auth-ui.test.tsx",
     "build": "npm run check && vite build",
     "preview": "vite preview"

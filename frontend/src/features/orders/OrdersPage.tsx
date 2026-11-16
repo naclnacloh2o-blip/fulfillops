@@ -65,6 +65,7 @@ export function OrdersPage({
   const [catalogProducts, setCatalogProducts] = useState<
     CatalogProductOption[]
   >([]);
+  const [catalogError, setCatalogError] = useState("");
 
   const fetchOrders = useCallback(async () => {
     setLoadingList(true);
@@ -96,7 +97,16 @@ export function OrdersPage({
 
   useEffect(() => {
     if (isCoordinator) {
-      void ordersApi.listCatalogProducts().then(setCatalogProducts);
+      void ordersApi
+        .listCatalogProducts()
+        .then(setCatalogProducts)
+        .catch((err: unknown) => {
+          setCatalogError(
+            err instanceof Error
+              ? err.message
+              : "Không thể tải danh sách sản phẩm.",
+          );
+        });
     }
   }, [isCoordinator]);
 
@@ -476,6 +486,11 @@ export function OrdersPage({
                 </button>
               </div>
 
+              {catalogError && (
+                <p role="alert">
+                  Không thể tải danh sách sản phẩm: {catalogError}
+                </p>
+              )}
               {formItems.map((row, idx) => (
                 <div
                   key={idx}

@@ -1,39 +1,29 @@
-import { Controller, Get, Post, Body, Patch, Param, ParseUUIDPipe } from '@nestjs/common';import { ProductsService } from './products.service';
-import { CreateProductDto } from './dto/create-product.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
-import { Authorized } from '../auth/auth.decorators';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req } from "@nestjs/common";
+import { Authorized } from "../auth/auth.decorators";
+import { AuthRequest } from "../auth/auth.types";
+import { assertJsonContentType } from "../orders/orders.validation";
+import { ProductsService } from "./products.service";
+import { validateProductBody, validateProductId, validateProductListQuery } from "./products.validation";
 
-@Controller('products')
+@Controller("products")
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
-  // POST /api/products - Chỉ Coordinator được phép tạo
-  @Authorized('COORDINATOR')
-  @Post()
-  async create(@Body() dto: CreateProductDto) {
-    return this.productsService.create(dto);
+  @Authorized("COORDINATOR") @Post()
+  create(@Req() request: AuthRequest, @Body() body: unknown) {
+    assertJsonContentType(request.headers);
+    return this.productsService.create(validateProductBody(body, false));
   }
 
-  // GET /api/products - Coordinator và Warehouse Staff được xem
-  @Authorized('COORDINATOR', 'WAREHOUSE_STAFF')
-  @Get()
-  async findAll() {
-    return this.productsService.findAll();
-  }
-  // Lấy chi tiết - Coordinator và Warehouse Staff được xem
-  @Authorized('COORDINATOR', 'WAREHOUSE_STAFF')
-  @Get(':id')
-  async findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.productsService.findOne(id);
-  }
+  @Authorized("COORDINATOR", "WAREHOUSE_STAFF") @Get()
+  findAll(@Query() query: Record<string, unknown>) { return this.productsService.findAll(validateProductListQuery(query)); }
 
-  // Cập nhật - Chỉ Coordinator được phép sửa
-  @Authorized('COORDINATOR')
-  @Patch(':id')
-  async update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateProductDto,
-  ) {
-    return this.productsService.update(id, dto);
+  @Authorized("COORDINATOR", "WAREHOUSE_STAFF") @Get(":id")
+  findOne(@Param("id") id: string) { return this.productsService.findOne(validateProductId(id)); }
+
+  @Authorized("COORDINATOR") @Patch(":id")
+  update(@Req() request: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
+    assertJsonContentType(request.headers);
+    return this.productsService.update(validateProductId(id), validateProductBody(body, true));
   }
 }

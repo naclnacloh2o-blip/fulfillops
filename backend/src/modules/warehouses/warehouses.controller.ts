@@ -1,37 +1,25 @@
-import { Controller, Get, Post, Body, Patch, Param, ParseUUIDPipe } from '@nestjs/common';
-import { WarehousesService } from './warehouses.service';
-import { CreateWarehouseDto } from './dto/create-warehouse.dto';
-import { UpdateWarehouseDto } from './dto/update-warehouse.dto';
-import { Authorized } from '../auth/auth.decorators';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req } from "@nestjs/common";
+import { Authorized } from "../auth/auth.decorators";
+import { AuthRequest } from "../auth/auth.types";
+import { assertJsonContentType } from "../orders/orders.validation";
+import { WarehousesService } from "./warehouses.service";
+import { validateWarehouseBody, validateWarehouseId, validateWarehouseListQuery } from "./warehouses.validation";
 
-@Controller('warehouses')
+@Controller("warehouses")
 export class WarehousesController {
   constructor(private readonly warehousesService: WarehousesService) {}
-
-  @Authorized('COORDINATOR')
-  @Post()
-  async create(@Body() dto: CreateWarehouseDto) {
-    return this.warehousesService.create(dto);
+  @Authorized("COORDINATOR") @Post()
+  create(@Req() request: AuthRequest, @Body() body: unknown) {
+    assertJsonContentType(request.headers);
+    return this.warehousesService.create(validateWarehouseBody(body, false));
   }
-
-  @Authorized('COORDINATOR', 'WAREHOUSE_STAFF')
-  @Get()
-  async findAll() {
-    return this.warehousesService.findAll();
-  }
-
-  @Authorized('COORDINATOR', 'WAREHOUSE_STAFF')
-  @Get(':id')
-  async findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.warehousesService.findOne(id);
-  }
-
-  @Authorized('COORDINATOR')
-  @Patch(':id')
-  async update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateWarehouseDto,
-  ) {
-    return this.warehousesService.update(id, dto);
+  @Authorized("COORDINATOR", "WAREHOUSE_STAFF") @Get()
+  findAll(@Query() query: Record<string, unknown>) { return this.warehousesService.findAll(validateWarehouseListQuery(query)); }
+  @Authorized("COORDINATOR", "WAREHOUSE_STAFF") @Get(":id")
+  findOne(@Param("id") id: string) { return this.warehousesService.findOne(validateWarehouseId(id)); }
+  @Authorized("COORDINATOR") @Patch(":id")
+  update(@Req() request: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
+    assertJsonContentType(request.headers);
+    return this.warehousesService.update(validateWarehouseId(id), validateWarehouseBody(body, true));
   }
 }

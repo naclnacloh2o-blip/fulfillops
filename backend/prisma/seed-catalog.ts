@@ -1,82 +1,194 @@
-import { PrismaClient } from '../src/generated/prisma/client';
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 
-const prisma = new PrismaClient({} as any);
+const { config } = require("dotenv");
+const { Client } = require("pg");
 
-async function main() {
-  console.log('Bắt đầu tạo dữ liệu mẫu cho Sản phẩm, Kho và Tồn kho...');
+config({ path: resolve(__dirname, "../../.env"), quiet: true });
 
-  // Xóa dữ liệu cũ 
-  await prisma.inventory.deleteMany();
-  await prisma.product.deleteMany();
-  await prisma.warehouse.deleteMany();
+const warehouses = [
+  {
+    code: "kho-hn-01",
+    name: "Kho Trung tâm Hà Nội",
+    address: "Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội",
+    active: true,
+  },
+  {
+    code: "kho-hcm-01",
+    name: "Kho Phân phối TP.HCM",
+    address: "Quận 1, TP. Hồ Chí Minh",
+    active: true,
+  },
+  {
+    code: "kho-cu-01",
+    name: "Kho mẫu ngừng hoạt động",
+    address: "Địa chỉ hư cấu dùng cho kiểm thử",
+    active: false,
+  },
+] as const;
 
-  // Tạo dữ liệu Kho
-  const warehouse1 = await prisma.warehouse.create({
-    data: {
-      warehouseCode: 'kho-hn-01',
-      name: 'Kho Trung tâm Hà Nội',
-      address: 'Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
-      active: true,
-    },
+const products = [
+  {
+    code: "sp-keyboard-k2",
+    name: "Bàn phím cơ Keychron K2",
+    unit: "cai",
+    price: "1500000",
+    weight: "0.800",
+    active: true,
+  },
+  {
+    code: "sp-mouse-mx3",
+    name: "Chuột không dây Logitech MX Master 3",
+    unit: "cai",
+    price: "2200000",
+    weight: "0.200",
+    active: true,
+  },
+  {
+    code: "sp-monitor-24",
+    name: "Màn hình mẫu 24 inch",
+    unit: "cai",
+    price: "3200000",
+    weight: "3.500",
+    active: true,
+  },
+  {
+    code: "sp-headset-legacy",
+    name: "Tai nghe mẫu ngừng hoạt động",
+    unit: "cai",
+    price: "500000",
+    weight: "0.300",
+    active: false,
+  },
+] as const;
+
+async function main(): Promise<void> {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Catalog demo seed is disabled when NODE_ENV=production.");
+  }
+
+  const connectionString =
+    process.env.DATABASE_URL ??
+    "postgresql://fulfillops:fulfillops_local@127.0.0.1:5432/fulfillops";
+  const client = new Client({
+    connectionString,
+    connectionTimeoutMillis: 3000,
   });
+  await client.connect();
 
-  const warehouse2 = await prisma.warehouse.create({
-    data: {
-      warehouseCode: 'kho-hcm-01',
-      name: 'Kho Phân phối TP.HCM',
-      address: 'Quận 1, TP. Hồ Chí Minh',
-      active: true,
-    },
-  });
+  try {
+    await client.query("BEGIN");
+    const insertedWarehouses = new Set<string>();
+    const insertedProducts = new Set<string>();
 
-  // Tạo dữ liệu Sản phẩm
-  const product1 = await prisma.product.create({
-    data: {
-      productCode: 'sp-keyboard-k2',
-      name: 'Bàn phím cơ Keychron K2',
-      unit: 'cai',
-      currentUnitPriceVnd: BigInt(1500000),
-      unitWeightKg: '0.8',
-      active: true,
-    },
-  });
+    for (const warehouse of warehouses) {
+      const result = await client.query(
+        `
+          INSERT INTO warehouses (
+            id, warehouse_code, name, address, active, created_at, updated_at
+          )
+          VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+          ON CONFLICT (warehouse_code) DO NOTHING
+          RETURNING id
+        `,
+        [
+          randomUUID(),
+          warehouse.code,
+          warehouse.name,
+          warehouse.address,
+          warehouse.active,
+        ],
+      );
+      if (result.rowCount === 1) insertedWarehouses.add(warehouse.code);
+    }
 
-  const product2 = await prisma.product.create({
-    data: {
-      productCode: 'sp-mouse-mx3',
-      name: 'Chuột không dây Logitech MX Master 3',
-      unit: 'cai',
-      currentUnitPriceVnd: BigInt(2200000),
-      unitWeightKg: '0.2',
-      active: true,
-    },
-  });
+    for (const product of products) {
+      const result = await client.query(
+        `
+          INSERT INTO products (
+            id, product_code, name, unit, current_unit_price_vnd,
+            unit_weight_kg, active, created_at, updated_at
+          )
+          VALUES ($1, $2, $3, $4::product_unit, $5, $6, $7, NOW(), NOW())
+          ON CONFLICT (product_code) DO NOTHING
+          RETURNING id
+        `,
+        [
+          randomUUID(),
+          product.code,
+          product.name,
+          product.unit,
+          product.price,
+          product.weight,
+          product.active,
+        ],
+      );
+      if (result.rowCount === 1) insertedProducts.add(product.code);
+    }
 
-  // Tạo dữ liệu Tồn kho (Minh họa quy tắc 0 và UNKNOWN)
-  await prisma.inventory.createMany({
-    data: [
-      // Bàn phím ở Kho HN còn 50 cái
-      { productId: product1.id, warehouseId: warehouse1.id, quantity: 50 },
-      
-      // Bàn phím ở Kho HCM đã bán hết (quantity = 0)
-      { productId: product1.id, warehouseId: warehouse2.id, quantity: 0 },
-      
-      // Chuột ở Kho HN còn 20 cái
-      { productId: product2.id, warehouseId: warehouse1.id, quantity: 20 },
-      
-      // Chú ý: Chuột (product2) không được khai báo tại Kho HCM (warehouse2) 
-      // => Điều này sẽ tạo ra trạng thái UNKNOWN khi test
-    ],
-  });
+    const warehouseRows = await client.query(
+      "SELECT id, warehouse_code FROM warehouses WHERE warehouse_code = ANY($1)",
+      [warehouses.map((warehouse) => warehouse.code)],
+    );
+    const productRows = await client.query(
+      "SELECT id, product_code FROM products WHERE product_code = ANY($1)",
+      [products.map((product) => product.code)],
+    );
+    const warehouseIds = new Map(
+      warehouseRows.rows.map((row: { id: string; warehouse_code: string }) => [
+        row.warehouse_code,
+        row.id,
+      ]),
+    );
+    const productIds = new Map(
+      productRows.rows.map((row: { id: string; product_code: string }) => [
+        row.product_code,
+        row.id,
+      ]),
+    );
 
-  console.log('Đã tạo dữ liệu mẫu thành công!');
+    const inventories = [
+      ["kho-hn-01", "sp-keyboard-k2", 50],
+      ["kho-hn-01", "sp-mouse-mx3", 20],
+      ["kho-hn-01", "sp-monitor-24", 10],
+      ["kho-hcm-01", "sp-keyboard-k2", 0],
+      ["kho-hcm-01", "sp-monitor-24", 3],
+    ] as const;
+
+    for (const [warehouseCode, productCode, quantity] of inventories) {
+      if (!insertedWarehouses.has(warehouseCode) || !insertedProducts.has(productCode)) continue;
+      const warehouseId = warehouseIds.get(warehouseCode);
+      const productId = productIds.get(productCode);
+      if (!warehouseId || !productId) {
+        throw new Error("Could not resolve demo catalog identifiers.");
+      }
+      await client.query(
+        `
+          INSERT INTO inventories (id, warehouse_id, product_id, quantity, updated_at)
+          VALUES ($1, $2, $3, $4, NOW())
+          ON CONFLICT (warehouse_id, product_id) DO NOTHING
+        `,
+        [randomUUID(), warehouseId, productId, quantity],
+      );
+    }
+
+    await client.query("COMMIT");
+    console.log(
+      "Catalog demo seed completed without replacing existing catalog or inventory data.",
+    );
+    console.log(
+      "On a clean database, kho-hcm-01 + sp-keyboard-k2 is known zero and kho-hcm-01 + sp-mouse-mx3 remains UNKNOWN.",
+    );
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    await client.end();
+  }
 }
 
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error("Catalog demo seed failed:", message);
+  process.exitCode = 1;
+});

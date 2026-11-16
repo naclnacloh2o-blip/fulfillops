@@ -10,11 +10,7 @@ function requireBuiltModule(moduleBaseName) {
       "../dist/src/modules/orders",
       `${moduleBaseName}.js`,
     ),
-    path.resolve(
-      __dirname,
-      "../dist/modules/orders",
-      `${moduleBaseName}.js`,
-    ),
+    path.resolve(__dirname, "../dist/modules/orders", `${moduleBaseName}.js`),
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) {
@@ -26,18 +22,33 @@ function requireBuiltModule(moduleBaseName) {
   );
 }
 
-const {
-  validateCreateOrderBody,
-  validateUpdateOrderBody,
-} = requireBuiltModule("orders.validation");
-const {
-  projectOrderDetail,
-  projectOrderListItem,
-} = requireBuiltModule("orders.projection");
-const {
-  decodeAndValidateCsvGroups,
-} = requireBuiltModule("csv-import.parser");
+const { validateCreateOrderBody, validateUpdateOrderBody } =
+  requireBuiltModule("orders.validation");
+const { projectOrderDetail, projectOrderListItem } =
+  requireBuiltModule("orders.projection");
+const { decodeAndValidateCsvGroups } = requireBuiltModule("csv-import.parser");
 const { OrdersService } = requireBuiltModule("orders.service");
+const { parseMultipartSingleCsvFile } = requireBuiltModule("orders.controller");
+
+test("multipart giữ chuỗi giống boundary bên trong CSV và từ chối phần kết bị thiếu", () => {
+  const content = "order_code,recipient_name\r\nabc,Tên --boundary123x\r\n";
+  const header =
+    '--boundary123\r\nContent-Disposition: form-data; name="file"; filename="a.csv"\r\n\r\n';
+  const complete = Buffer.from(`${header}${content}\r\n--boundary123--\r\n`);
+  assert.equal(
+    parseMultipartSingleCsvFile(complete, "boundary123").toString(),
+    content,
+  );
+  assert.throws(
+    () =>
+      parseMultipartSingleCsvFile(
+        Buffer.from(`${header}${content}`),
+        "boundary123",
+      ),
+    (err) =>
+      err.getStatus() === 400 && err.getResponse().code === "CSV_MALFORMED",
+  );
+});
 
 const SAMPLE_PRODUCT_1 = "7b56d3de-7cba-4c02-849b-9603f16759fc";
 const SAMPLE_PRODUCT_2 = "8b56d3de-7cba-4c02-849b-9603f16759fd";
@@ -134,6 +145,7 @@ test("cập nhật đơn hàng giữ nguyên snapshot dòng cũ và lấy snapsh
     },
     $transaction: async (fn) =>
       fn({
+        $queryRaw: async () => [{ id: SAMPLE_ORDER_ID }],
         orderItem: {
           deleteMany: async () => ({ count: 1 }),
           createMany: async ({ data }) => {
@@ -141,7 +153,30 @@ test("cập nhật đơn hàng giữ nguyên snapshot dòng cũ và lấy snapsh
             return { count: data.length };
           },
         },
+        product: {
+          findMany: async () => [
+            {
+              id: SAMPLE_PRODUCT_1,
+              productCode: "nuoc001",
+              name: "Nước suối giá mới",
+              unit: "chai",
+              currentUnitPriceVnd: 99000n,
+              unitWeightKg: "0.600",
+              active: true,
+            },
+            {
+              id: SAMPLE_PRODUCT_2,
+              productCode: "banh001",
+              name: "Bánh quy mới",
+              unit: "hop",
+              currentUnitPriceVnd: 45000n,
+              unitWeightKg: "0.350",
+              active: true,
+            },
+          ],
+        },
         order: {
+          findUnique: async () => existingOrder,
           update: async () => ({
             ...existingOrder,
             items: savedItems.map((it, idx) => ({
@@ -178,19 +213,23 @@ test("cập nhật đơn hàng giữ nguyên snapshot dòng cũ và lấy snapsh
 
 test("từ chối tạo đơn mới với sản phẩm ngừng hoạt động và từ chối tăng số lượng dòng ngừng hoạt động", async () => {
   const serviceCreate = new OrdersService({
-    product: {
-      findMany: async () => [
-        {
-          id: SAMPLE_PRODUCT_1,
-          productCode: "nuoc001",
-          name: "Nước suối",
-          unit: "chai",
-          currentUnitPriceVnd: 6000n,
-          unitWeightKg: null,
-          active: false,
+    $transaction: async (fn) =>
+      fn({
+        $queryRaw: async () => [{ id: SAMPLE_PRODUCT_1 }],
+        product: {
+          findMany: async () => [
+            {
+              id: SAMPLE_PRODUCT_1,
+              productCode: "nuoc001",
+              name: "Nước suối",
+              unit: "chai",
+              currentUnitPriceVnd: 6000n,
+              unitWeightKg: null,
+              active: false,
+            },
+          ],
         },
-      ],
-    },
+      }),
   });
 
   await assert.rejects(
@@ -246,6 +285,50 @@ test("từ chối tạo đơn mới với sản phẩm ngừng hoạt động v�
         },
       ],
     },
+    $transaction: async (fn) =>
+      fn({
+        $queryRaw: async () => [{ id: SAMPLE_ORDER_ID }],
+        order: {
+          findUnique: async () => ({
+            id: SAMPLE_ORDER_ID,
+            orderCode: "dh-001",
+            recipientName: "Khách A",
+            deliveryAddress: "10 Lê Lợi",
+            status: "CONFIRMED",
+            createdById: SAMPLE_USER_ID,
+            confirmedAt: new Date(),
+            cancelledAt: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            items: [
+              {
+                id: "item-1",
+                orderId: SAMPLE_ORDER_ID,
+                productId: SAMPLE_PRODUCT_1,
+                quantity: 5,
+                productCodeSnapshot: "nuoc001",
+                productNameSnapshot: "Nước suối",
+                unitSnapshot: "chai",
+                unitPriceVndSnapshot: 6000n,
+                unitWeightKgSnapshot: null,
+              },
+            ],
+          }),
+        },
+        product: {
+          findMany: async () => [
+            {
+              id: SAMPLE_PRODUCT_1,
+              productCode: "nuoc001",
+              name: "Nước suối",
+              unit: "chai",
+              currentUnitPriceVnd: 6000n,
+              unitWeightKg: null,
+              active: false,
+            },
+          ],
+        },
+      }),
   });
 
   await assert.rejects(
@@ -421,4 +504,255 @@ test("kiểm tra khả năng đáp ứng ưu tiên SHORTAGE trước UNKNOWN, h�
   assert.equal(availability.warehouses[0].items[1].status, "SHORTAGE");
   assert.equal(availability.warehouses[0].items[1].available_quantity, 12);
   assert.equal(availability.warehouses[0].items[1].shortage_quantity, 8);
+});
+
+test("PATCH khóa và đọc lại đơn trong transaction, không ghi nếu đơn đã bị hủy", async () => {
+  const calls = [];
+  const service = new OrdersService({
+    $transaction: async (fn) =>
+      fn({
+        $queryRaw: async () => {
+          calls.push("lock");
+          return [{ id: SAMPLE_ORDER_ID }];
+        },
+        order: {
+          findUnique: async () => {
+            calls.push("find");
+            return {
+              id: SAMPLE_ORDER_ID,
+              orderCode: "dh-cancelled",
+              status: "CANCELLED",
+              items: [],
+            };
+          },
+          update: async () => {
+            calls.push("update");
+            throw new Error("Không được ghi đơn đã hủy");
+          },
+        },
+        orderItem: {
+          deleteMany: async () => {
+            calls.push("delete-items");
+          },
+        },
+      }),
+  });
+
+  await assert.rejects(
+    () => service.updateOrder(SAMPLE_ORDER_ID, { recipient_name: "Khách mới" }),
+    (err) =>
+      err.getStatus() === 409 &&
+      err.getResponse().code === "ORDER_STATE_CONFLICT",
+  );
+  assert.deepEqual(calls, ["lock", "find"]);
+});
+
+test("confirm và cancel khóa bản ghi trước khi đọc trạng thái và cập nhật", async () => {
+  function draftOrder() {
+    return {
+      id: SAMPLE_ORDER_ID,
+      orderCode: "dh-transition",
+      recipientName: "Khách A",
+      deliveryAddress: "10 Lê Lợi",
+      status: "DRAFT",
+      createdById: SAMPLE_USER_ID,
+      confirmedAt: null,
+      cancelledAt: null,
+      createdAt: new Date("2026-10-31T04:00:00.000Z"),
+      updatedAt: new Date("2026-10-31T04:00:00.000Z"),
+      items: [
+        {
+          id: "item-1",
+          orderId: SAMPLE_ORDER_ID,
+          productId: SAMPLE_PRODUCT_1,
+          quantity: 1,
+          productCodeSnapshot: "nuoc001",
+          productNameSnapshot: "Nước suối",
+          unitSnapshot: "chai",
+          unitPriceVndSnapshot: 6000n,
+          unitWeightKgSnapshot: null,
+        },
+      ],
+    };
+  }
+
+  for (const transition of ["confirm", "cancel"]) {
+    const calls = [];
+    const service = new OrdersService({
+      $transaction: async (fn) =>
+        fn({
+          $queryRaw: async () => {
+            calls.push("lock");
+            return [{ id: SAMPLE_ORDER_ID }];
+          },
+          order: {
+            findUnique: async () => {
+              calls.push("find");
+              return draftOrder();
+            },
+            update: async ({ data }) => {
+              calls.push("update");
+              return { ...draftOrder(), ...data };
+            },
+          },
+        }),
+    });
+
+    if (transition === "confirm") {
+      const result = await service.confirmOrder(SAMPLE_ORDER_ID);
+      assert.equal(result.status, "CONFIRMED");
+    } else {
+      const result = await service.cancelOrder(SAMPLE_ORDER_ID);
+      assert.equal(result.status, "CANCELLED");
+    }
+    assert.deepEqual(calls, ["lock", "find", "update"]);
+  }
+});
+
+test("tạo đơn khóa Product và từ chối nếu Product đã inactive trước lúc ghi", async () => {
+  const calls = [];
+  const service = new OrdersService({
+    $transaction: async (fn) =>
+      fn({
+        $queryRaw: async () => {
+          calls.push("lock-products");
+          return [{ id: SAMPLE_PRODUCT_1 }];
+        },
+        product: {
+          findMany: async () => {
+            calls.push("read-products");
+            return [
+              {
+                id: SAMPLE_PRODUCT_1,
+                productCode: "nuoc001",
+                name: "Nước suối",
+                unit: "chai",
+                currentUnitPriceVnd: 6000n,
+                unitWeightKg: null,
+                active: false,
+              },
+            ];
+          },
+        },
+        order: {
+          create: async () => {
+            calls.push("create-order");
+            throw new Error("Không được tạo đơn với Product inactive");
+          },
+        },
+      }),
+  });
+
+  await assert.rejects(
+    () =>
+      service.createOrder(SAMPLE_USER_ID, {
+        order_code: "dh-active-race",
+        recipient_name: "Khách A",
+        delivery_address: "10 Lê Lợi",
+        items: [{ product_id: SAMPLE_PRODUCT_1, quantity: 1 }],
+      }),
+    (err) =>
+      err.getStatus() === 422 && err.getResponse().code === "PRODUCT_INACTIVE",
+  );
+  assert.deepEqual(calls, ["lock-products", "read-products"]);
+});
+
+test("CSV tái kiểm tra Product sau khóa và rollback toàn bộ nếu Product vừa inactive", async () => {
+  let createCount = 0;
+  const activeProduct = {
+    id: SAMPLE_PRODUCT_1,
+    productCode: "nuoc001",
+    name: "Nước suối",
+    unit: "chai",
+    currentUnitPriceVnd: 6000n,
+    unitWeightKg: null,
+    active: true,
+  };
+  const service = new OrdersService({
+    product: { findMany: async () => [activeProduct] },
+    order: { findMany: async () => [] },
+    $transaction: async (fn) =>
+      fn({
+        $queryRaw: async () => [{ id: SAMPLE_PRODUCT_1 }],
+        product: {
+          findMany: async () => [{ ...activeProduct, active: false }],
+        },
+        order: {
+          create: async () => {
+            createCount += 1;
+          },
+        },
+      }),
+  });
+  const csv =
+    "order_code,recipient_name,delivery_address,product_code,quantity\n" +
+    "dh-race,Khách A,10 Lê Lợi,nuoc001,1\n";
+
+  await assert.rejects(
+    () => service.importCsvOrders(SAMPLE_USER_ID, Buffer.from(csv)),
+    (err) =>
+      err.getStatus() === 422 &&
+      err.getResponse().code === "CSV_VALIDATION_FAILED" &&
+      err.getResponse().details[0].reason === "PRODUCT_INACTIVE",
+  );
+  assert.equal(createCount, 0);
+});
+
+test("CSV 5.000 dòng chỉ khóa và đọc catalog một lần trong transaction", async () => {
+  let lockedCatalogCount = 0;
+  let transactionCatalogReadCount = 0;
+  let createCount = 0;
+  let transactionOptions = null;
+  const product = {
+    id: SAMPLE_PRODUCT_1,
+    productCode: "nuoc001",
+    name: "Nước suối",
+    unit: "chai",
+    currentUnitPriceVnd: 6000n,
+    unitWeightKg: null,
+    active: true,
+  };
+  const service = new OrdersService({
+    product: { findMany: async () => [product] },
+    order: { findMany: async () => [] },
+    $transaction: async (fn, options) => {
+      transactionOptions = options;
+      return fn({
+        $queryRaw: async () => {
+          lockedCatalogCount += 1;
+          return [{ id: SAMPLE_PRODUCT_1 }];
+        },
+        product: {
+          findMany: async () => {
+            transactionCatalogReadCount += 1;
+            return [product];
+          },
+        },
+        order: {
+          create: async () => {
+            createCount += 1;
+          },
+        },
+      });
+    },
+  });
+  const rows = Array.from(
+    { length: 5_000 },
+    (_, index) => `dh${index},Khách ${index},Địa chỉ ${index},nuoc001,1`,
+  );
+  const csv = [
+    "order_code,recipient_name,delivery_address,product_code,quantity",
+    ...rows,
+  ].join("\n");
+
+  const result = await service.importCsvOrders(
+    SAMPLE_USER_ID,
+    Buffer.from(csv),
+  );
+  assert.equal(result.created_order_count, 5_000);
+  assert.equal(result.created_item_count, 5_000);
+  assert.equal(createCount, 5_000);
+  assert.equal(lockedCatalogCount, 1);
+  assert.equal(transactionCatalogReadCount, 1);
+  assert.deepEqual(transactionOptions, { timeout: 30_000 });
 });

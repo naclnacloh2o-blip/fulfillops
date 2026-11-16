@@ -277,14 +277,17 @@ export const ordersApi = {
     ),
 
   listCatalogProducts: async (): Promise<CatalogProductOption[]> => {
-    try {
-      const res = await request<PaginatedList<CatalogProductOption>>(
-        "/api/products?page=1&page_size=100",
+    const firstPage = await request<PaginatedList<CatalogProductOption>>(
+      "/api/products?page=1&page_size=100",
+    );
+    const products = [...firstPage.items];
+    for (let page = 2; page <= firstPage.pagination.total_pages; page += 1) {
+      const nextPage = await request<PaginatedList<CatalogProductOption>>(
+        `/api/products?page=${page}&page_size=100`,
       );
-      return res.items;
-    } catch {
-      return [];
+      products.push(...nextPage.items);
     }
+    return products;
   },
 
   importCsv: async (file: File): Promise<CsvImportSuccess> => {

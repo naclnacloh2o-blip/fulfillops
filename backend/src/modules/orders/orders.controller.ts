@@ -61,6 +61,7 @@ export function parseMultipartSingleCsvFile(
 
   let extractedFile: Buffer | null = null;
   let partCount = 0;
+  let closed = false;
 
   while (pos !== -1) {
     const afterBoundary = pos + dashBoundary.length;
@@ -69,6 +70,7 @@ export function parseMultipartSingleCsvFile(
         .subarray(afterBoundary, afterBoundary + 2)
         .toString("utf8");
       if (nextTwo === "--") {
+        closed = true;
         break;
       }
     }
@@ -79,7 +81,17 @@ export function parseMultipartSingleCsvFile(
       ? afterBoundary + 2
       : afterBoundary;
 
-    const nextBoundaryPos = rawBody.indexOf(dashBoundary, partStart);
+    let nextBoundaryPos = rawBody.indexOf(dashBoundary, partStart);
+    while (nextBoundaryPos !== -1) {
+      const after = nextBoundaryPos + dashBoundary.length;
+      const suffix = rawBody.subarray(after, after + 2).toString("utf8");
+      if (
+        nextBoundaryPos >= 2 &&
+        rawBody.subarray(nextBoundaryPos - 2, nextBoundaryPos).equals(crlf) &&
+        (suffix === "\r\n" || suffix === "--")
+      ) break;
+      nextBoundaryPos = rawBody.indexOf(dashBoundary, nextBoundaryPos + 1);
+    }
     if (nextBoundaryPos === -1) {
       break;
     }
@@ -133,6 +145,10 @@ export function parseMultipartSingleCsvFile(
 
     extractedFile = Buffer.from(partContent);
     pos = nextBoundaryPos;
+  }
+
+  if (!closed) {
+    throw apiError(400, "CSV_MALFORMED", "Multipart chưa kết thúc hợp lệ.");
   }
 
   if (!extractedFile || partCount === 0) {

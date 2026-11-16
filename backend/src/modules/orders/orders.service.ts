@@ -6,10 +6,7 @@ import {
   decodeAndValidateCsvGroups,
   throwCsvValidationFailed,
 } from "./csv-import.parser";
-import {
-  projectOrderDetail,
-  projectOrderListItem,
-} from "./orders.projection";
+import { projectOrderDetail, projectOrderListItem } from "./orders.projection";
 import {
   AvailabilityStatus,
   CsvImportSuccessResponse,
@@ -46,11 +43,13 @@ const ORDER_INCLUDE_SORTED_ITEMS = {
   },
 };
 
+const CSV_IMPORT_TRANSACTION_TIMEOUT_MS = 30_000;
+
 @Injectable()
 export class OrdersService {
   constructor(private readonly database: DatabaseService) {}
 
-  // 1. GET /api/orders/suggest-code 
+  // 1. GET /api/orders/suggest-code
   async suggestCode(): Promise<{ order_code: string }> {
     const now = new Date();
     const vnTime = new Date(now.getTime() + 7 * 60 * 60 * 1000);
@@ -85,69 +84,70 @@ export class OrdersService {
     const input = validateCreateOrderBody(rawBody);
     const productIds = input.items.map((item) => item.product_id);
 
-    const products = await this.database.product.findMany({
-      where: { id: { in: productIds } },
-    });
-
-    const productMap = new Map(products.map((p) => [p.id.toLowerCase(), p]));
-
-    for (const item of input.items) {
-      const product = productMap.get(item.product_id);
-      if (!product) {
-        throw apiError(
-          404,
-          "PRODUCT_NOT_FOUND",
-          "Sản phẩm trong đơn hàng không tồn tại.",
-          [{ field: "items", reason: "PRODUCT_NOT_FOUND" }],
-        );
-      }
-      if (!product.active) {
-        throw apiError(
-          422,
-          "PRODUCT_INACTIVE",
-          "Không được thêm sản phẩm ngừng hoạt động vào đơn hàng mới.",
-          [{ field: "items", reason: "PRODUCT_INACTIVE" }],
-        );
-      }
-    }
-
-    const existingOrder = await this.database.order.findUnique({
-      where: { orderCode: input.order_code },
-      select: { id: true },
-    });
-    if (existingOrder) {
-      throw apiError(
-        409,
-        "ORDER_CODE_DUPLICATE",
-        "Mã đơn đã tồn tại.",
-        [{ field: "order_code", reason: "duplicate" }],
-      );
-    }
-
     try {
-      const created = await this.database.order.create({
-        data: {
-          orderCode: input.order_code,
-          recipientName: input.recipient_name,
-          deliveryAddress: input.delivery_address,
-          status: "DRAFT",
-          createdById: userId,
-          items: {
-            create: input.items.map((item) => {
-              const product = productMap.get(item.product_id)!;
-              return {
-                productId: product.id,
-                quantity: item.quantity,
-                productCodeSnapshot: product.productCode,
-                productNameSnapshot: product.name,
-                unitSnapshot: product.unit,
-                unitPriceVndSnapshot: product.currentUnitPriceVnd,
-                unitWeightKgSnapshot: product.unitWeightKg,
-              };
-            }),
+      const created = await this.database.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "products" WHERE id = ANY(${productIds}::uuid[]) ORDER BY id FOR UPDATE`;
+        const products = await tx.product.findMany({
+          where: { id: { in: productIds } },
+        });
+        const productMap = new Map(
+          products.map((product) => [product.id.toLowerCase(), product]),
+        );
+
+        for (const item of input.items) {
+          const product = productMap.get(item.product_id);
+          if (!product) {
+            throw apiError(
+              404,
+              "PRODUCT_NOT_FOUND",
+              "Sản phẩm trong đơn hàng không tồn tại.",
+              [{ field: "items", reason: "PRODUCT_NOT_FOUND" }],
+            );
+          }
+          if (!product.active) {
+            throw apiError(
+              422,
+              "PRODUCT_INACTIVE",
+              "Không được thêm sản phẩm ngừng hoạt động vào đơn hàng mới.",
+              [{ field: "items", reason: "PRODUCT_INACTIVE" }],
+            );
+          }
+        }
+
+        const existingOrder = await tx.order.findUnique({
+          where: { orderCode: input.order_code },
+          select: { id: true },
+        });
+        if (existingOrder) {
+          throw apiError(409, "ORDER_CODE_DUPLICATE", "Mã đơn đã tồn tại.", [
+            { field: "order_code", reason: "duplicate" },
+          ]);
+        }
+
+        return tx.order.create({
+          data: {
+            orderCode: input.order_code,
+            recipientName: input.recipient_name,
+            deliveryAddress: input.delivery_address,
+            status: "DRAFT",
+            createdById: userId,
+            items: {
+              create: input.items.map((item) => {
+                const product = productMap.get(item.product_id)!;
+                return {
+                  productId: product.id,
+                  quantity: item.quantity,
+                  productCodeSnapshot: product.productCode,
+                  productNameSnapshot: product.name,
+                  unitSnapshot: product.unit,
+                  unitPriceVndSnapshot: product.currentUnitPriceVnd,
+                  unitWeightKgSnapshot: product.unitWeightKg,
+                };
+              }),
+            },
           },
-        },
-        include: ORDER_INCLUDE_SORTED_ITEMS,
+          include: ORDER_INCLUDE_SORTED_ITEMS,
+        });
       });
 
       return projectOrderDetail(
@@ -156,18 +156,15 @@ export class OrdersService {
       );
     } catch (error) {
       if (isUniqueConstraintError(error)) {
-        throw apiError(
-          409,
-          "ORDER_CODE_DUPLICATE",
-          "Mã đơn đã tồn tại.",
-          [{ field: "order_code", reason: "duplicate" }],
-        );
+        throw apiError(409, "ORDER_CODE_DUPLICATE", "Mã đơn đã tồn tại.", [
+          { field: "order_code", reason: "duplicate" },
+        ]);
       }
       throw error;
     }
   }
 
-  // 3. GET /api/orders 
+  // 3. GET /api/orders
   async listOrders(
     role: UserRole,
     rawQuery: Record<string, unknown>,
@@ -249,52 +246,13 @@ export class OrdersService {
     return projectOrderDetail(order as unknown as OrderRecord, role);
   }
 
-  // 5. PATCH /api/orders/:id 
+  // 5. PATCH /api/orders/:id
   async updateOrder(
     rawId: string,
     rawBody: unknown,
   ): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
     const input = validateUpdateOrderBody(rawBody);
-
-    const existing = await this.database.order.findUnique({
-      where: { id },
-      include: ORDER_INCLUDE_SORTED_ITEMS,
-    });
-
-    if (!existing) {
-      throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
-    }
-
-    if (existing.status === "CANCELLED") {
-      throw apiError(
-        409,
-        "ORDER_STATE_CONFLICT",
-        "Đơn hàng đã hủy chỉ được xem, không thể chỉnh sửa.",
-      );
-    }
-
-    if (
-      input.order_code !== undefined &&
-      input.order_code !== existing.orderCode
-    ) {
-      const duplicate = await this.database.order.findUnique({
-        where: { orderCode: input.order_code },
-        select: { id: true },
-      });
-      if (duplicate && duplicate.id !== existing.id) {
-        throw apiError(
-          409,
-          "ORDER_CODE_DUPLICATE",
-          "Mã đơn đã tồn tại.",
-          [{ field: "order_code", reason: "duplicate" }],
-        );
-      }
-    }
-
-    const existingItemByProduct = new Map(
-      existing.items.map((item) => [item.productId.toLowerCase(), item]),
-    );
 
     interface PreparedNewItem {
       productId: string;
@@ -306,71 +264,108 @@ export class OrdersService {
       unitWeightKgSnapshot: unknown;
     }
 
-    let preparedItems: PreparedNewItem[] | undefined;
+    try {
+      const updated = await this.database.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
+        const existing = await tx.order.findUnique({
+          where: { id },
+          include: ORDER_INCLUDE_SORTED_ITEMS,
+        });
 
-    if (input.items !== undefined) {
-      const productIds = input.items.map((item) => item.product_id);
-      const products = await this.database.product.findMany({
-        where: { id: { in: productIds } },
-      });
-      const productMap = new Map(products.map((p) => [p.id.toLowerCase(), p]));
+        if (!existing) {
+          throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
+        }
 
-      preparedItems = [];
-
-      for (const item of input.items) {
-        const product = productMap.get(item.product_id);
-        if (!product) {
+        if (existing.status === "CANCELLED") {
           throw apiError(
-            404,
-            "PRODUCT_NOT_FOUND",
-            "Sản phẩm trong đơn hàng không tồn tại.",
-            [{ field: "items", reason: "PRODUCT_NOT_FOUND" }],
+            409,
+            "ORDER_STATE_CONFLICT",
+            "Đơn hàng đã hủy chỉ được xem, không thể chỉnh sửa.",
           );
         }
 
-        const previousItem = existingItemByProduct.get(item.product_id);
-        if (previousItem) {
-          if (!product.active && item.quantity > previousItem.quantity) {
-            throw apiError(
-              422,
-              "PRODUCT_INACTIVE",
-              "Không được tăng số lượng của sản phẩm đã ngừng hoạt động.",
-              [{ field: "items", reason: "PRODUCT_INACTIVE" }],
-            );
-          }
-          preparedItems.push({
-            productId: previousItem.productId,
-            quantity: item.quantity,
-            productCodeSnapshot: previousItem.productCodeSnapshot,
-            productNameSnapshot: previousItem.productNameSnapshot,
-            unitSnapshot: previousItem.unitSnapshot as ProductUnit,
-            unitPriceVndSnapshot: previousItem.unitPriceVndSnapshot,
-            unitWeightKgSnapshot: previousItem.unitWeightKgSnapshot,
+        if (
+          input.order_code !== undefined &&
+          input.order_code !== existing.orderCode
+        ) {
+          const duplicate = await tx.order.findUnique({
+            where: { orderCode: input.order_code },
+            select: { id: true },
           });
-        } else {
-          if (!product.active) {
-            throw apiError(
-              422,
-              "PRODUCT_INACTIVE",
-              "Không được thêm sản phẩm ngừng hoạt động vào đơn hàng.",
-              [{ field: "items", reason: "PRODUCT_INACTIVE" }],
-            );
+          if (duplicate && duplicate.id !== existing.id) {
+            throw apiError(409, "ORDER_CODE_DUPLICATE", "Mã đơn đã tồn tại.", [
+              { field: "order_code", reason: "duplicate" },
+            ]);
           }
-          preparedItems.push({
-            productId: product.id,
-            quantity: item.quantity,
-            productCodeSnapshot: product.productCode,
-            productNameSnapshot: product.name,
-            unitSnapshot: product.unit as ProductUnit,
-            unitPriceVndSnapshot: product.currentUnitPriceVnd,
-            unitWeightKgSnapshot: product.unitWeightKg,
-          });
         }
-      }
-    }
 
-    try {
-      const updated = await this.database.$transaction(async (tx) => {
+        let preparedItems: PreparedNewItem[] | undefined;
+        if (input.items !== undefined) {
+          const existingItemByProduct = new Map(
+            existing.items.map((item) => [item.productId.toLowerCase(), item]),
+          );
+          const productIds = input.items.map((item) => item.product_id);
+          await tx.$queryRaw`SELECT id FROM "products" WHERE id = ANY(${productIds}::uuid[]) ORDER BY id FOR UPDATE`;
+          const products = await tx.product.findMany({
+            where: { id: { in: productIds } },
+          });
+          const productMap = new Map(
+            products.map((product) => [product.id.toLowerCase(), product]),
+          );
+          preparedItems = [];
+
+          for (const item of input.items) {
+            const product = productMap.get(item.product_id);
+            if (!product) {
+              throw apiError(
+                404,
+                "PRODUCT_NOT_FOUND",
+                "Sản phẩm trong đơn hàng không tồn tại.",
+                [{ field: "items", reason: "PRODUCT_NOT_FOUND" }],
+              );
+            }
+
+            const previousItem = existingItemByProduct.get(item.product_id);
+            if (previousItem) {
+              if (!product.active && item.quantity > previousItem.quantity) {
+                throw apiError(
+                  422,
+                  "PRODUCT_INACTIVE",
+                  "Không được tăng số lượng của sản phẩm đã ngừng hoạt động.",
+                  [{ field: "items", reason: "PRODUCT_INACTIVE" }],
+                );
+              }
+              preparedItems.push({
+                productId: previousItem.productId,
+                quantity: item.quantity,
+                productCodeSnapshot: previousItem.productCodeSnapshot,
+                productNameSnapshot: previousItem.productNameSnapshot,
+                unitSnapshot: previousItem.unitSnapshot as ProductUnit,
+                unitPriceVndSnapshot: previousItem.unitPriceVndSnapshot,
+                unitWeightKgSnapshot: previousItem.unitWeightKgSnapshot,
+              });
+            } else {
+              if (!product.active) {
+                throw apiError(
+                  422,
+                  "PRODUCT_INACTIVE",
+                  "Không được thêm sản phẩm ngừng hoạt động vào đơn hàng.",
+                  [{ field: "items", reason: "PRODUCT_INACTIVE" }],
+                );
+              }
+              preparedItems.push({
+                productId: product.id,
+                quantity: item.quantity,
+                productCodeSnapshot: product.productCode,
+                productNameSnapshot: product.name,
+                unitSnapshot: product.unit as ProductUnit,
+                unitPriceVndSnapshot: product.currentUnitPriceVnd,
+                unitWeightKgSnapshot: product.unitWeightKg,
+              });
+            }
+          }
+        }
+
         if (preparedItems !== undefined) {
           await tx.orderItem.deleteMany({
             where: { orderId: existing.id },
@@ -412,12 +407,9 @@ export class OrdersService {
       );
     } catch (error) {
       if (isUniqueConstraintError(error)) {
-        throw apiError(
-          409,
-          "ORDER_CODE_DUPLICATE",
-          "Mã đơn đã tồn tại.",
-          [{ field: "order_code", reason: "duplicate" }],
-        );
+        throw apiError(409, "ORDER_CODE_DUPLICATE", "Mã đơn đã tồn tại.", [
+          { field: "order_code", reason: "duplicate" },
+        ]);
       }
       throw error;
     }
@@ -426,42 +418,45 @@ export class OrdersService {
   // 6. POST /api/orders/:id/confirm
   async confirmOrder(rawId: string): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
-    const existing = await this.database.order.findUnique({
-      where: { id },
-      include: ORDER_INCLUDE_SORTED_ITEMS,
-    });
+    const updated = await this.database.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
+      const existing = await tx.order.findUnique({
+        where: { id },
+        include: ORDER_INCLUDE_SORTED_ITEMS,
+      });
 
-    if (!existing) {
-      throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
-    }
+      if (!existing) {
+        throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
+      }
 
-    if (existing.status !== "DRAFT") {
-      throw apiError(
-        409,
-        "ORDER_STATE_CONFLICT",
-        "Chỉ đơn hàng ở trạng thái DRAFT mới có thể xác nhận.",
+      if (existing.status !== "DRAFT") {
+        throw apiError(
+          409,
+          "ORDER_STATE_CONFLICT",
+          "Chỉ đơn hàng ở trạng thái DRAFT mới có thể xác nhận.",
+        );
+      }
+
+      if (existing.items.length === 0) {
+        throw apiError(
+          422,
+          "ORDER_NOT_CONFIRMABLE",
+          "Đơn hàng không có dòng sản phẩm hợp lệ để xác nhận.",
+        );
+      }
+
+      const confirmedAt = new Date(
+        Math.max(Date.now(), existing.createdAt.getTime()),
       );
-    }
 
-    if (existing.items.length === 0) {
-      throw apiError(
-        422,
-        "ORDER_NOT_CONFIRMABLE",
-        "Đơn hàng không có dòng sản phẩm hợp lệ để xác nhận.",
-      );
-    }
-
-    const confirmedAt = new Date(
-      Math.max(Date.now(), existing.createdAt.getTime()),
-    );
-
-    const updated = await this.database.order.update({
-      where: { id: existing.id },
-      data: {
-        status: "CONFIRMED",
-        confirmedAt,
-      },
-      include: ORDER_INCLUDE_SORTED_ITEMS,
+      return tx.order.update({
+        where: { id: existing.id },
+        data: {
+          status: "CONFIRMED",
+          confirmedAt,
+        },
+        include: ORDER_INCLUDE_SORTED_ITEMS,
+      });
     });
 
     return projectOrderDetail(updated as unknown as OrderRecord, "COORDINATOR");
@@ -470,34 +465,37 @@ export class OrdersService {
   // 7. POST /api/orders/:id/cancel
   async cancelOrder(rawId: string): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
-    const existing = await this.database.order.findUnique({
-      where: { id },
-      include: ORDER_INCLUDE_SORTED_ITEMS,
-    });
+    const updated = await this.database.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
+      const existing = await tx.order.findUnique({
+        where: { id },
+        include: ORDER_INCLUDE_SORTED_ITEMS,
+      });
 
-    if (!existing) {
-      throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
-    }
+      if (!existing) {
+        throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
+      }
 
-    if (existing.status === "CANCELLED") {
-      throw apiError(
-        409,
-        "ORDER_STATE_CONFLICT",
-        "Đơn hàng đã ở trạng thái CANCELLED.",
+      if (existing.status === "CANCELLED") {
+        throw apiError(
+          409,
+          "ORDER_STATE_CONFLICT",
+          "Đơn hàng đã ở trạng thái CANCELLED.",
+        );
+      }
+
+      const cancelledAt = new Date(
+        Math.max(Date.now(), existing.createdAt.getTime()),
       );
-    }
 
-    const cancelledAt = new Date(
-      Math.max(Date.now(), existing.createdAt.getTime()),
-    );
-
-    const updated = await this.database.order.update({
-      where: { id: existing.id },
-      data: {
-        status: "CANCELLED",
-        cancelledAt,
-      },
-      include: ORDER_INCLUDE_SORTED_ITEMS,
+      return tx.order.update({
+        where: { id: existing.id },
+        data: {
+          status: "CANCELLED",
+          cancelledAt,
+        },
+        include: ORDER_INCLUDE_SORTED_ITEMS,
+      });
     });
 
     return projectOrderDetail(updated as unknown as OrderRecord, "COORDINATOR");
@@ -512,9 +510,7 @@ export class OrdersService {
     const allValidationErrors: CsvRowErrorDetail[] = [...validationErrors];
 
     const allProductCodes = Array.from(
-      new Set(
-        groups.flatMap((g) => g.items.map((item) => item.product_code)),
-      ),
+      new Set(groups.flatMap((g) => g.items.map((item) => item.product_code))),
     ).filter((code) => CODE_PATTERN.test(code));
 
     const allOrderCodes = groups.map((g) => g.order_code);
@@ -587,35 +583,69 @@ export class OrdersService {
     let createdItemCount = 0;
 
     try {
-      await this.database.$transaction(async (tx) => {
-        for (const group of groups) {
-          await tx.order.create({
-            data: {
-              orderCode: group.order_code,
-              recipientName: group.recipient_name,
-              deliveryAddress: group.delivery_address,
-              status: "DRAFT",
-              createdById: userId,
-              items: {
-                create: group.items.map((item) => {
-                  const product = productByCode.get(item.product_code)!;
-                  return {
-                    productId: product.id,
-                    quantity: item.quantity,
-                    productCodeSnapshot: product.productCode,
-                    productNameSnapshot: product.name,
-                    unitSnapshot: product.unit,
-                    unitPriceVndSnapshot: product.currentUnitPriceVnd,
-                    unitWeightKgSnapshot: product.unitWeightKg,
-                  };
-                }),
-              },
-            },
+      await this.database.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "products" WHERE product_code = ANY(${allProductCodes}::text[]) ORDER BY id FOR UPDATE`;
+          const lockedProducts = await tx.product.findMany({
+            where: { productCode: { in: allProductCodes } },
           });
-          createdOrderCount += 1;
-          createdItemCount += group.items.length;
-        }
-      });
+          const lockedProductByCode = new Map(
+            lockedProducts.map((product) => [product.productCode, product]),
+          );
+          const activeRaceErrors: CsvRowErrorDetail[] = [];
+          for (const group of groups) {
+            for (const item of group.items) {
+              const product = lockedProductByCode.get(item.product_code);
+              if (!product) {
+                activeRaceErrors.push({
+                  row: item.row,
+                  field: "product_code",
+                  reason: "PRODUCT_NOT_FOUND",
+                });
+              } else if (!product.active) {
+                activeRaceErrors.push({
+                  row: item.row,
+                  field: "product_code",
+                  reason: "PRODUCT_INACTIVE",
+                });
+              }
+            }
+          }
+          if (activeRaceErrors.length > 0) {
+            activeRaceErrors.sort((a, b) => a.row - b.row);
+            throwCsvValidationFailed(activeRaceErrors);
+          }
+
+          for (const group of groups) {
+            await tx.order.create({
+              data: {
+                orderCode: group.order_code,
+                recipientName: group.recipient_name,
+                deliveryAddress: group.delivery_address,
+                status: "DRAFT",
+                createdById: userId,
+                items: {
+                  create: group.items.map((item) => {
+                    const product = lockedProductByCode.get(item.product_code)!;
+                    return {
+                      productId: product.id,
+                      quantity: item.quantity,
+                      productCodeSnapshot: product.productCode,
+                      productNameSnapshot: product.name,
+                      unitSnapshot: product.unit,
+                      unitPriceVndSnapshot: product.currentUnitPriceVnd,
+                      unitWeightKgSnapshot: product.unitWeightKg,
+                    };
+                  }),
+                },
+              },
+            });
+            createdOrderCount += 1;
+            createdItemCount += group.items.length;
+          }
+        },
+        { timeout: CSV_IMPORT_TRANSACTION_TIMEOUT_MS },
+      );
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         throw apiError(

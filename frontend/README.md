@@ -1,6 +1,6 @@
 # Frontend FulfillOps
 
-Một ứng dụng React + Vite. Khởi động tại `index.html` → `src/main.tsx` → `src/app/App.tsx`; App khôi phục phiên qua `/api/auth/me`, hiển thị đăng nhập hoặc workspace theo vai trò. Điều hướng hiện dùng History API cho trang chính/đăng nhập và các vị trí feature; trang sản phẩm/đơn/tồn/CSV thông báo đang phát triển, không trả dữ liệu giả.
+Một ứng dụng React + Vite. Khởi động tại `index.html` → `src/main.tsx` → `src/app/App.tsx`; App khôi phục phiên qua `/api/auth/me`, hiển thị đăng nhập hoặc workspace theo vai trò. Trang đơn và nhập CSV đã nối API trên nhánh tích hợp; trang quản lý sản phẩm và kho/tồn còn là placeholder. Xem [báo cáo tích hợp](../docs/bao-cao-tich-hop-sprint-1-20261116.md) trước khi demo hoặc merge.
 
 Chạy theo [README gốc](../README.md), bao gồm migration/seed backend trước khi đăng nhập. Trong môi trường phát triển, Vite proxy `/api` đến `VITE_API_TARGET` (mặc định `http://127.0.0.1:3000`, Docker dùng `http://backend:3000`). Mở `http://localhost:5173` để đúng Origin mặc định.
 

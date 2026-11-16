@@ -8,7 +8,7 @@ Dự án do Nhóm 14 thực hiện trong môn Công nghệ phần mềm. Các th
 
 Sprint 1 tập trung vào đăng nhập, quản lý sản phẩm, kho và tồn kho, tạo đơn thủ công hoặc nhập đơn bằng CSV, và kiểm tra khả năng đáp ứng tại từng kho. Chi tiết nghiệp vụ và quyền của từng vai trò nằm trong [tài liệu nghiệp vụ](docs/nghiep-vu-sprint-1.md).
 
-Hiện repository đã có đăng nhập, phân quyền cơ bản, giao diện chung, Prisma schema, migration và tài khoản demo. Các chức năng sản phẩm, kho, tồn, đơn hàng, CSV và kiểm tra khả năng đáp ứng đang được phát triển; menu của những chức năng này hiện là điểm nối cho các feature tiếp theo.
+Nhánh tích hợp có API sản phẩm, kho, tồn, đơn, CSV và kiểm tra khả năng đáp ứng; giao diện đơn và CSV đã được nối để kiểm thử. Giao diện quản lý sản phẩm và kho/tồn vẫn là placeholder. Nhánh này còn các điểm cần TV1 duyệt trước khi merge; xem báo cáo tích hợp trong `docs/`.
 
 ## Cấu trúc dự án
 
@@ -67,12 +67,13 @@ Chạy các lệnh sau từ thư mục gốc của repository. Các lệnh dùng
 docker compose up -d postgres
 docker compose run --rm backend npm run prisma:migrate:deploy --workspace=@fulfillops/backend
 docker compose run --rm backend npm run prisma:seed --workspace=@fulfillops/backend
+docker compose run --rm backend npm run prisma:seed:catalog --workspace=@fulfillops/backend
 docker compose up --build --watch
 ```
 
 Mở **http://localhost:5173**. Hãy dùng đúng `localhost` để địa chỉ khớp với cấu hình đăng nhập mặc định. Ba tài khoản demo là `coordinator01`, `warehouse01` và `driver01`; mật khẩu là giá trị `FULFILLOPS_DEMO_PASSWORD` trong `.env`.
 
-Seed không ghi đè tài khoản đã có. Nếu thay đổi mật khẩu demo sau lần seed đầu, tài khoản cũ vẫn giữ mật khẩu ban đầu. Khi kết thúc, nhấn `Ctrl+C` và chạy `docker compose down` để dừng container; dữ liệu local vẫn được giữ lại. Không thêm `-v` nếu bạn chưa muốn xóa volume database.
+Seed không ghi đè tài khoản, sản phẩm, kho hoặc tồn đã có. Catalog seed chỉ thêm tồn mẫu khi cả sản phẩm và kho được tạo mới trong lần chạy đó; database đã có một phần dữ liệu có thể không đủ tình huống demo. Nếu thay đổi mật khẩu demo sau lần seed đầu, tài khoản cũ vẫn giữ mật khẩu ban đầu. Khi kết thúc, nhấn `Ctrl+C` và chạy `docker compose down` để dừng container; dữ liệu local vẫn được giữ lại. Không thêm `-v` nếu bạn chưa muốn xóa volume database.
 
 Nếu Compose của bạn không hỗ trợ `--watch`, dùng `docker compose up --build` và chạy lại khi cần cập nhật image. Các cổng mặc định là `5173` cho frontend, `3000` cho backend và `5432` cho PostgreSQL; kiểm tra ứng dụng khác nếu gặp lỗi cổng đã được sử dụng.
 
@@ -85,6 +86,7 @@ npm ci
 npm run setup
 npm run prisma:migrate:deploy --workspace=@fulfillops/backend
 npm run prisma:seed --workspace=@fulfillops/backend
+npm run prisma:seed:catalog --workspace=@fulfillops/backend
 ```
 
 Mở hai terminal tại thư mục gốc và chạy riêng `npm run dev:backend` và `npm run dev:frontend`. Xem thêm [hướng dẫn frontend](frontend/README.md) và [hướng dẫn backend](backend/README.md).

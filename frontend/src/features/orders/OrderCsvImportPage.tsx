@@ -8,9 +8,9 @@ import {
 
 const SAMPLE_CSV_CONTENT = [
   "order_code,recipient_name,delivery_address,product_code,quantity",
-  "dh001,Khach hang mau A,10 Le Loi Ha Noi,nuoc001,10",
-  "dh001,Khach hang mau A,10 Le Loi Ha Noi,banh001,5",
-  "dh002,Khach hang mau B,25 Tran Phu Ha Noi,nuoc001,3",
+  "dh001,Khach hang mau A,10 Le Loi Ha Noi,sp-keyboard-k2,10",
+  "dh001,Khach hang mau A,10 Le Loi Ha Noi,sp-mouse-mx3,5",
+  "dh002,Khach hang mau B,25 Tran Phu Ha Noi,sp-keyboard-k2,3",
 ].join("\n");
 
 export function OrderCsvImportPage({
@@ -112,6 +112,7 @@ export function OrderCsvImportPage({
         <h2 style={{ marginTop: 0, fontSize: "18px" }}>
           Quy ước định dạng một file CSV
         </h2>
+        <p>File mẫu dùng mã sản phẩm demo; hãy thay bằng mã đang hoạt động và mã đơn chưa tồn tại trong hệ thống của bạn.</p>
         <p style={{ fontSize: "13px", lineHeight: 1.6 }}>
           Header bắt buộc gồm đúng 5 tên cột (được phép đổi thứ tự nhưng không
           được thiếu, trùng hoặc thừa cột lạ):{" "}

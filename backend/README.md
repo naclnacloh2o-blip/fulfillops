@@ -1,8 +1,8 @@
 # Backend FulfillOps
 
-Một NestJS API dùng chung. `src/main.ts` khởi tạo ứng dụng và prefix `/api`; `src/app.module.ts` đăng ký database, health và auth. Auth module cài guard xác thực mặc định, guard vai trò và guard CSRF cho request ghi. Controller công khai phải chủ động dùng `@Public()`; controller nghiệp vụ cần `@Authorized(...)` khai báo các vai trò được phép. Không chỉ ẩn nút ở frontend.
+Một NestJS API dùng chung. `src/main.ts` khởi tạo ứng dụng và prefix `/api`; `src/app.module.ts` đăng ký database, health, auth và các module nghiệp vụ. Auth module cài guard xác thực mặc định, guard vai trò và guard CSRF cho request ghi. Controller công khai phải chủ động dùng `@Public()`; controller nghiệp vụ cần `@Authorized(...)` khai báo các vai trò được phép. Không chỉ ẩn nút ở frontend.
 
-Nhánh tích hợp có API auth, sản phẩm, kho, tồn, đơn, CSV và availability. Những phần đã có code vẫn cần review nghiệp vụ và kiểm thử theo [báo cáo tích hợp](../docs/bao-cao-tich-hop-sprint-1-20261116.md). Chi tiết request/response ở [thiết kế dữ liệu/API](../docs/thiet-ke-du-lieu-api.md).
+API phục vụ đơn hàng và CSV, danh mục và tồn, phân bổ đa kho, vận chuyển, xử lý ngoại lệ, hàng trả và báo cáo. Xem [mục lục hợp đồng API và đặc tả](../docs/README.md) và [bằng chứng kiểm thử Sprint 1–4](../docs/ban-giao-sprint-1-4.md).
 
 ## Chạy và kiểm tra
 
@@ -22,7 +22,7 @@ Với PostgreSQL test riêng đã migrate/seed, có thể chạy `AUTH_TEST_DATA
 ## Module, migration và seed
 
 - `src/modules/auth/` chứa controller, service, password, cookie/CSRF, guards và error filter. Các module sau dùng `DatabaseService`, error envelope và guard chung; không tạo server, database hoặc `package.json` riêng.
-- `prisma/schema.prisma` mô tả bảy model chung; `prisma/migrations/` lưu migration đầu và SQL constraint. `npm run setup` chỉ generate client, không tạo bảng.
+- `prisma/schema.prisma` mô tả mô hình dữ liệu chung. `prisma/migrations/` lưu schema nền và các thay đổi qua bốn Sprint, cùng SQL constraint. `npm run setup` sinh Prisma Client. Lệnh migrate deploy áp dụng migration.
 - `prisma:seed` tạo ba user demo hư cấu. `prisma:seed:catalog` thêm catalog/tồn demo mà không ghi đè dữ liệu đã có; cả hai từ chối `NODE_ENV=production`. Seed catalog chỉ tạo tồn cho cặp sản phẩm/kho cùng được tạo mới; chưa seed đơn mẫu.
 - Migration đã merge không sửa trực tiếp. PR thay đổi schema cần migration tiếp theo và kiểm thử trên database development sạch được chỉ định.
 - Khi cần thay đổi hợp đồng hoặc quyền, cập nhật [OpenSpec](../openspec/changes/) và phối hợp người phụ thuộc. TV3/TV4 chịu trách nhiệm feature của mình; không coi schema là feature đã hoàn thành.

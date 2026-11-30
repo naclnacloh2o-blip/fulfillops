@@ -108,7 +108,7 @@ async function cleanupFixture(client, warehouseId, productId) {
   await client.query("DELETE FROM warehouses WHERE id = $1", [warehouseId]);
 }
 
-test("không ghi tồn nếu Product chuyển inactive trước lúc lấy được row lock", async () => {
+test("TC-015: không ghi tồn nếu Product chuyển inactive trước lúc lấy được row lock", async () => {
   const blocker = new Client({ connectionString: rawUrl });
   await blocker.connect();
   const suffix = randomUUID().replaceAll("-", "");
@@ -144,7 +144,7 @@ test("không ghi tồn nếu Product chuyển inactive trước lúc lấy đư�
   }
 });
 
-test("không ghi tồn nếu Warehouse chuyển inactive trước lúc lấy được row lock", async () => {
+test("TC-015: không ghi tồn nếu Warehouse chuyển inactive trước lúc lấy được row lock", async () => {
   const blocker = new Client({ connectionString: rawUrl });
   await blocker.connect();
   const suffix = randomUUID().replaceAll("-", "");

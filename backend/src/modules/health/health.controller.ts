@@ -2,10 +2,10 @@ import {
   Controller,
   Get,
   Logger,
-  ServiceUnavailableException,
 } from "@nestjs/common";
 import { DatabaseService } from "../../database/database.service";
 import { Public } from "../auth/auth.decorators";
+import { apiError } from "../auth/api-error";
 
 @Controller("health")
 @Public()
@@ -26,7 +26,7 @@ export class HealthController {
       return { status: "ok" };
     } catch {
       this.logger.warn("Không thể kết nối database; kiểm tra cấu hình và PostgreSQL.");
-      throw new ServiceUnavailableException("Database is unavailable");
+      throw apiError(503, "DATABASE_UNAVAILABLE", "Cơ sở dữ liệu chưa sẵn sàng.");
     }
   }
 }

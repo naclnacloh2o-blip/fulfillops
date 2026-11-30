@@ -8,6 +8,7 @@ import {
   Req,
   Res,
 } from "@nestjs/common";
+import type { IncomingMessage } from "node:http";
 import { apiError } from "./api-error";
 import { Authorized, Public } from "./auth.decorators";
 import { AuthSecurityService } from "./auth-security.service";
@@ -69,14 +70,18 @@ export class AuthController {
   @HttpCode(200)
   @Header("Cache-Control", "no-store")
   async login(
-    @Req() request: AuthRequest,
+    @Req() request: AuthRequest & Pick<IncomingMessage, "socket">,
     @Res({ passthrough: true }) response: CookieResponse,
     @Body() body: unknown,
   ): Promise<AuthResponse> {
     this.assertJson(request);
     this.security.assertAllowedOrigin(request, true);
     const input = validateLoginBody(body);
-    const result = await this.authService.login(input.username, input.password);
+    const userAgent = request.headers["user-agent"];
+    const result = await this.authService.login(input.username, input.password, {
+      peerAddress: request.socket.remoteAddress,
+      userAgent: typeof userAgent === "string" ? userAgent : undefined,
+    });
     this.security.issueSessionCookies(
       response,
       result.rawToken,

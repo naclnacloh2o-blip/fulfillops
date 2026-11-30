@@ -15,6 +15,8 @@
     "dev:backend": "npm run dev --workspace=@fulfillops/backend",
     "check": "npm run check --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
+    "test:sprint1": "node scripts/test-sprint1.mjs",
+    "test:release": "node scripts/test-sprint1.mjs",
     "lint": "eslint frontend/src backend/src --max-warnings=0"
   },
   "devDependencies": {

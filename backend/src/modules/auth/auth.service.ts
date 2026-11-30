@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
+import { isIP } from "node:net";
 import { DatabaseService } from "../../database/database.service";
 import { apiError } from "./api-error";
 import { hashSessionToken } from "./auth-security.service";
@@ -15,6 +16,7 @@ export class AuthService {
   async login(
     username: string,
     password: string,
+    metadata: { peerAddress?: string; userAgent?: string } = {},
   ): Promise<{ rawToken: string; sessionId: string; response: AuthResponse }> {
     const user = await this.database.user.findUnique({
       where: { username: username.trim().toLowerCase() },
@@ -38,14 +40,29 @@ export class AuthService {
       );
     }
     const rawToken = randomBytes(32).toString("base64url");
-    const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
-    const session = await this.database.session.create({
-      data: {
-        userId: user.id,
-        tokenHash: hashSessionToken(rawToken),
-        expiresAt,
-      },
-      select: { id: true },
+    const loggedInAt = new Date();
+    const expiresAt = new Date(loggedInAt.getTime() + SESSION_DURATION_MS);
+    const ipAddress = metadata.peerAddress && isIP(metadata.peerAddress) ? metadata.peerAddress : null;
+    const userAgent = metadata.userAgent?.trim().slice(0, 500) || null;
+    const session = await this.database.$transaction(async (tx) => {
+      const updated = await tx.user.updateMany({
+        where: { id: user.id, active: true },
+        data: { lastLoginAt: loggedInAt },
+      });
+      if (updated.count !== 1) {
+        throw apiError(401, "INVALID_CREDENTIALS", "Tên đăng nhập hoặc mật khẩu không đúng.");
+      }
+      return tx.session.create({
+        data: {
+          userId: user.id,
+          tokenHash: hashSessionToken(rawToken),
+          createdAt: loggedInAt,
+          expiresAt,
+          ipAddress,
+          userAgent,
+        },
+        select: { id: true },
+      });
     });
     const authenticated: AuthenticatedSession = {
       sessionId: session.id,

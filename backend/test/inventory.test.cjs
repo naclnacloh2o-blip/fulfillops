@@ -53,7 +53,7 @@ test("validation chuẩn hóa product_code và chỉ nhận quantity nguyên kh�
   }
 });
 
-test("lọc sản phẩm phân biệt thiếu bản ghi UNKNOWN với bản ghi quantity bằng 0", async () => {
+test("TC-012: lọc sản phẩm phân biệt thiếu bản ghi UNKNOWN với bản ghi quantity bằng 0", async () => {
   let rows = [];
   const service = new InventoryService({
     warehouse: { findUnique: async () => ({ id: WAREHOUSE_ID }) },
@@ -100,14 +100,18 @@ test("ghi tồn dùng upsert, giữ quantity 0 và từ chối tham chiếu inac
         ? [{ id: WAREHOUSE_ID, active: true }]
         : [{ id: PRODUCT_ID, active: productActive }];
     },
+    inventoryMovement: { create: async () => {} },
     inventory: {
+      findUnique: async () => null,
       upsert: async (args) => {
         upsertArgs = args;
         return {
           id: "33333333-3333-4333-8333-333333333333",
           warehouseId: WAREHOUSE_ID,
           productId: PRODUCT_ID,
-          quantity: args.update.quantity,
+          quantity: args.create.quantity,
+          version: 1,
+          reservedQuantity: 0,
           updatedAt: new Date("2026-10-31T03:30:00.000Z"),
           product: { productCode: "nuoc001", name: "Nước suối", unit: "chai" },
         };
@@ -140,4 +144,90 @@ test("ghi tồn dùng upsert, giữ quantity 0 và từ chối tham chiếu inac
       error.getResponse().code === "PRODUCT_INACTIVE",
   );
   assert.equal(upsertArgs, null);
+});
+
+test("TC-013 & TC-014: ghi tồn lưu sổ cái InventoryMovement và chặn Lost Update bằng expected_version", async () => {
+  const ACTOR_ID = "11111111-1111-4111-8111-111111111111";
+  const movements = [];
+  let currentRow = {
+    id: "33333333-3333-4333-8333-333333333333",
+    warehouseId: WAREHOUSE_ID,
+    productId: PRODUCT_ID,
+    quantity: 10,
+    reservedQuantity: 0,
+    version: 2,
+    updatedAt: new Date("2026-10-31T03:30:00.000Z"),
+    product: { productCode: "nuoc001", name: "Nước suối", unit: "chai" },
+  };
+
+  const txClient = {
+    $queryRaw: async (strings) => {
+      const sql = strings.join("?");
+      return sql.includes('FROM "warehouses"')
+        ? [{ id: WAREHOUSE_ID, active: true }]
+        : [{ id: PRODUCT_ID, active: true }];
+    },
+    inventory: {
+      findUnique: async () => currentRow,
+      upsert: async ({ update }) => {
+        currentRow = {
+          ...currentRow,
+          quantity: update.quantity,
+          version: currentRow.version + 1,
+        };
+        return currentRow;
+      },
+    },
+    inventoryMovement: {
+      create: async ({ data }) => {
+        movements.push(data);
+        return data;
+      },
+    },
+  };
+
+  const service = new InventoryService({
+    $transaction: async (cb) => cb(txClient),
+  });
+
+  // Stale expected_version = 1 while current version = 2 -> 409 CONCURRENT_UPDATE
+  await assert.rejects(
+    () =>
+      service.setInventory(
+        WAREHOUSE_ID,
+        PRODUCT_ID,
+        { quantity: 18, expected_version: 1, reason: "Kiểm kê cũ" },
+        ACTOR_ID,
+      ),
+    (error) =>
+      error.getStatus() === 409 &&
+      error.getResponse().code === "CONCURRENT_UPDATE",
+  );
+  assert.equal(movements.length, 0);
+  assert.equal(currentRow.quantity, 10);
+
+  // Matching expected_version = 2 -> updates to 25, version = 3, logs movement
+  const updated = await service.setInventory(
+    WAREHOUSE_ID,
+    PRODUCT_ID,
+    { quantity: 25, expected_version: 2, reason: "Nhập bổ sung" },
+    ACTOR_ID,
+  );
+  assert.equal(updated.quantity, 25);
+  assert.equal(updated.version, 3);
+  assert.equal(movements.length, 1);
+  assert.deepEqual(movements[0], {
+    warehouseId: WAREHOUSE_ID,
+    productId: PRODUCT_ID,
+    movementType: "ADJUST",
+    beforeOnHand: 10,
+    deltaOnHand: 15,
+    afterOnHand: 25,
+    beforeReserved: 0,
+    deltaReserved: 0,
+    afterReserved: 0,
+    referenceType: "MANUAL",
+    reason: "Nhập bổ sung",
+    actorId: ACTOR_ID,
+  });
 });

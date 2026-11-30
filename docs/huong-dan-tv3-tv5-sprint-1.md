@@ -1,5 +1,6 @@
 # Hướng dẫn bắt đầu Sprint 1 cho TV3, TV4 và TV5
 
+> Tài liệu phân công/kịch bản theo thời điểm lập kế hoạch. Đối chiếu hành vi hiện hành với [baseline v3](README.md), quyết định [BR/DEC](business/decision-log-sprint-1.md) và [danh mục kiểm thử](testing/test-cases-sprint-1.md).
 Tài liệu giao việc và cách bắt đầu, đối chiếu repository tại commit `4afc28d` trên `main`. Nguồn chính thức về **nghiệp vụ** là [nghiệp vụ Sprint 1](nghiep-vu-sprint-1.md); **API và dữ liệu** là [thiết kế dữ liệu/API](thiet-ke-du-lieu-api.md); **acceptance scenarios** nằm trong OpenSpec bên dưới; **người phụ trách** theo [phân công](phan-cong.md). Nếu có chỗ khác nhau, báo TV1; tài liệu này không tự thay quyết định nghiệp vụ.
 
 ## 1. Có thể bắt đầu đến đâu?

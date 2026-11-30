@@ -1,0 +1,396 @@
+import { JSDOM } from "jsdom";
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import React from "react";
+
+const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+  url: "http://localhost:5173/fulfillment",
+});
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  location: dom.window.location,
+  Event: dom.window.Event,
+});
+Object.defineProperty(globalThis, "navigator", {
+  value: dom.window.navigator,
+  configurable: true,
+});
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+const { render, screen, fireEvent, cleanup, waitFor } =
+  await import("@testing-library/react");
+const { FulfillmentPage } =
+  await import("../src/features/fulfillment/FulfillmentPage");
+
+afterEach(() => cleanup());
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const order = {
+  id: "order-1",
+  order_code: "DH-001",
+  recipient_name: "Khách thử",
+  delivery_address: "Hà Nội",
+  status: "CONFIRMED",
+  created_by: "coordinator-1",
+  confirmed_at: "2026-11-30T01:00:00.000Z",
+  cancelled_at: null,
+  created_at: "2026-11-30T00:00:00.000Z",
+  updated_at: "2026-11-30T01:00:00.000Z",
+  version: 1,
+  item_type_count: 1,
+  order_total_vnd: "60000",
+  items: [
+    {
+      id: "item-1",
+      product_id: "product-1",
+      product_code_snapshot: "nuoc-001",
+      product_name_snapshot: "Nước lọc",
+      unit_snapshot: "chai",
+      quantity: 10,
+      unit_price_vnd_snapshot: "6000",
+      unit_weight_kg_snapshot: "0.5",
+      line_total_vnd: "60000",
+    },
+  ],
+};
+
+const warehouses = [
+  {
+    id: "warehouse-1",
+    warehouse_code: "HN",
+    name: "Kho Hà Nội",
+    address: "Hà Nội",
+    active: true,
+  },
+  {
+    id: "warehouse-2",
+    warehouse_code: "BN",
+    name: "Kho Bắc Ninh",
+    address: "Bắc Ninh",
+    active: true,
+  },
+];
+
+test("TC-046 coordinator chia một dòng qua nhiều kho và duyệt đúng payload", async () => {
+  let approval: unknown;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === "/api/orders?page=1&page_size=100&status=CONFIRMED")
+      return json({
+        items: [
+          {
+            id: "order-1",
+            order_code: "DH-001",
+            status: "CONFIRMED",
+            item_type_count: 1,
+          },
+        ],
+        pagination: { page: 1, page_size: 100, total_items: 1, total_pages: 1 },
+      });
+    if (url === "/api/warehouses?page=1&page_size=100")
+      return json({
+        items: warehouses,
+        pagination: { page: 1, page_size: 100, total_items: 2, total_pages: 1 },
+      });
+    if (url === "/api/fulfillment/staff")
+      return json({
+        items: [
+          {
+            id: "staff-1",
+            full_name: "Nhân viên Hà",
+            email: "ha@example.test",
+            warehouse_id: "warehouse-1",
+          },
+        ],
+      });
+    if (url === "/api/orders/order-1") return json(order);
+    if (url === "/api/orders/order-1/availability")
+      return json({
+        order_id: "order-1",
+        order_code: "DH-001",
+        calculated_at: "2026-11-30T02:00:00.000Z",
+        reservation_created: false,
+        warehouses: [
+          {
+            warehouse_id: "warehouse-1",
+            warehouse_code: "HN",
+            warehouse_name: "Kho Hà Nội",
+            status: "ENOUGH",
+            items: [
+              {
+                product_code: "nuoc-001",
+                product_name: "Nước lọc",
+                unit: "chai",
+                required_quantity: 10,
+                available_quantity: 6,
+                shortage_quantity: 4,
+                status: "SHORTAGE",
+              },
+            ],
+          },
+          {
+            warehouse_id: "warehouse-2",
+            warehouse_code: "BN",
+            warehouse_name: "Kho Bắc Ninh",
+            status: "ENOUGH",
+            items: [
+              {
+                product_code: "nuoc-001",
+                product_name: "Nước lọc",
+                unit: "chai",
+                required_quantity: 10,
+                available_quantity: 8,
+                shortage_quantity: 2,
+                status: "SHORTAGE",
+              },
+            ],
+          },
+        ],
+      });
+    if (url === "/api/fulfillment?order_id=order-1") return json({ items: [] });
+    if (url === "/api/fulfillment/orders/order-1/approve") {
+      approval = JSON.parse(String(init?.body));
+      return json(
+        {
+          items: [
+            {
+              id: "allocation-1",
+              order_id: "order-1",
+              order_code: "DH-001",
+              warehouse_id: "warehouse-1",
+              warehouse_code: "HN",
+              warehouse_name: "Kho Hà Nội",
+              status: "HELD",
+              items: [
+                {
+                  id: "allocation-item-1",
+                  order_item_id: "item-1",
+                  product_code: "nuoc-001",
+                  product_name: "Nước lọc",
+                  quantity: 6,
+                  unit: "chai",
+                },
+              ],
+              task: {
+                id: "task-1",
+                status: "PENDING",
+                assignee_id: null,
+                assignee_name: null,
+                reason: null,
+              },
+            },
+          ],
+        },
+        201,
+      );
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+
+  render(<FulfillmentPage role="COORDINATOR" userId="coordinator-1" />);
+  assert.ok(await screen.findByText(/lập phương án phân bổ/i));
+  fireEvent.change(screen.getByLabelText("Số lượng dòng 1"), {
+    target: { value: "6" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /thêm dòng chia kho/i }));
+  fireEvent.change(screen.getByLabelText("Kho dòng 2"), {
+    target: { value: "warehouse-2" },
+  });
+  fireEvent.change(screen.getByLabelText("Số lượng dòng 2"), {
+    target: { value: "4" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /duyệt & giữ hàng/i }));
+
+  await waitFor(() =>
+    assert.deepEqual(approval, {
+      lines: [
+        { order_item_id: "item-1", warehouse_id: "warehouse-1", quantity: 6 },
+        { order_item_id: "item-1", warehouse_id: "warehouse-2", quantity: 4 },
+      ],
+    }),
+  );
+  assert.ok(
+    await screen.findByText(/đã duyệt phương án và giữ tồn kho nguyên tử/i),
+  );
+});
+
+test("TC-046 warehouse staff xử lý ASSIGNED → IN_PROGRESS → READY → ISSUED", async () => {
+  const taskUpdates: unknown[] = [];
+  const allocation = {
+    id: "allocation-1",
+    order_id: "order-1",
+    order_code: "DH-001",
+    warehouse_id: "warehouse-1",
+    warehouse_code: "HN",
+    warehouse_name: "Kho Hà Nội",
+    status: "HELD",
+    items: [
+      {
+        id: "allocation-item-1",
+        order_item_id: "item-1",
+        product_code: "nuoc-001",
+        product_name: "Nước lọc",
+        quantity: 6,
+        unit: "chai",
+      },
+    ],
+    task: {
+      id: "task-1",
+      status: "ASSIGNED",
+      assignee_id: "staff-1",
+      assignee_name: "Nhân viên Hà",
+      reason: null,
+    },
+  };
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === "/api/fulfillment") return json({ items: [allocation] });
+    if (url === "/api/fulfillment/tasks/task-1") {
+      const payload = JSON.parse(String(init?.body)) as { action: string };
+      taskUpdates.push(payload);
+      const status =
+        payload.action === "start"
+          ? "IN_PROGRESS"
+          : payload.action === "ready"
+            ? "READY"
+            : "ISSUED";
+      return json({
+        ...allocation,
+        status: status === "ISSUED" ? "ISSUED" : "HELD",
+        task: { ...allocation.task, status },
+      });
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+
+  render(<FulfillmentPage role="WAREHOUSE_STAFF" userId="staff-1" />);
+  assert.ok(await screen.findByRole("heading", { name: /nhiệm vụ của tôi/i }));
+  assert.equal(screen.queryByText(/nhân viên kho/i), null);
+  fireEvent.click(screen.getByRole("button", { name: /bắt đầu soạn/i }));
+  await waitFor(() => assert.deepEqual(taskUpdates, [{ action: "start" }]));
+  assert.ok(await screen.findByText(/đang soạn/i));
+  fireEvent.click(screen.getByRole("button", { name: /đánh dấu sẵn sàng/i }));
+  await waitFor(() =>
+    assert.deepEqual(taskUpdates, [{ action: "start" }, { action: "ready" }]),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /xuất hàng/i }));
+  await waitFor(() =>
+    assert.deepEqual(taskUpdates, [
+      { action: "start" },
+      { action: "ready" },
+      { action: "issue" },
+    ]),
+  );
+  assert.ok(await screen.findByText(/đã xuất/i));
+});
+
+test("TC-046 warehouse staff không thể thao tác task được giao cho người khác", async () => {
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/fulfillment")
+      return json({
+        items: [
+          {
+            id: "allocation-2",
+            order_id: "order-1",
+            order_code: "DH-001",
+            warehouse_id: "warehouse-1",
+            warehouse_code: "HN",
+            warehouse_name: "Kho Hà Nội",
+            status: "HELD",
+            items: [
+              {
+                id: "allocation-item-2",
+                order_item_id: "item-1",
+                product_code: "nuoc-001",
+                product_name: "Nước lọc",
+                quantity: 4,
+                unit: "chai",
+              },
+            ],
+            task: {
+              id: "task-2",
+              status: "ASSIGNED",
+              assignee_id: "staff-2",
+              assignee_name: "Nhân viên khác",
+              reason: null,
+            },
+          },
+        ],
+      });
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+
+  render(<FulfillmentPage role="WAREHOUSE_STAFF" userId="staff-1" />);
+  assert.ok(await screen.findByText(/được giao cho nhân viên khác/i));
+  assert.equal(screen.queryByRole("button", { name: /bắt đầu soạn/i }), null);
+});
+
+test("TC-046 warehouse staff báo sai lệch kèm lý do", async () => {
+  let taskUpdate: unknown;
+  const allocation = {
+    id: "allocation-3",
+    order_id: "order-1",
+    order_code: "DH-001",
+    warehouse_id: "warehouse-1",
+    warehouse_code: "HN",
+    warehouse_name: "Kho Hà Nội",
+    status: "HELD",
+    items: [
+      {
+        id: "allocation-item-3",
+        order_item_id: "item-1",
+        product_code: "nuoc-001",
+        product_name: "Nước lọc",
+        quantity: 4,
+        unit: "chai",
+      },
+    ],
+    task: {
+      id: "task-3",
+      status: "IN_PROGRESS",
+      assignee_id: "staff-1",
+      assignee_name: "Nhân viên Hà",
+      reason: null,
+    },
+  };
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === "/api/fulfillment") return json({ items: [allocation] });
+    if (url === "/api/fulfillment/tasks/task-3") {
+      taskUpdate = JSON.parse(String(init?.body));
+      return json({
+        ...allocation,
+        status: "BLOCKED",
+        task: {
+          ...allocation.task,
+          status: "BLOCKED",
+          reason: "Thiếu 1 chai khi kiểm đếm",
+        },
+      });
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+
+  render(<FulfillmentPage role="WAREHOUSE_STAFF" userId="staff-1" />);
+  fireEvent.change(await screen.findByLabelText("Lý do sai lệch HN"), {
+    target: { value: "Thiếu 1 chai khi kiểm đếm" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /báo sai lệch/i }));
+  await waitFor(() =>
+    assert.deepEqual(taskUpdate, {
+      action: "report",
+      reason: "Thiếu 1 chai khi kiểm đếm",
+    }),
+  );
+  assert.ok(await screen.findByText(/có sai lệch/i));
+});

@@ -1,5 +1,6 @@
 # Giao việc Sprint 1 — TV4 Hoàng Bình Ngọc Quý
 
+> Tài liệu phân công/kịch bản theo thời điểm lập kế hoạch. Đối chiếu hành vi hiện hành với [baseline v3](README.md), quyết định [BR/DEC](business/decision-log-sprint-1.md) và [danh mục kiểm thử](testing/test-cases-sprint-1.md).
 Quý phụ trách WBS 1.7, 1.8 và 1.9: đơn hàng thủ công, nhập đơn bằng một file CSV và kiểm tra khả năng đáp ứng theo kho. Phần của Quý phải dùng Product, Warehouse, Inventory, frontend, backend và PostgreSQL chung của dự án; không tạo nguồn sản phẩm hoặc tồn kho thứ hai.
 
 ## 1. Đọc yêu cầu theo đúng thứ tự

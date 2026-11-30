@@ -88,3 +88,36 @@ test("catalog đơn hàng báo lỗi nếu một trang sau không tải được
       error.code === "CATALOG_FAILED",
   );
 });
+
+test("TC-037 API đơn hàng gửi batch, expected_version, lý do hủy và phân trang audit", async () => {
+  const requests: Array<{ path: string; method: string; body?: string }> = [];
+  globalThis.fetch = async (input, init) => {
+    requests.push({
+      path: String(input),
+      method: init?.method ?? "GET",
+      body: typeof init?.body === "string" ? init.body : undefined,
+    });
+    return new Response(
+      JSON.stringify(
+        String(input).includes("/audit")
+          ? { items: [], pagination: { page: 2, page_size: 20, total_items: 0, total_pages: 2 } }
+          : String(input).startsWith("/api/orders?")
+            ? { items: [], pagination: { page: 1, page_size: 20, total_items: 0, total_pages: 0 } }
+            : { id: "o1", order_code: "DH-01", status: "DRAFT", item_type_count: 1, items: [] },
+      ),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  await ordersApi.listOrders({ page: 1, page_size: 20, import_batch_id: "11111111-1111-4111-8111-111111111111" });
+  await ordersApi.updateOrder("o1", { recipient_name: "Người nhận", expected_version: 7 });
+  await ordersApi.cancelOrder("o1");
+  await ordersApi.cancelOrder("o1", "Khách yêu cầu");
+  await ordersApi.getAudit("o1", 2);
+
+  assert.ok(requests[0].path.includes("import_batch_id=11111111-1111-4111-8111-111111111111"));
+  assert.deepEqual(JSON.parse(requests[1].body!), { recipient_name: "Người nhận", expected_version: 7 });
+  assert.equal(requests[2].body, undefined);
+  assert.deepEqual(JSON.parse(requests[3].body!), { reason: "Khách yêu cầu" });
+  assert.equal(requests[4].path, "/api/orders/o1/audit?page=2&page_size=20");
+});

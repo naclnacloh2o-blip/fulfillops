@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../../database/database.service";
+import { Prisma } from "../../generated/prisma/client";
 import { apiError } from "../auth/api-error";
 import {
   assertUuid,
@@ -11,14 +12,9 @@ const INVENTORY_INCLUDE_PRODUCT = {
   product: { select: { productCode: true, name: true, unit: true } },
 } as const;
 
-type InventoryWithProduct = {
-  id: string;
-  warehouseId: string;
-  productId: string;
-  quantity: number;
-  updatedAt: Date;
-  product: { productCode: string; name: string; unit: string };
-};
+type InventoryWithProduct = Prisma.InventoryGetPayload<{
+  include: typeof INVENTORY_INCLUDE_PRODUCT;
+}>;
 
 function projectInventory(item: InventoryWithProduct) {
   return {
@@ -29,6 +25,9 @@ function projectInventory(item: InventoryWithProduct) {
     product_name: item.product.name,
     unit: item.product.unit,
     quantity: item.quantity,
+    reserved_quantity: item.reservedQuantity,
+    version: item.version,
+    updated_by: item.updatedById,
     updated_at: item.updatedAt.toISOString(),
   };
 }
@@ -79,9 +78,7 @@ export class InventoryService {
     ]);
 
     const response: Record<string, unknown> = {
-      items: records.map((record) =>
-        projectInventory(record as unknown as InventoryWithProduct),
-      ),
+      items: records.map(projectInventory),
       pagination: {
         page: query.page,
         page_size: query.page_size,
@@ -96,10 +93,56 @@ export class InventoryService {
     return response;
   }
 
+  async listMovements(
+    rawWarehouseId: string,
+    rawProductId: string,
+    rawQuery: Record<string, unknown>,
+  ) {
+    const warehouseId = assertUuid(rawWarehouseId);
+    const productId = assertUuid(rawProductId);
+    const { page, page_size } = validateInventoryListQuery(rawQuery, false);
+    const [warehouse, product] = await Promise.all([
+      this.database.warehouse.findUnique({ where: { id: warehouseId }, select: { id: true } }),
+      this.database.product.findUnique({ where: { id: productId }, select: { id: true } }),
+    ]);
+    if (!warehouse) throw apiError(404, "WAREHOUSE_NOT_FOUND", "Không tìm thấy kho.");
+    if (!product) throw apiError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.");
+
+    const where = { warehouseId, productId };
+    const [movements, total] = await this.database.$transaction([
+      this.database.inventoryMovement.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * page_size,
+        take: page_size,
+      }),
+      this.database.inventoryMovement.count({ where }),
+    ], { isolationLevel: "RepeatableRead" });
+    return {
+      items: movements.map((row) => ({
+        id: row.id,
+        movement_type: row.movementType,
+        before_on_hand: row.beforeOnHand,
+        delta_on_hand: row.deltaOnHand,
+        after_on_hand: row.afterOnHand,
+        before_reserved: row.beforeReserved,
+        delta_reserved: row.deltaReserved,
+        after_reserved: row.afterReserved,
+        reference_type: row.referenceType,
+        reference_id: row.referenceId,
+        actor_id: row.actorId,
+        reason: row.reason,
+        created_at: row.createdAt.toISOString(),
+      })),
+      pagination: { page, page_size, total_items: total, total_pages: Math.ceil(total / page_size) },
+    };
+  }
+
   async setInventory(
     rawWarehouseId: string,
     rawProductId: string,
     rawBody: unknown,
+    actorId: string,
   ) {
     const warehouseId = assertUuid(rawWarehouseId);
     const productId = assertUuid(rawProductId);
@@ -140,13 +183,70 @@ export class InventoryService {
         );
       }
 
-      return tx.inventory.upsert({
+      const existing = await tx.inventory.findUnique({
         where: { warehouseId_productId: { warehouseId, productId } },
-        update: { quantity: input.quantity },
-        create: { warehouseId, productId, quantity: input.quantity },
+        select: { quantity: true, reservedQuantity: true, version: true },
+      });
+
+      const expectedVersion = existing ? input.expected_version : (input.expected_version ?? 0);
+      if (expectedVersion !== (existing?.version ?? 0)) {
+        throw apiError(
+          409,
+          "CONCURRENT_UPDATE",
+          "Dữ liệu tồn kho đã thay đổi. Vui lòng tải lại trước khi cập nhật.",
+          [{
+            field: "expected_version",
+            reason: expectedVersion === undefined ? "version_required" : "version_mismatch",
+          }],
+        );
+      }
+
+      if (existing && input.quantity < existing.reservedQuantity) {
+        throw apiError(
+          422,
+          "INVALID_QUANTITY",
+          "Số lượng tồn kho không thể nhỏ hơn lượng đang giữ hàng.",
+          [{ field: "quantity", reason: "below_reserved" }],
+        );
+      }
+
+      const updated = await tx.inventory.upsert({
+        where: { warehouseId_productId: { warehouseId, productId } },
+        update: {
+          quantity: input.quantity,
+          version: { increment: 1 },
+          updatedById: actorId,
+        },
+        create: {
+          warehouseId,
+          productId,
+          quantity: input.quantity,
+          updatedById: actorId,
+        },
         include: INVENTORY_INCLUDE_PRODUCT,
       });
+
+      const beforeOnHand = existing ? existing.quantity : 0;
+      const beforeReserved = existing ? existing.reservedQuantity : 0;
+      await tx.inventoryMovement.create({
+        data: {
+          warehouseId,
+          productId,
+          movementType: existing ? "ADJUST" : "INIT",
+          beforeOnHand,
+          deltaOnHand: input.quantity - beforeOnHand,
+          afterOnHand: input.quantity,
+          beforeReserved,
+          deltaReserved: 0,
+          afterReserved: beforeReserved,
+          referenceType: "MANUAL",
+          reason: input.reason ?? null,
+          actorId,
+        },
+      });
+
+      return updated;
     });
-    return projectInventory(saved as unknown as InventoryWithProduct);
+    return projectInventory(saved);
   }
 }

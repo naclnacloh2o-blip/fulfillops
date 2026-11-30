@@ -1,5 +1,6 @@
 # Giao việc Sprint 1 — TV5 Lương Tuấn Anh
 
+> Tài liệu phân công/kịch bản theo thời điểm lập kế hoạch. Đối chiếu hành vi hiện hành với [baseline v3](README.md), quyết định [BR/DEC](business/decision-log-sprint-1.md) và [danh mục kiểm thử](testing/test-cases-sprint-1.md).
 Anh phụ trách WBS 1.11: kiểm thử, nghiệm thu Sprint 1 và chuẩn bị trình bày. Anh không phải tự xây một feature backend/frontend mới. Công việc chính là biến yêu cầu và Acceptance Criteria thành test case có thể chạy lại, kiểm tra từng Pull Request và ghi bằng chứng theo đúng commit.
 
 ## 1. Đọc yêu cầu và Acceptance Criteria

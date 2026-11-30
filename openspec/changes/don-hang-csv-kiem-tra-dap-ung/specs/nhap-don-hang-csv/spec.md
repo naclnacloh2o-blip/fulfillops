@@ -67,3 +67,17 @@ Import MUST không có bước preview riêng trong Sprint 1; có lỗi thì kh�
 #### Scenario: Import thành công
 - **WHEN** toàn bộ file hợp lệ
 - **THEN** hệ thống tạo mọi đơn nháp, trả số đơn/số item và yêu cầu Coordinator kiểm tra/xác nhận sau
+
+### Requirement: Tra lô nhập và định dạng lỗi
+
+Theo `BR-011`, response thành công MUST chứa `import_batch_id`; Coordinator SHALL xem được đúng lô đó qua bộ lọc danh sách. 422 validation và 409 trùng mã MUST giới hạn 100 lỗi có metadata trước khi hiển thị. Sai độ rộng bản ghi trả 400 với dòng vật lý; lỗi DB không dự kiến trả 500 và rollback.
+
+#### Scenario: Mở lô vừa nhập
+
+- **WHEN** Coordinator chọn xem các đơn vừa tạo từ kết quả import
+- **THEN** UI mở danh sách lọc theo UUID lô, không chứa đơn của lô khác
+
+#### Scenario: Có hơn 100 mã đơn đã tồn tại
+
+- **WHEN** file hợp lệ về cấu trúc nhưng 101 mã đơn đã tồn tại
+- **THEN** API trả 409 với 100 mục, cờ còn lỗi, và không ghi đơn hoặc audit mới

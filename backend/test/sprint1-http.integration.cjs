@@ -82,7 +82,7 @@ async function req(path, {session, method='GET', body, form, expected=200, origi
       await req('/api/order-imports/csv',{session:co,method:'POST',form:failing,expected:500});
       const check = await db.query('SELECT count(*)::int AS n FROM orders WHERE order_code = ANY($1)', [[first,second]]);
       assert.equal(check.rows[0].n,0,'database write failure must roll back the whole import');
-      console.log('PASS: PostgreSQL fault during second order rolls back both CSV orders');
+      console.log('TC-029 PASS: PostgreSQL fault during second order rolls back both CSV orders');
     } finally {
       await db.query(`DROP TRIGGER IF EXISTS ${trigger} ON orders`);
       await db.query(`DROP FUNCTION IF EXISTS ${trigger}()`);

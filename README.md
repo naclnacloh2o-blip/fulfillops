@@ -1,14 +1,19 @@
 # FulfillOps
 
-FulfillOps là hệ thống hỗ trợ doanh nghiệp phân phối quản lý đơn hàng và theo dõi khả năng đáp ứng hàng hóa tại nhiều kho. Người điều phối tạo và xác nhận đơn; nhân viên kho và tài xế xem thông tin cần thiết theo vai trò. Hệ thống có thể kiểm tra tồn để hỗ trợ ra quyết định, còn việc xác nhận vẫn do con người thực hiện.
+FulfillOps hỗ trợ doanh nghiệp phân phối tiếp nhận đơn, giữ hàng tại nhiều kho, lập chuyến, theo dõi giao hàng và xử lý ngoại lệ. Điều phối viên duyệt kế hoạch và điều phối lại, nhân viên kho xử lý và xác nhận hàng thực tế, tài xế ghi kết quả chuyến được gán.
 
 Dự án do Nhóm 14 thực hiện trong môn Công nghệ phần mềm. Các thành viên phát triển feature trong cùng repository, sử dụng một frontend React, một backend NestJS và một thiết kế database PostgreSQL chung.
 
-## Chức năng Sprint 1
+## Chức năng đến Sprint 4
 
-Sprint 1 tập trung vào đăng nhập, quản lý sản phẩm, kho và tồn kho, tạo đơn thủ công hoặc nhập đơn bằng CSV, và kiểm tra khả năng đáp ứng tại từng kho. Chi tiết nghiệp vụ và quyền của từng vai trò nằm trong [tài liệu nghiệp vụ](docs/nghiep-vu-sprint-1.md).
+| Sprint | Nghiệp vụ | Nghiệm thu |
+| --- | --- | --- |
+| 1 | Đăng nhập/phiên, danh mục sản phẩm và kho, tồn, đơn thủ công/CSV, kiểm tra đáp ứng, truy lô và audit | [Sprint 1](docs/testing/acceptance-report-sprint-1.md) |
+| 2 | Phân bổ đa kho, giữ/trả/trừ tồn, phân công soạn hàng và xử lý sai lệch | [Sprint 2](docs/testing/acceptance-report-sprint-2.md) |
+| 3 | Xe/tài xế, tải và lịch, chuyến giao, giao đủ/một phần/thất bại, tiến độ đơn | [Sprint 3](docs/testing/acceptance-report-sprint-3.md) |
+| 4 | Cảnh báo, xếp hạng giải thích được, điều phối lại, nhận hàng trả, giao lại và KPI đối soát | [Sprint 4](docs/testing/acceptance-report-sprint-4.md) |
 
-Nhánh tích hợp có API sản phẩm, kho, tồn, đơn, CSV và kiểm tra khả năng đáp ứng; giao diện đơn và CSV đã được nối để kiểm thử. Giao diện quản lý sản phẩm và kho/tồn vẫn là placeholder. Nhánh này còn các điểm cần TV1 duyệt trước khi merge; xem báo cáo tích hợp trong `docs/`.
+Đọc [mục lục đặc tả](docs/README.md), [ma trận truy vết](docs/traceability-matrix.md), [báo cáo bàn giao](docs/ban-giao-sprint-1-4.md) và [kịch bản demo](docs/demo-sprint-1-4.md).
 
 ## Cấu trúc dự án
 
@@ -91,6 +96,12 @@ npm run prisma:seed:catalog --workspace=@fulfillops/backend
 
 Mở hai terminal tại thư mục gốc và chạy riêng `npm run dev:backend` và `npm run dev:frontend`. Xem thêm [hướng dẫn frontend](frontend/README.md) và [hướng dẫn backend](backend/README.md).
 
+## Kiểm thử phát hành
+
+Chạy `npm run setup`, `npm run build`, `npm run check`, `npm run lint` và `npx --no-install openspec validate --all --strict`. Áp dụng migration và seed lên PostgreSQL loopback dùng một lần, tên bắt đầu bằng `fulfillops_test`. Khởi chạy API và Vite nối database đó, đặt `AUTH_TEST_DATABASE_URL`, `AUTH_TEST_BASE_URL`, `AUTH_UI_REAL_BASE_URL` và `FULFILLOPS_TEST_ALLOW_WRITES=yes`, rồi chạy `npm run test:release`. Đặt `FULFILLOPS_ALERT_INTERVAL_MS=0` cho server thử để tách và kiểm chứng scheduler bằng TC-101.
+
+Bốn kịch bản Chromium `scripts/test-sprint{1,2,3,4}-browser.py` dùng Python Playwright. Chạy từng script với các biến môi trường trên và `PLAYWRIGHT_CHANNEL=chrome` khi dùng Chrome đã cài. Kết quả và cấu hình chi tiết ở [báo cáo tích hợp](docs/ban-giao-sprint-1-4.md).
+
 ## Làm việc trong dự án
 
 Trước khi bắt đầu một feature, hãy đọc:
@@ -117,3 +128,17 @@ npm run test:auth --workspace=@fulfillops/backend
 ```
 
 Chạy thêm test của feature đang làm và ghi kết quả trong Pull Request. Các lệnh test tích hợp cần backend hoặc database test riêng; cách cấu hình được mô tả trong [README backend](backend/README.md) và [README frontend](frontend/README.md).
+
+### Chạy nghiệm thu Sprint 1
+
+Dùng một database PostgreSQL riêng có tên bắt đầu bằng `fulfillops_test`. Khởi động backend và Vite cho riêng database đó. Chạy `npm run setup`, `npm run build`, migration và hai lệnh seed như phần cài đặt.
+
+```sh
+export AUTH_TEST_DATABASE_URL='postgresql://<test-user>@127.0.0.1:<pg-port>/fulfillops_test'
+export AUTH_TEST_BASE_URL='http://127.0.0.1:3000'
+export AUTH_UI_REAL_BASE_URL='http://localhost:5173'
+export FULFILLOPS_TEST_ALLOW_WRITES=yes
+npm run test:sprint1
+```
+
+Lệnh này chạy unit backend, integration PostgreSQL/HTTP và frontend. Để chạy thêm `TC-036/037` trên Chrome, dùng Python có Playwright và Chrome hoặc Chromium tương ứng. Với Google Chrome đã cài, chạy `PLAYWRIGHT_CHANNEL=chrome python3 scripts/test-sprint1-browser.py`. Kịch bản tạo dữ liệu nghiệp vụ mẫu trong DB test.

@@ -17,6 +17,7 @@ import { MAX_CSV_FILE_BYTES } from "./csv-import.parser";
 import { OrdersService } from "./orders.service";
 import {
   CsvImportSuccessResponse,
+  OrderAuditItemResponse,
   OrderAvailabilityResponse,
   OrderDetailResponse,
   OrderListItemResponse,
@@ -229,6 +230,15 @@ export class OrdersController {
     return this.ordersService.listOrders(request.auth!.user.role, query);
   }
 
+  @Get(":id/audit")
+  @Authorized("COORDINATOR")
+  async getOrderAudit(
+    @Param("id") id: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<PaginatedResponse<OrderAuditItemResponse>> {
+    return this.ordersService.getOrderAudit(id, query);
+  }
+
   @Get(":id")
   @Authorized("COORDINATOR", "WAREHOUSE_STAFF", "DRIVER")
   async getOrder(
@@ -246,21 +256,28 @@ export class OrdersController {
     @Body() body: unknown,
   ): Promise<OrderDetailResponse> {
     assertJsonContentType(request.headers);
-    return this.ordersService.updateOrder(id, body);
+    return this.ordersService.updateOrder(id, body, request.auth?.user.id);
   }
 
   @Post(":id/confirm")
   @Authorized("COORDINATOR")
   @HttpCode(200)
-  async confirmOrder(@Param("id") id: string): Promise<OrderDetailResponse> {
-    return this.ordersService.confirmOrder(id);
+  async confirmOrder(
+    @Req() request: AuthRequest,
+    @Param("id") id: string,
+  ): Promise<OrderDetailResponse> {
+    return this.ordersService.confirmOrder(id, request.auth?.user.id);
   }
 
   @Post(":id/cancel")
   @Authorized("COORDINATOR")
   @HttpCode(200)
-  async cancelOrder(@Param("id") id: string): Promise<OrderDetailResponse> {
-    return this.ordersService.cancelOrder(id);
+  async cancelOrder(
+    @Req() request: AuthRequest,
+    @Param("id") id: string,
+    @Body() body?: unknown,
+  ): Promise<OrderDetailResponse> {
+    return this.ordersService.cancelOrder(id, request.auth?.user.id, body);
   }
 
   @Get(":id/availability")

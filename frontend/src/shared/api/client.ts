@@ -1,11 +1,13 @@
 export class ApiError extends Error {
   status: number;
   code: string;
-  constructor(status: number, code: string, message: string) {
+  details?: unknown;
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -61,7 +63,7 @@ export async function request<T>(
     const body: unknown = await response.json().catch(() => null);
     const error =
       body && typeof body === "object"
-        ? (body as { code?: unknown; message?: unknown })
+        ? (body as { code?: unknown; message?: unknown; details?: unknown })
         : {};
     throw new ApiError(
       response.status,
@@ -69,6 +71,7 @@ export async function request<T>(
       typeof error.message === "string"
         ? error.message
         : "Không thể hoàn thành yêu cầu. Vui lòng thử lại.",
+      error.details,
     );
   }
   if (response.status === 204) return undefined as T;

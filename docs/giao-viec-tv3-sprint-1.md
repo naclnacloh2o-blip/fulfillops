@@ -1,5 +1,6 @@
 # Giao việc Sprint 1 — TV3 Vũ Đức Tùng
 
+> Tài liệu phân công/kịch bản theo thời điểm lập kế hoạch. Đối chiếu hành vi hiện hành với [baseline v3](README.md), quyết định [BR/DEC](business/decision-log-sprint-1.md) và [danh mục kiểm thử](testing/test-cases-sprint-1.md).
 Tùng phụ trách WBS 1.5, 1.6 và 1.10: sản phẩm, kho, tồn kho và dữ liệu mẫu. Phần của Tùng phải dùng ứng dụng React, backend NestJS, PostgreSQL và lịch sử migration chung của dự án. Không tạo ứng dụng, server, database hay bảng khác cho feature này.
 
 ## 1. Đọc yêu cầu theo đúng thứ tự

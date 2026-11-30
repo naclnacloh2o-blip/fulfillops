@@ -16,7 +16,7 @@ const SAMPLE_CSV_CONTENT = [
 export function OrderCsvImportPage({
   onNavigateOrders,
 }: {
-  onNavigateOrders: () => void;
+  onNavigateOrders: (importBatchId?: string) => void;
 }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,7 +98,7 @@ export function OrderCsvImportPage({
           <button
             type="button"
             className="logout-button"
-            onClick={onNavigateOrders}
+            onClick={() => onNavigateOrders()}
           >
             ← Sang danh sách đơn hàng
           </button>
@@ -176,10 +176,15 @@ export function OrderCsvImportPage({
             thái <strong>{result.status}</strong>. Vui lòng chuyển sang danh
             sách đơn hàng để kiểm tra khả năng đáp ứng và xác nhận đơn.
           </p>
+          {result.import_batch_id && (
+            <p style={{ margin: "0 0 12px" }}>
+              Mã lô nhập: <strong>{result.import_batch_id}</strong>
+            </p>
+          )}
           <button
             type="button"
             className="logout-button"
-            onClick={onNavigateOrders}
+            onClick={() => onNavigateOrders(result.import_batch_id)}
           >
             Xem các đơn nháp vừa tạo →
           </button>

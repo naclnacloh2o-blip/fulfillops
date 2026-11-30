@@ -35,28 +35,164 @@ enum OrderStatus {
   @@map("order_status")
 }
 
-model User {
-  id           String    @id @default(uuid()) @db.Uuid
-  username     String    @unique @db.VarChar(50)
-  passwordHash String    @map("password_hash") @db.VarChar(255)
-  role         UserRole
-  active       Boolean   @default(true)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  sessions     Session[]
-  orders       Order[]   @relation("OrderCreatedBy")
+enum OrderSource {
+  MANUAL
+  CSV_IMPORT
 
+  @@map("order_source")
+}
+
+enum InventoryMovementType {
+  INIT
+  ADJUST
+  RESERVE
+  RELEASE
+  DEDUCT
+  RETURN
+
+  @@map("inventory_movement_type")
+}
+
+enum AlertRuleCode {
+  ORDER_ALLOCATION_SHORTAGE
+  TASK_BLOCKED
+  TASK_OVERDUE
+  TRIP_DEPARTURE_OVERDUE
+  ORDER_DELIVERY_OVERDUE
+  DELIVERY_FAILED_OR_PARTIAL
+  TRANSPORT_DATA_MISSING
+
+  @@map("alert_rule_code")
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+
+  @@map("alert_status")
+}
+
+enum AlertSeverity {
+  MEDIUM
+  HIGH
+  CRITICAL
+
+  @@map("alert_severity")
+}
+
+enum RecommendationType {
+  ALLOCATION_REPLACEMENT
+  TRIP_REASSIGNMENT
+  DELIVERY_RECOVERY
+
+  @@map("recommendation_type")
+}
+
+enum RecommendationStatus {
+  READY
+  NO_FEASIBLE_OPTION
+  APPROVED
+  REJECTED
+  STALE
+
+  @@map("recommendation_status")
+}
+
+enum ReturnReceiptStatus {
+  CONFIRMED
+
+  @@map("return_receipt_status")
+}
+
+enum AllocationStatus {
+  HELD
+  ISSUED
+  CANCELLED
+
+  @@map("allocation_status")
+}
+
+enum WarehouseTaskStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  READY
+  BLOCKED
+  ISSUED
+  CANCELLED
+
+  @@map("warehouse_task_status")
+}
+
+enum TripStatus {
+  DRAFT
+  READY
+  IN_TRANSIT
+  COMPLETED
+  CANCELLED
+
+  @@map("trip_status")
+}
+
+enum DeliveryOutcome {
+  FULL
+  PARTIAL
+  FAILED
+
+  @@map("delivery_outcome")
+}
+
+model User {
+  id                       String              @id @default(uuid()) @db.Uuid
+  username                 String              @unique @db.VarChar(50)
+  fullName                 String?             @map("full_name") @db.VarChar(200)
+  passwordHash             String              @map("password_hash") @db.VarChar(255)
+  role                     UserRole
+  warehouseId              String?             @map("warehouse_id") @db.Uuid
+  active                   Boolean             @default(true)
+  lastLoginAt              DateTime?           @map("last_login_at") @db.Timestamptz(3)
+  createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  warehouse                Warehouse?          @relation("WarehouseAssignedStaff", fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sessions                 Session[]
+  orders                   Order[]             @relation("OrderCreatedBy")
+  updatedOrders            Order[]             @relation("OrderUpdatedBy")
+  confirmedOrders          Order[]             @relation("OrderConfirmedBy")
+  cancelledOrders          Order[]             @relation("OrderCancelledBy")
+  updatedInventories       Inventory[]         @relation("InventoryUpdatedBy")
+  inventoryMovements       InventoryMovement[] @relation("InventoryMovementActor")
+  auditLogs                AuditLog[]          @relation("AuditLogActor")
+  fulfillmentTasks         WarehouseTask[]     @relation("WarehouseTaskAssignee")
+  approvedAllocations      Allocation[]        @relation("AllocationApprovedBy")
+  driverProfile            DriverProfile?
+  drivenTrips              Trip[]              @relation("TripDriver")
+  createdTrips             Trip[]              @relation("TripCreatedBy")
+  updatedTrips             Trip[]              @relation("TripUpdatedBy")
+  addedTripAllocations     TripAllocation[]    @relation("TripAllocationAddedBy")
+  removedTripAllocations   TripAllocation[]    @relation("TripAllocationRemovedBy")
+  deliveryAttempts         DeliveryAttempt[]   @relation("DeliveryAttemptReporter")
+  acknowledgedAlerts       OperationalAlert[]  @relation("AlertAcknowledgedBy")
+  resolvedAlerts           OperationalAlert[]  @relation("AlertResolvedBy")
+  generatedRecommendations Recommendation[]    @relation("RecommendationGeneratedBy")
+  decidedRecommendations   Recommendation[]    @relation("RecommendationDecidedBy")
+  confirmedReturns         ReturnReceipt[]     @relation("ReturnReceiptConfirmedBy")
+
+  @@index([warehouseId])
   @@map("users")
 }
 
 model Session {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
-  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
-  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  ipAddress  String?   @map("ip_address") @db.VarChar(64)
+  userAgent  String?   @map("user_agent") @db.VarChar(500)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([userId])
   @@index([expiresAt])
@@ -64,81 +200,446 @@ model Session {
 }
 
 model Product {
-  id                  String      @id @default(uuid()) @db.Uuid
-  productCode         String      @unique @map("product_code") @db.VarChar(50)
-  name                String      @db.VarChar(200)
+  id                  String              @id @default(uuid()) @db.Uuid
+  productCode         String              @unique @map("product_code") @db.VarChar(50)
+  name                String              @db.VarChar(200)
   unit                ProductUnit
-  currentUnitPriceVnd BigInt      @map("current_unit_price_vnd") @db.BigInt
-  unitWeightKg        Decimal?    @map("unit_weight_kg") @db.Decimal(9, 3)
-  active              Boolean     @default(true)
-  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  currentUnitPriceVnd BigInt              @map("current_unit_price_vnd") @db.BigInt
+  unitWeightKg        Decimal?            @map("unit_weight_kg") @db.Decimal(9, 3)
+  active              Boolean             @default(true)
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
   inventories         Inventory[]
+  inventoryMovements  InventoryMovement[]
   orderItems          OrderItem[]
 
   @@map("products")
 }
 
 model Warehouse {
-  id            String      @id @default(uuid()) @db.Uuid
-  warehouseCode String      @unique @map("warehouse_code") @db.VarChar(50)
-  name          String      @db.VarChar(200)
-  address       String      @db.VarChar(500)
-  active        Boolean     @default(true)
-  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
-  inventories   Inventory[]
+  id                 String              @id @default(uuid()) @db.Uuid
+  warehouseCode      String              @unique @map("warehouse_code") @db.VarChar(50)
+  name               String              @db.VarChar(200)
+  address            String              @db.VarChar(500)
+  active             Boolean             @default(true)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  staffMembers       User[]              @relation("WarehouseAssignedStaff")
+  inventories        Inventory[]
+  inventoryMovements InventoryMovement[]
+  allocations        Allocation[]
+  trips              Trip[]
+  returnReceipts     ReturnReceipt[]
 
   @@map("warehouses")
 }
 
 model Inventory {
-  id          String    @id @default(uuid()) @db.Uuid
-  warehouseId String    @map("warehouse_id") @db.Uuid
-  productId   String    @map("product_id") @db.Uuid
-  quantity    Int
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  product     Product   @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  id               String    @id @default(uuid()) @db.Uuid
+  warehouseId      String    @map("warehouse_id") @db.Uuid
+  productId        String    @map("product_id") @db.Uuid
+  quantity         Int
+  reservedQuantity Int       @default(0) @map("reserved_quantity")
+  version          Int       @default(1)
+  updatedById      String?   @map("updated_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  warehouse        Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  product          Product   @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  updatedBy        User?     @relation("InventoryUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([warehouseId, productId])
   @@index([productId])
+  @@index([updatedById])
   @@map("inventories")
 }
 
 model Order {
-  id              String      @id @default(uuid()) @db.Uuid
-  orderCode       String      @unique @map("order_code") @db.VarChar(50)
-  recipientName   String      @map("recipient_name") @db.VarChar(200)
-  deliveryAddress String      @map("delivery_address") @db.VarChar(500)
-  status          OrderStatus @default(DRAFT)
-  createdById     String      @map("created_by") @db.Uuid
-  confirmedAt     DateTime?   @map("confirmed_at") @db.Timestamptz(3)
-  cancelledAt     DateTime?   @map("cancelled_at") @db.Timestamptz(3)
-  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
-  createdBy       User        @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  items           OrderItem[]
+  id                 String       @id @default(uuid()) @db.Uuid
+  orderCode          String       @unique @map("order_code") @db.VarChar(50)
+  recipientName      String       @map("recipient_name") @db.VarChar(200)
+  recipientPhone     String?      @map("recipient_phone") @db.VarChar(30)
+  deliveryAddress    String       @map("delivery_address") @db.VarChar(500)
+  expectedDeliveryAt DateTime?    @map("expected_delivery_at") @db.Timestamptz(3)
+  status             OrderStatus  @default(DRAFT)
+  source             OrderSource?
+  importBatchId      String?      @map("import_batch_id") @db.Uuid
+  itemTypeCount      Int          @default(0) @map("item_type_count")
+  orderTotalVnd      Decimal      @default(0) @map("order_total_vnd") @db.Decimal(38, 0)
+  version            Int          @default(1)
+  createdById        String       @map("created_by") @db.Uuid
+  updatedById        String?      @map("updated_by") @db.Uuid
+  confirmedById      String?      @map("confirmed_by") @db.Uuid
+  cancelledById      String?      @map("cancelled_by") @db.Uuid
+  cancelReason       String?      @map("cancel_reason") @db.VarChar(500)
+  confirmedAt        DateTime?    @map("confirmed_at") @db.Timestamptz(3)
+  cancelledAt        DateTime?    @map("cancelled_at") @db.Timestamptz(3)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy          User         @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  updatedBy          User?        @relation("OrderUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  confirmedBy        User?        @relation("OrderConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  cancelledBy        User?        @relation("OrderCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  items              OrderItem[]
+  allocations        Allocation[]
 
   @@index([createdById])
   @@index([status, createdAt])
+  @@index([createdAt(sort: Desc), id(sort: Asc)], map: "orders_created_at_desc_id_asc_idx")
+  @@index([importBatchId])
+  @@index([expectedDeliveryAt])
   @@map("orders")
 }
 
 model OrderItem {
-  id                   String      @id @default(uuid()) @db.Uuid
-  orderId              String      @map("order_id") @db.Uuid
-  productId            String      @map("product_id") @db.Uuid
+  id                   String           @id @default(uuid()) @db.Uuid
+  orderId              String           @map("order_id") @db.Uuid
+  productId            String           @map("product_id") @db.Uuid
   quantity             Int
-  productCodeSnapshot  String      @map("product_code_snapshot") @db.VarChar(50)
-  productNameSnapshot  String      @map("product_name_snapshot") @db.VarChar(200)
-  unitSnapshot         ProductUnit @map("unit_snapshot")
-  unitPriceVndSnapshot BigInt      @map("unit_price_vnd_snapshot") @db.BigInt
-  unitWeightKgSnapshot Decimal?    @map("unit_weight_kg_snapshot") @db.Decimal(9, 3)
-  order                Order       @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  product              Product     @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productCodeSnapshot  String           @map("product_code_snapshot") @db.VarChar(50)
+  productNameSnapshot  String           @map("product_name_snapshot") @db.VarChar(200)
+  unitSnapshot         ProductUnit      @map("unit_snapshot")
+  unitPriceVndSnapshot BigInt           @map("unit_price_vnd_snapshot") @db.BigInt
+  unitWeightKgSnapshot Decimal?         @map("unit_weight_kg_snapshot") @db.Decimal(9, 3)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  order                Order            @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  product              Product          @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  allocationItems      AllocationItem[]
 
   @@unique([orderId, productId])
   @@index([productId])
   @@map("order_items")
+}
+
+model Allocation {
+  id                  String            @id @default(uuid()) @db.Uuid
+  orderId             String            @map("order_id") @db.Uuid
+  warehouseId         String            @map("warehouse_id") @db.Uuid
+  generation          Int               @default(1)
+  status              AllocationStatus  @default(HELD)
+  approvedById        String            @map("approved_by") @db.Uuid
+  originAllocationId  String?           @map("origin_allocation_id") @db.Uuid
+  approvedAt          DateTime          @default(now()) @map("approved_at") @db.Timestamptz(3)
+  issuedAt            DateTime?         @map("issued_at") @db.Timestamptz(3)
+  cancelledAt         DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  order               Order             @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  warehouse           Warehouse         @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  approvedBy          User              @relation("AllocationApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  items               AllocationItem[]
+  task                WarehouseTask?
+  tripMemberships     TripAllocation[]
+  deliveryAttempts    DeliveryAttempt[]
+  originAllocation    Allocation?       @relation("AllocationRecovery", fields: [originAllocationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  recoveryAllocations Allocation[]      @relation("AllocationRecovery")
+  returnReceipts      ReturnReceipt[]
+
+  @@unique([orderId, generation, warehouseId])
+  @@index([orderId, status])
+  @@index([warehouseId, status])
+  @@index([originAllocationId])
+  @@map("allocations")
+}
+
+model AllocationItem {
+  id                  String               @id @default(uuid()) @db.Uuid
+  allocationId        String               @map("allocation_id") @db.Uuid
+  orderItemId         String               @map("order_item_id") @db.Uuid
+  quantity            Int
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  allocation          Allocation           @relation(fields: [allocationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  orderItem           OrderItem            @relation(fields: [orderItemId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  deliveryResultLines DeliveryResultLine[]
+  returnReceiptLines  ReturnReceiptLine[]
+
+  @@unique([allocationId, orderItemId])
+  @@index([orderItemId])
+  @@map("allocation_items")
+}
+
+model DriverProfile {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @unique @map("user_id") @db.Uuid
+  licenseNumber String?  @map("license_number") @db.VarChar(100)
+  active        Boolean  @default(true)
+  version       Int      @default(1)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("driver_profiles")
+}
+
+model Vehicle {
+  id              String   @id @default(uuid()) @db.Uuid
+  vehicleCode     String   @unique @map("vehicle_code") @db.VarChar(50)
+  plateNumber     String   @unique @map("plate_number") @db.VarChar(30)
+  maxPayloadGrams BigInt   @map("max_payload_grams") @db.BigInt
+  active          Boolean  @default(true)
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  trips           Trip[]
+
+  @@map("vehicles")
+}
+
+model Trip {
+  id               String            @id @default(uuid()) @db.Uuid
+  tripCode         String            @unique @map("trip_code") @db.VarChar(50)
+  warehouseId      String            @map("warehouse_id") @db.Uuid
+  driverUserId     String            @map("driver_user_id") @db.Uuid
+  vehicleId        String            @map("vehicle_id") @db.Uuid
+  scheduledStartAt DateTime          @map("scheduled_start_at") @db.Timestamptz(3)
+  scheduledEndAt   DateTime          @map("scheduled_end_at") @db.Timestamptz(3)
+  status           TripStatus        @default(DRAFT)
+  version          Int               @default(1)
+  createdById      String            @map("created_by") @db.Uuid
+  updatedById      String?           @map("updated_by") @db.Uuid
+  startedAt        DateTime?         @map("started_at") @db.Timestamptz(3)
+  completedAt      DateTime?         @map("completed_at") @db.Timestamptz(3)
+  cancelledAt      DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason     String?           @map("cancel_reason") @db.VarChar(500)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  warehouse        Warehouse         @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  driver           User              @relation("TripDriver", fields: [driverUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  vehicle          Vehicle           @relation(fields: [vehicleId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdBy        User              @relation("TripCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  updatedBy        User?             @relation("TripUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  allocations      TripAllocation[]
+  deliveryAttempts DeliveryAttempt[]
+
+  @@index([driverUserId, status, scheduledStartAt])
+  @@index([vehicleId, status, scheduledStartAt])
+  @@index([warehouseId, status, scheduledStartAt])
+  @@map("trips")
+}
+
+model TripAllocation {
+  id           String     @id @default(uuid()) @db.Uuid
+  tripId       String     @map("trip_id") @db.Uuid
+  allocationId String     @map("allocation_id") @db.Uuid
+  addedAt      DateTime   @default(now()) @map("added_at") @db.Timestamptz(3)
+  addedById    String     @map("added_by") @db.Uuid
+  removedAt    DateTime?  @map("removed_at") @db.Timestamptz(3)
+  removedById  String?    @map("removed_by") @db.Uuid
+  removeReason String?    @map("remove_reason") @db.VarChar(500)
+  trip         Trip       @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  allocation   Allocation @relation(fields: [allocationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  addedBy      User       @relation("TripAllocationAddedBy", fields: [addedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  removedBy    User?      @relation("TripAllocationRemovedBy", fields: [removedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tripId, allocationId])
+  @@index([allocationId, removedAt])
+  @@map("trip_allocations")
+}
+
+model DeliveryAttempt {
+  id             String               @id @default(uuid()) @db.Uuid
+  tripId         String               @map("trip_id") @db.Uuid
+  allocationId   String               @map("allocation_id") @db.Uuid
+  idempotencyKey String               @map("idempotency_key") @db.VarChar(100)
+  payloadHash    String               @map("payload_hash") @db.VarChar(64)
+  sequence       Int
+  reportedById   String               @map("reported_by") @db.Uuid
+  reportedAt     DateTime             @default(now()) @map("reported_at") @db.Timestamptz(3)
+  trip           Trip                 @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  allocation     Allocation           @relation(fields: [allocationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reportedBy     User                 @relation("DeliveryAttemptReporter", fields: [reportedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  lines          DeliveryResultLine[]
+
+  @@unique([tripId, idempotencyKey])
+  @@unique([tripId, sequence])
+  @@index([allocationId, reportedAt])
+  @@map("delivery_attempts")
+}
+
+model DeliveryResultLine {
+  id                String          @id @default(uuid()) @db.Uuid
+  attemptId         String          @map("attempt_id") @db.Uuid
+  allocationItemId  String          @map("allocation_item_id") @db.Uuid
+  outcome           DeliveryOutcome
+  deliveredQuantity Int             @map("delivered_quantity")
+  reason            String?         @db.VarChar(500)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  attempt           DeliveryAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  allocationItem    AllocationItem  @relation(fields: [allocationItemId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([attemptId, allocationItemId])
+  @@index([allocationItemId, createdAt])
+  @@map("delivery_result_lines")
+}
+
+model WarehouseTask {
+  id           String              @id @default(uuid()) @db.Uuid
+  allocationId String              @unique @map("allocation_id") @db.Uuid
+  status       WarehouseTaskStatus @default(PENDING)
+  assigneeId   String?             @map("assignee_id") @db.Uuid
+  reason       String?             @db.VarChar(500)
+  version      Int                 @default(1)
+  assignedAt   DateTime?           @map("assigned_at") @db.Timestamptz(3)
+  startedAt    DateTime?           @map("started_at") @db.Timestamptz(3)
+  readyAt      DateTime?           @map("ready_at") @db.Timestamptz(3)
+  issuedAt     DateTime?           @map("issued_at") @db.Timestamptz(3)
+  cancelledAt  DateTime?           @map("cancelled_at") @db.Timestamptz(3)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  allocation   Allocation          @relation(fields: [allocationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  assignee     User?               @relation("WarehouseTaskAssignee", fields: [assigneeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([assigneeId, status])
+  @@index([status, createdAt])
+  @@map("warehouse_tasks")
+}
+
+model InventoryMovement {
+  id             String                @id @default(uuid()) @db.Uuid
+  warehouseId    String                @map("warehouse_id") @db.Uuid
+  productId      String                @map("product_id") @db.Uuid
+  movementType   InventoryMovementType @map("movement_type")
+  beforeOnHand   Int                   @map("before_on_hand")
+  deltaOnHand    Int                   @map("delta_on_hand")
+  afterOnHand    Int                   @map("after_on_hand")
+  beforeReserved Int                   @default(0) @map("before_reserved")
+  deltaReserved  Int                   @default(0) @map("delta_reserved")
+  afterReserved  Int                   @default(0) @map("after_reserved")
+  referenceType  String?               @map("reference_type") @db.VarChar(50)
+  referenceId    String?               @map("reference_id") @db.Uuid
+  reason         String?               @db.VarChar(500)
+  actorId        String?               @map("actor_id") @db.Uuid
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  warehouse      Warehouse             @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  product        Product               @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  actor          User?                 @relation("InventoryMovementActor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([warehouseId, productId, createdAt(sort: Desc)], map: "inv_movements_wh_prod_created_idx")
+  @@index([actorId, createdAt(sort: Desc)], map: "inv_movements_actor_created_idx")
+  @@index([referenceType, referenceId], map: "inv_movements_reference_idx")
+  @@map("inventory_movements")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorId     String?  @map("actor_id") @db.Uuid
+  action      String   @db.VarChar(80)
+  entityType  String   @map("entity_type") @db.VarChar(50)
+  entityId    String   @map("entity_id") @db.Uuid
+  beforeState Json?    @map("before_state")
+  afterState  Json?    @map("after_state")
+  reason      String?  @db.VarChar(500)
+  requestId   String?  @map("request_id") @db.VarChar(100)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  actor       User?    @relation("AuditLogActor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([entityType, entityId, createdAt(sort: Desc)], map: "audit_logs_entity_created_idx")
+  @@index([actorId, createdAt(sort: Desc)], map: "audit_logs_actor_created_idx")
+  @@index([action, createdAt(sort: Desc)], map: "audit_logs_action_created_idx")
+  @@map("audit_logs")
+}
+
+model OperationalAlert {
+  id                   String             @id @default(uuid()) @db.Uuid
+  ruleCode             AlertRuleCode      @map("rule_code")
+  entityType           String             @map("entity_type") @db.VarChar(50)
+  entityId             String             @map("entity_id") @db.Uuid
+  severity             AlertSeverity
+  status               AlertStatus        @default(OPEN)
+  evidence             Json
+  firstDetectedAt      DateTime           @default(now()) @map("first_detected_at") @db.Timestamptz(3)
+  lastDetectedAt       DateTime           @default(now()) @map("last_detected_at") @db.Timestamptz(3)
+  acknowledgedById     String?            @map("acknowledged_by") @db.Uuid
+  acknowledgedAt       DateTime?          @map("acknowledged_at") @db.Timestamptz(3)
+  resolvedById         String?            @map("resolved_by") @db.Uuid
+  resolvedAt           DateTime?          @map("resolved_at") @db.Timestamptz(3)
+  resolutionReason     String?            @map("resolution_reason") @db.VarChar(500)
+  previousOccurrenceId String?            @map("previous_occurrence_id") @db.Uuid
+  version              Int                @default(1)
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  acknowledgedBy       User?              @relation("AlertAcknowledgedBy", fields: [acknowledgedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  resolvedBy           User?              @relation("AlertResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  previousOccurrence   OperationalAlert?  @relation("AlertOccurrenceHistory", fields: [previousOccurrenceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  nextOccurrences      OperationalAlert[] @relation("AlertOccurrenceHistory")
+  recommendations      Recommendation[]
+
+  @@index([status, severity, lastDetectedAt(sort: Desc)])
+  @@index([ruleCode, entityType, entityId])
+  @@map("operational_alerts")
+}
+
+model Recommendation {
+  id                String                    @id @default(uuid()) @db.Uuid
+  alertId           String?                   @map("alert_id") @db.Uuid
+  type              RecommendationType
+  targetId          String                    @map("target_id") @db.Uuid
+  status            RecommendationStatus
+  inputVersionSet   Json                      @map("input_version_set")
+  noFeasibleReasons Json                      @map("no_feasible_reasons")
+  generatedById     String                    @map("generated_by") @db.Uuid
+  generatedAt       DateTime                  @default(now()) @map("generated_at") @db.Timestamptz(3)
+  decidedById       String?                   @map("decided_by") @db.Uuid
+  decidedAt         DateTime?                 @map("decided_at") @db.Timestamptz(3)
+  decisionReason    String?                   @map("decision_reason") @db.VarChar(500)
+  version           Int                       @default(1)
+  alert             OperationalAlert?         @relation(fields: [alertId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  generatedBy       User                      @relation("RecommendationGeneratedBy", fields: [generatedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  decidedBy         User?                     @relation("RecommendationDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  candidates        RecommendationCandidate[]
+
+  @@index([type, targetId, generatedAt(sort: Desc)])
+  @@index([status, generatedAt(sort: Desc)])
+  @@map("recommendations")
+}
+
+model RecommendationCandidate {
+  id                     String         @id @default(uuid()) @db.Uuid
+  recommendationId       String         @map("recommendation_id") @db.Uuid
+  rank                   Int
+  hardConstraints        Json           @map("hard_constraints")
+  rankComponents         Json           @map("rank_components")
+  canonicalSignature     String         @map("canonical_signature") @db.Text
+  canonicalSignatureHash String         @map("canonical_signature_hash") @db.VarChar(64)
+  proposedChanges        Json           @map("proposed_changes")
+  recommendation         Recommendation @relation(fields: [recommendationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([recommendationId, rank])
+  @@unique([recommendationId, canonicalSignatureHash])
+  @@map("recommendation_candidates")
+}
+
+model ReturnReceipt {
+  id             String              @id @default(uuid()) @db.Uuid
+  allocationId   String              @map("allocation_id") @db.Uuid
+  warehouseId    String              @map("warehouse_id") @db.Uuid
+  idempotencyKey String              @map("idempotency_key") @db.VarChar(100)
+  payloadHash    String              @map("payload_hash") @db.VarChar(64)
+  status         ReturnReceiptStatus @default(CONFIRMED)
+  reason         String?             @db.VarChar(500)
+  confirmedById  String              @map("confirmed_by") @db.Uuid
+  confirmedAt    DateTime            @default(now()) @map("confirmed_at") @db.Timestamptz(3)
+  version        Int                 @default(1)
+  allocation     Allocation          @relation(fields: [allocationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  warehouse      Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  confirmedBy    User                @relation("ReturnReceiptConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  lines          ReturnReceiptLine[]
+
+  @@unique([warehouseId, idempotencyKey])
+  @@index([allocationId, confirmedAt])
+  @@map("return_receipts")
+}
+
+model ReturnReceiptLine {
+  id               String         @id @default(uuid()) @db.Uuid
+  receiptId        String         @map("receipt_id") @db.Uuid
+  allocationItemId String         @map("allocation_item_id") @db.Uuid
+  quantity         Int
+  receipt          ReturnReceipt  @relation(fields: [receiptId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  allocationItem   AllocationItem @relation(fields: [allocationItemId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([receiptId, allocationItemId])
+  @@index([allocationItemId])
+  @@map("return_receipt_lines")
 }

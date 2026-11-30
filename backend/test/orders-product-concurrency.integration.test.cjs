@@ -114,7 +114,7 @@ async function cleanupFixture(client, productId, orderCode) {
   await client.query("DELETE FROM products WHERE id = $1", [productId]);
 }
 
-test("tạo đơn thủ công từ chối Product vừa chuyển inactive khi đang chờ row lock", async () => {
+test("TC-019: tạo đơn thủ công từ chối Product vừa chuyển inactive khi đang chờ row lock", async () => {
   const blocker = new Client({ connectionString: rawUrl });
   await blocker.connect();
   const suffix = randomUUID().replaceAll("-", "");
@@ -150,7 +150,7 @@ test("tạo đơn thủ công từ chối Product vừa chuyển inactive khi đ
   }
 });
 
-test("nhập CSV từ chối Product vừa chuyển inactive khi đang chờ row lock", async () => {
+test("TC-028: nhập CSV từ chối Product vừa chuyển inactive khi đang chờ row lock", async () => {
   const blocker = new Client({ connectionString: rawUrl });
   await blocker.connect();
   const suffix = randomUUID().replaceAll("-", "");

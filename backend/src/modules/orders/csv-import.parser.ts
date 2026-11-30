@@ -46,20 +46,25 @@ export interface ParsedCsvOrderGroup {
 export function throwCsvValidationFailed(
   allErrors: readonly CsvRowErrorDetail[],
 ): never {
-  const sliced = allErrors.slice(0, MAX_CSV_ERRORS_RETURNED);
-  throw new ApiException(422, {
-    code: "CSV_VALIDATION_FAILED",
-    message: "Không có đơn nào được nhập vì dữ liệu còn lỗi",
-    details: sliced,
-    error_count_returned: sliced.length,
-    has_more_errors: allErrors.length > MAX_CSV_ERRORS_RETURNED,
-  } as {
-    code: string;
-    message: string;
-    details: readonly unknown[];
-    error_count_returned: number;
-    has_more_errors: boolean;
-  });
+  throwCsvErrors(422, "CSV_VALIDATION_FAILED", "Không có đơn nào được nhập vì dữ liệu còn lỗi", allErrors);
+}
+
+export function throwCsvErrors(
+  status: number,
+  code: string,
+  message: string,
+  allErrors: readonly CsvRowErrorDetail[],
+): never {
+  const details = allErrors.slice(0, MAX_CSV_ERRORS_RETURNED);
+  const response = {
+    code,
+    message,
+    details,
+    error_count_total: allErrors.length,
+    error_count_returned: details.length,
+    has_more_errors: allErrors.length > details.length,
+  };
+  throw new ApiException(status, response);
 }
 
 interface RawCsvRecord {
@@ -141,6 +146,7 @@ function tokenizeCsv(text: string): RawCsvRecord[] {
         400,
         "CSV_MALFORMED",
         "Cú pháp dấu nháy trong CSV không hợp lệ.",
+        [{ row: recordStartLine, field: "row", reason: "INVALID_QUOTE" }],
       );
     }
 
@@ -155,6 +161,7 @@ function tokenizeCsv(text: string): RawCsvRecord[] {
         400,
         "CSV_MALFORMED",
         "Cú pháp dấu nháy trong CSV không hợp lệ.",
+        [{ row: recordStartLine, field: "row", reason: "INVALID_QUOTE" }],
       );
     }
 
@@ -196,6 +203,7 @@ function tokenizeCsv(text: string): RawCsvRecord[] {
       400,
       "CSV_MALFORMED",
       "Trường đặt trong dấu nháy chưa được đóng.",
+      [{ row: recordStartLine, field: "row", reason: "UNCLOSED_QUOTE" }],
     );
   }
 
@@ -298,6 +306,7 @@ export function decodeAndValidateCsvGroups(buffer: Buffer): {
         400,
         "CSV_MALFORMED",
         "Độ rộng dòng dữ liệu CSV không khớp với số cột của header.",
+        [{ row: rec.row, field: "row", reason: "WRONG_COLUMN_COUNT" }],
       );
     }
   }

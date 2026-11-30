@@ -164,9 +164,20 @@ async function main(): Promise<void> {
       }
       await client.query(
         `
-          INSERT INTO inventories (id, warehouse_id, product_id, quantity, updated_at)
-          VALUES ($1, $2, $3, $4, NOW())
-          ON CONFLICT (warehouse_id, product_id) DO NOTHING
+          WITH seeded AS (
+            INSERT INTO inventories (id, warehouse_id, product_id, quantity, updated_at)
+            VALUES ($1, $2, $3, $4, NOW())
+            ON CONFLICT (warehouse_id, product_id) DO NOTHING
+            RETURNING id, warehouse_id, product_id, quantity
+          )
+          INSERT INTO inventory_movements (
+            id, warehouse_id, product_id, movement_type,
+            before_on_hand, delta_on_hand, after_on_hand,
+            reference_type, reference_id, reason
+          )
+          SELECT gen_random_uuid(), warehouse_id, product_id, 'INIT',
+                 0, quantity, quantity, 'DEMO_SEED', id, 'Số dư dữ liệu demo'
+          FROM seeded
         `,
         [randomUUID(), warehouseId, productId, quantity],
       );

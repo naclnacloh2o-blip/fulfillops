@@ -1,5 +1,6 @@
 # Phân công theo feature
 
+> Tài liệu phân công/kịch bản theo thời điểm lập kế hoạch. Đối chiếu hành vi hiện hành với [baseline v3](README.md), quyết định [BR/DEC](business/decision-log-sprint-1.md) và [danh mục kiểm thử](testing/test-cases-sprint-1.md).
 Tài liệu này ghi trách nhiệm và phụ thuộc hiện có; theo dõi tình trạng thực tế tại [Sprint 1](sprint-1.md). Kết quả là mục tiêu thực hiện, không có nghĩa feature đã được triển khai. TV1 là người quản lý duy nhất.
 
 Mọi thành viên dùng cùng frontend, backend, database theo môi trường và lịch sử migration. Đọc [nghiệp vụ](nghiep-vu-sprint-1.md), [thiết kế dữ liệu/API](thiet-ke-du-lieu-api.md), [quy trình nhóm](huong-dan-nhom.md) và [kiểm thử](kiem-thu-sprint-1.md).

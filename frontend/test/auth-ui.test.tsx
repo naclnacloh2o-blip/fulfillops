@@ -58,6 +58,12 @@ test("giao diện login → workspace đúng role → logout với CSRF", async 
       logoutCsrf = new Headers(init?.headers).get("X-CSRF-Token");
       return new Response(null, { status: 204 });
     }
+    if (path.startsWith("/api/orders?")) {
+      return json({
+        items: [{ id: "o1", order_code: "dh-ui-001", status: "DRAFT", item_type_count: 1 }],
+        pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1 },
+      });
+    }
     throw new Error(`unexpected request ${path}`);
   };
   render(<App />);
@@ -70,11 +76,30 @@ test("giao diện login → workspace đúng role → logout với CSRF", async 
   assert.ok(await screen.findByText(/Xin chào, driver01/));
   assert.ok(screen.getAllByText("Tài xế").length);
   assert.equal(screen.queryByRole("link", { name: /kho & tồn kho/i }), null);
-  fireEvent.click(screen.getByRole("link", { name: /đơn hàng/i }));
-  assert.ok(await screen.findByText(/chức năng này đang được phát triển/i));
+  fireEvent.click(screen.getByRole("link", { name: /^đơn hàng$/i }));
+  assert.ok(await screen.findByText("dh-ui-001"));
+  assert.equal(screen.queryByRole("button", { name: /tạo đơn/i }), null);
   fireEvent.click(screen.getByRole("button", { name: /đăng xuất/i }));
   assert.ok(await screen.findByLabelText("Tên đăng nhập"));
   assert.equal(logoutCsrf, "test-csrf");
+});
+
+test("TC-038: workspace reports the API and database states independently", async () => {
+  globalThis.fetch = async (input) => {
+    const path = String(input);
+    if (path === "/api/auth/me") {
+      return json({ ...session, user: { id: "co", username: "coordinator01", role: "COORDINATOR" } });
+    }
+    if (path === "/api/health") return json({ status: "ok" });
+    if (path === "/api/health/database") return json({ code: "DATABASE_UNAVAILABLE" }, 503);
+    throw new Error("unexpected request " + path);
+  };
+  render(<App />);
+  await waitFor(() => {
+    const state = screen.getByRole("status");
+    assert.match(state.textContent ?? "", /Backend: Sẵn sàng/);
+    assert.match(state.textContent ?? "", /PostgreSQL: Chưa sẵn sàng/);
+  });
 });
 
 test("khôi phục phiên qua me khi tải lại và hiển thị lỗi kết nối", async () => {

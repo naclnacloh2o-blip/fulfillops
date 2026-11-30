@@ -8,7 +8,11 @@ import React, {
 import { authApi, type Role, type Session } from "../features/auth/auth-api";
 import { OrdersPage } from "../features/orders/OrdersPage";
 import { OrderCsvImportPage } from "../features/orders/OrderCsvImportPage";
-import { ApiError } from "../shared/api/client";
+import { CatalogInventoryPage } from "../features/catalog/CatalogInventoryPage";
+import { FulfillmentPage } from "../features/fulfillment/FulfillmentPage";
+import { TransportPage } from "../features/transport/TransportPage";
+import { ControlPage } from "../features/control/ControlPage";
+import { ApiError, request } from "../shared/api/client";
 
 const roleNames: Record<Role, string> = {
   COORDINATOR: "Điều phối viên",
@@ -44,6 +48,24 @@ const featureSets: Record<
       description: "Đưa danh sách đơn vào hệ thống.",
       path: "/imports",
     },
+    {
+      icon: "⇄",
+      title: "Phân bổ & xử lý kho",
+      description: "Giữ hàng, phân công và theo dõi thực hiện đơn.",
+      path: "/fulfillment",
+    },
+    {
+      icon: "➜",
+      title: "Điều phối vận chuyển",
+      description: "Quản lý nguồn lực, lập chuyến và theo dõi giao hàng.",
+      path: "/transport",
+    },
+    {
+      icon: "◉",
+      title: "Trung tâm điều hành",
+      description: "Xử lý ngoại lệ, đề xuất và dashboard vận hành.",
+      path: "/control",
+    },
   ],
   WAREHOUSE_STAFF: [
     {
@@ -64,6 +86,18 @@ const featureSets: Record<
       description: "Xem hàng hóa và số lượng cần kiểm tra.",
       path: "/orders",
     },
+    {
+      icon: "⇄",
+      title: "Nhiệm vụ kho",
+      description: "Soạn, báo sai lệch và xuất phần hàng được giao.",
+      path: "/fulfillment",
+    },
+    {
+      icon: "↩",
+      title: "Nhận hàng trả",
+      description: "Xác nhận hàng giao chưa thành công đã về đúng kho.",
+      path: "/control",
+    },
   ],
   DRIVER: [
     {
@@ -71,6 +105,12 @@ const featureSets: Record<
       title: "Đơn hàng",
       description: "Xem thông tin hàng hóa và số lượng.",
       path: "/orders",
+    },
+    {
+      icon: "➜",
+      title: "Chuyến giao của tôi",
+      description: "Bắt đầu chuyến và ghi kết quả giao thực tế.",
+      path: "/transport",
     },
   ],
 };
@@ -253,6 +293,39 @@ function Login({
   );
 }
 
+function ConnectionStatus() {
+  const [statuses, setStatuses] = useState<Record<string, string>>({});
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    for (const [label, path] of [["Backend", "/api/health"], ["PostgreSQL", "/api/health/database"]]) {
+      void request<{ status: string }>(path)
+        .then((data) => data.status === "ok")
+        .catch(() => false)
+        .then((ok) => {
+          if (current) setStatuses((previous) => ({
+            ...previous,
+            [label]: ok ? "Sẵn sàng" : "Chưa sẵn sàng",
+          }));
+        });
+    }
+    return () => { current = false; };
+  }, [attempt]);
+
+  return (
+    <section className="workspace-note" aria-label="Kết nối hệ thống">
+      <div role="status">
+        <p><strong>Backend:</strong> {statuses.Backend ?? "Đang kiểm tra…"}</p>
+        <p><strong>PostgreSQL:</strong> {statuses.PostgreSQL ?? "Đang kiểm tra…"}</p>
+      </div>
+      <button type="button" className="logout-button" onClick={() => { setStatuses({}); setAttempt(attempt + 1); }}>
+        Kiểm tra lại kết nối
+      </button>
+    </section>
+  );
+}
+
 function Workspace({
   session,
   onLogout,
@@ -305,9 +378,8 @@ function Workspace({
               className={`nav-item${path === item.path ? " nav-item--active" : ""}`}
               aria-current={path === item.path ? "page" : undefined}
             >
-              <span>{item.icon}</span>
+              <span aria-hidden="true">{item.icon}</span>
               {item.title}
-              <small>Đang phát triển</small>
             </a>
           ))}
         </nav>
@@ -315,7 +387,7 @@ function Workspace({
           <div className="sidebar-help">
             <div className="help-icon">✳</div>
             <strong>Cùng một hệ thống</strong>
-            <p>Các tính năng đang được phát triển và sẽ xuất hiện tại đây.</p>
+            <p>Quản lý đơn và tồn theo quyền của tài khoản.</p>
           </div>
           <div className="sidebar-foot">
             FULFILLOPS <span>© NHÓM 14</span>
@@ -419,24 +491,21 @@ function Workspace({
                       <span className={`feature-icon icon-${index}`}>
                         {item.icon}
                       </span>
-                      <span className="coming-soon">ĐANG PHÁT TRIỂN</span>
                     </div>
                     <h3>{item.title}</h3>
                     <p>{item.description}</p>
-                    <div className="feature-bottom">
-                      Sẽ có trong phiên bản tiếp theo <span>↗</span>
-                    </div>
+                    <a className="feature-bottom" href={item.path} onClick={(event) => followLink(event, item.path, navigate)}>
+                      Mở {item.title.toLocaleLowerCase("vi")} <span>↗</span>
+                    </a>
                   </article>
                 ))}
               </div>
-              <div className="workspace-note">
-                <span>✳</span>
-                <p>
-                  <strong>Một bước tại một thời điểm.</strong> Các chức năng sẽ
-                  được kết nối vào không gian chung khi hoàn thành.
-                </p>
-              </div>
+              {session.user.role === "COORDINATOR" && <ConnectionStatus />}
             </>
+           ) : path === "/products" && currentFeature ? (
+             <CatalogInventoryPage mode="products" role={session.user.role} />
+           ) : path === "/inventory" && currentFeature ? (
+             <CatalogInventoryPage mode="inventory" role={session.user.role} />
            ) : path === "/orders" && currentFeature ? (
         <OrdersPage
                role={session.user.role}
@@ -447,12 +516,18 @@ function Workspace({
                }
              />
            ) : path === "/imports" && currentFeature ? (
-             <OrderCsvImportPage onNavigateOrders={() => navigate("/orders")} />
+             <OrderCsvImportPage onNavigateOrders={(batchId) => navigate(batchId ? `/orders?import_batch_id=${encodeURIComponent(batchId)}` : "/orders")} />
+           ) : path === "/fulfillment" && currentFeature ? (
+             <FulfillmentPage role={session.user.role} userId={session.user.id} />
+           ) : path === "/transport" && currentFeature ? (
+             <TransportPage role={session.user.role} />
+           ) : path === "/control" && currentFeature ? (
+             <ControlPage role={session.user.role} />
            ) : (
             <section className="connection-box">
               <span className="eyebrow pink">
                 {currentFeature
-                  ? "ĐANG PHÁT TRIỂN"
+                  ? "CẦN GÓP Ý"
                   : knownPath
                     ? "KHÔNG CÓ QUYỀN"
                     : "KHÔNG TÌM THẤY"}
@@ -494,9 +569,10 @@ export function App() {
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [path, setPath] = useState(window.location.pathname);
   const navigate = useCallback((next: string, replace = false) => {
-    if (window.location.pathname !== next)
+    const nextUrl = new URL(next, window.location.origin);
+    if (`${window.location.pathname}${window.location.search}` !== `${nextUrl.pathname}${nextUrl.search}`)
       window.history[replace ? "replaceState" : "pushState"](null, "", next);
-    setPath(next);
+    setPath(nextUrl.pathname);
   }, []);
   const restore = useCallback(async () => {
     setLoading(true);

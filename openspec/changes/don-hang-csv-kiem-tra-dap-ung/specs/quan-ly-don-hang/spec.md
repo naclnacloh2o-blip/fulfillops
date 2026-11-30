@@ -79,3 +79,17 @@ Coordinator SHALL xem dữ liệu đầy đủ. Warehouse/Driver SHALL nhận `i
 #### Scenario: Unit khác nhau
 - **WHEN** đơn có item khác unit
 - **THEN** hệ thống hiển thị riêng và không cộng thành tổng kiện/thùng
+
+### Requirement: Nhật ký đơn và phiên bản khi sửa
+
+Theo `BR-007`, `BR-012` và `DEC-011`, thao tác ghi đơn MUST commit cùng nhật ký. Coordinator SHALL đọc audit phân trang với actor, before/after và lý do hủy nếu có. UI MUST gửi `expected_version` trên PATCH. API chấp nhận body legacy thiếu trường đó. List MUST đọc số dòng và tổng dẫn xuất; OrderItem snapshot là căn cứ tính tiền.
+
+#### Scenario: Điều phối sửa từ phiên bản cũ
+
+- **WHEN** Coordinator gửi expected version đã lỗi thời
+- **THEN** API trả `409 CONCURRENT_UPDATE` và giữ nguyên dữ liệu và số bản ghi audit
+
+#### Scenario: Tra cứu thay đổi sau khi hủy
+
+- **WHEN** Coordinator mở lịch sử đơn sau khi hủy có lý do
+- **THEN** hiển thị sự kiện hủy có actor và lý do, còn vai trò hạn chế nhận `403` nếu gọi API lịch sử

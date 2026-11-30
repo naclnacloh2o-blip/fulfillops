@@ -55,3 +55,17 @@ Coordinator SHALL đọc/ghi Inventory; Warehouse SHALL chỉ đọc; Driver MUS
 #### Scenario: Tính availability
 - **WHEN** module đơn đọc Inventory để tính kết quả
 - **THEN** quantity trước và sau không thay đổi
+
+### Requirement: Version và sổ biến động tồn
+
+Theo `BR-005` và `BR-012`, hệ thống MUST ghi một movement cùng transaction ghi tồn. Cặp hiện hữu MUST có `expected_version` khớp với bản ghi; cặp chưa khai báo chấp nhận 0 hoặc bỏ trường. Coordinator SHALL xem sổ biến động phân trang. Migration mở sổ cho cặp đã có số dư nhưng chưa có movement, không tự gán actor.
+
+#### Scenario: Hai người lưu cùng một version
+
+- **WHEN** hai Coordinator cùng ghi một cặp với cùng version hiện tại
+- **THEN** chỉ một thao tác thành công, version tăng một lần và chỉ sinh một movement; thao tác còn lại nhận `409 CONCURRENT_UPDATE`
+
+#### Scenario: Đọc tồn từ giao diện
+
+- **WHEN** người có quyền chọn một cặp kho–sản phẩm
+- **THEN** giao diện hiển thị số thực tế/version nếu có bản ghi, hoặc `UNKNOWN` nếu chưa khai báo

@@ -78,7 +78,7 @@ DRAFT --xác nhận--> CONFIRMED
 - Đơn `CONFIRMED` được sửa hợp lệ và vẫn giữ `CONFIRMED`; sau sửa phải tính lại availability khi xem.
 - Đơn `CANCELLED` chỉ được xem; không sửa, phục hồi hoặc xóa cứng.
 - Đơn `CANCELLED` vẫn được kiểm tra availability từ snapshot của đơn và tồn hiện tại để tham khảo. Thao tác này không khôi phục đơn, không giữ/trừ tồn và không làm thay đổi trạng thái.
-- Cách xử lý đơn `DRAFT` đã chứa sản phẩm vừa chuyển inactive vẫn cần TV1 xác nhận: giữ/buộc bỏ dòng, giảm quantity, sửa thông tin khác hoặc xác nhận đơn. Việc thêm Product inactive vào một đơn đã tồn tại cũng chưa được chốt. Implementation không được tự chọn các hành vi này; quy tắc đã chốt chỉ cấm dùng Product inactive khi tạo đơn mới và cấm tăng quantity của dòng đã có.
+- **Quy tắc Product `inactive` đã chốt SSOT (`BR-004`):** Cấm dùng Product `inactive` khi tạo đơn mới (thủ công/CSV), cấm thêm dòng Product `inactive` mới khi `PATCH` đơn đã tồn tại và cấm tăng số lượng dòng đang tham chiếu Product `inactive`. Cho phép giữ nguyên, giảm số lượng hoặc bỏ dòng Product `inactive` đã có sẵn từ trước và vẫn cho xác nhận đơn `DRAFT` chứa dòng đó nếu hợp lệ. Xem nguồn quy tắc đầy đủ tại [business-rules.md](business/business-rules.md) và ma trận truy vết tại [traceability-matrix.md](traceability-matrix.md).
 
 ## 6. Kiểm tra khả năng đáp ứng
 

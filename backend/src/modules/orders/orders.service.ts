@@ -2,39 +2,66 @@ import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../../database/database.service";
 import { apiError } from "../auth/api-error";
 import { UserRole } from "../auth/auth.types";
+import { importCsvOrderBatch } from "./csv-order-import";
 import {
-  decodeAndValidateCsvGroups,
-  throwCsvValidationFailed,
-} from "./csv-import.parser";
+  assertOrderNotAllocated,
+  releaseOrderFulfillmentForCancellation,
+} from "../fulfillment/fulfillment-order-hooks";
+import { computeTotalVndString, isUniqueConstraintError, snapshotOrderItem, writeAuditLog } from "./order-write";
 import { projectOrderDetail, projectOrderListItem } from "./orders.projection";
 import {
   AvailabilityStatus,
   CsvImportSuccessResponse,
-  CsvRowErrorDetail,
   OrderAvailabilityItemResponse,
   OrderAvailabilityResponse,
   OrderAvailabilityWarehouseResponse,
   OrderDetailResponse,
   OrderListItemResponse,
+  OrderAuditItemResponse,
   OrderRecord,
+  OrderSummaryRecord,
   PaginatedResponse,
   ProductUnit,
 } from "./orders.types";
 import {
   assertUuid,
-  CODE_PATTERN,
   validateCreateOrderBody,
+  validateAuditQuery,
   validateListOrdersQuery,
   validateUpdateOrderBody,
 } from "./orders.validation";
 
-function isUniqueConstraintError(error: unknown): boolean {
-  return (
-    Boolean(error) &&
-    typeof error === "object" &&
-    "code" in (error as Record<string, unknown>) &&
-    (error as { code?: unknown }).code === "P2002"
-  );
+function parseOptionalCancelReason(rawBody: unknown): string | null {
+  if (rawBody === undefined || rawBody === null) return null;
+  if (typeof rawBody !== "object" || Array.isArray(rawBody)) {
+    throw apiError(422, "VALIDATION_FAILED", "Dữ liệu hủy đơn không hợp lệ.", [
+      { field: "body", reason: "must_be_object" },
+    ]);
+  }
+  const record = rawBody as Record<string, unknown>;
+  const unknownField = Object.keys(record).find((key) => key !== "reason");
+  if (unknownField) {
+    throw apiError(422, "VALIDATION_FAILED", "Dữ liệu hủy đơn không hợp lệ.", [
+      { field: unknownField, reason: "unknown_field" },
+    ]);
+  }
+  if (record.reason === undefined || record.reason === null) return null;
+  if (typeof record.reason !== "string") {
+    throw apiError(422, "VALIDATION_FAILED", "Lý do hủy đơn không hợp lệ.", [
+      { field: "reason", reason: "invalid_reason" },
+    ]);
+  }
+  const trimmed = record.reason.trim();
+  if (trimmed.length === 0) return null;
+  if (trimmed.length > 500) {
+    throw apiError(
+      422,
+      "VALIDATION_FAILED",
+      "Lý do hủy đơn không được vượt quá 500 ký tự.",
+      [{ field: "reason", reason: "invalid_reason" }],
+    );
+  }
+  return trimmed;
 }
 
 const ORDER_INCLUDE_SORTED_ITEMS = {
@@ -43,7 +70,29 @@ const ORDER_INCLUDE_SORTED_ITEMS = {
   },
 };
 
-const CSV_IMPORT_TRANSACTION_TIMEOUT_MS = 30_000;
+const ORDER_LIST_SELECT = {
+  id: true,
+  orderCode: true,
+  recipientName: true,
+  deliveryAddress: true,
+  recipientPhone: true,
+  expectedDeliveryAt: true,
+  status: true,
+  source: true,
+  importBatchId: true,
+  itemTypeCount: true,
+  orderTotalVnd: true,
+  version: true,
+  createdById: true,
+  updatedById: true,
+  confirmedById: true,
+  cancelledById: true,
+  cancelReason: true,
+  confirmedAt: true,
+  cancelledAt: true,
+  createdAt: true,
+  updatedAt: true,
+};
 
 @Injectable()
 export class OrdersService {
@@ -58,21 +107,23 @@ export class OrdersService {
     const dd = String(vnTime.getUTCDate()).padStart(2, "0");
     const prefix = `dh-${yyyy}${mm}${dd}-`;
 
-    const latestOrder = await this.database.order.findFirst({
+    const existingCodes = await this.database.order.findMany({
       where: { orderCode: { startsWith: prefix } },
-      orderBy: { orderCode: "desc" },
       select: { orderCode: true },
     });
 
-    let nextSeq = 1;
-    if (latestOrder) {
-      const suffix = latestOrder.orderCode.slice(prefix.length);
+    let maxSeq = 0;
+    for (const row of existingCodes) {
+      const suffix = row.orderCode.slice(prefix.length);
       if (/^[0-9]+$/.test(suffix)) {
-        nextSeq = Number(suffix) + 1;
+        const parsed = Number(suffix);
+        if (Number.isSafeInteger(parsed) && parsed > maxSeq) {
+          maxSeq = parsed;
+        }
       }
     }
 
-    const padded = String(nextSeq).padStart(3, "0");
+    const padded = String(maxSeq + 1).padStart(3, "0");
     return { order_code: `${prefix}${padded}` };
   }
 
@@ -86,7 +137,7 @@ export class OrdersService {
 
     try {
       const created = await this.database.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "products" WHERE id = ANY(${productIds}::uuid[]) ORDER BY id FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM "products" WHERE id = ANY(${productIds}::uuid[]) ORDER BY id FOR SHARE`;
         const products = await tx.product.findMany({
           where: { id: { in: productIds } },
         });
@@ -124,30 +175,49 @@ export class OrdersService {
           ]);
         }
 
-        return tx.order.create({
+        const createItemsData = input.items.map((item) => {
+          const product = productMap.get(item.product_id)!;
+          return snapshotOrderItem(product, item.quantity);
+        });
+        const orderTotalVnd = computeTotalVndString(createItemsData);
+
+        const createdOrder = await tx.order.create({
           data: {
             orderCode: input.order_code,
             recipientName: input.recipient_name,
             deliveryAddress: input.delivery_address,
+            recipientPhone: input.recipient_phone ?? null,
+            expectedDeliveryAt: input.expected_delivery_at ?? null,
             status: "DRAFT",
+            source: "MANUAL",
+            itemTypeCount: createItemsData.length,
+            orderTotalVnd,
             createdById: userId,
+            updatedById: userId,
             items: {
-              create: input.items.map((item) => {
-                const product = productMap.get(item.product_id)!;
-                return {
-                  productId: product.id,
-                  quantity: item.quantity,
-                  productCodeSnapshot: product.productCode,
-                  productNameSnapshot: product.name,
-                  unitSnapshot: product.unit,
-                  unitPriceVndSnapshot: product.currentUnitPriceVnd,
-                  unitWeightKgSnapshot: product.unitWeightKg,
-                };
-              }),
+              create: createItemsData,
             },
           },
           include: ORDER_INCLUDE_SORTED_ITEMS,
         });
+
+        await writeAuditLog(tx, {
+          actorId: userId,
+          action: "ORDER_CREATED",
+          entityType: "ORDER",
+          entityId: createdOrder.id,
+          afterState: {
+            order_code: createdOrder.orderCode,
+            status: createdOrder.status,
+            source: "MANUAL",
+            recipient_phone: createdOrder.recipientPhone,
+            expected_delivery_at: createdOrder.expectedDeliveryAt?.toISOString() ?? null,
+            item_type_count: createItemsData.length,
+            order_total_vnd: orderTotalVnd,
+          },
+        });
+
+        return createdOrder;
       });
 
       return projectOrderDetail(
@@ -170,6 +240,13 @@ export class OrdersService {
     rawQuery: Record<string, unknown>,
   ): Promise<PaginatedResponse<OrderListItemResponse>> {
     const query = validateListOrdersQuery(rawQuery);
+    if (query.import_batch_id !== undefined && role !== "COORDINATOR") {
+      throw apiError(
+        403,
+        "FORBIDDEN",
+        "Chỉ điều phối viên được tra cứu đơn theo lô import.",
+      );
+    }
     const where = {
       ...(query.status !== undefined ? { status: query.status } : {}),
       ...(query.q !== undefined
@@ -197,6 +274,9 @@ export class OrdersService {
               },
             }
         : {}),
+      ...(query.import_batch_id !== undefined
+        ? { importBatchId: query.import_batch_id }
+        : {}),
     };
 
     const skip = (query.page - 1) * query.page_size;
@@ -207,11 +287,11 @@ export class OrdersService {
         orderBy: [{ createdAt: "desc" }, { id: "asc" }],
         skip,
         take: query.page_size,
-        include: ORDER_INCLUDE_SORTED_ITEMS,
+        select: ORDER_LIST_SELECT,
       }),
     ]);
 
-    const items = (orders as unknown as OrderRecord[]).map((order) =>
+    const items = (orders as unknown as OrderSummaryRecord[]).map((order) =>
       projectOrderListItem(order, role),
     );
     const totalPages =
@@ -224,6 +304,96 @@ export class OrdersService {
         page_size: query.page_size,
         total_items: totalItems,
         total_pages: totalPages,
+      },
+    };
+  }
+
+  async getOrderAudit(
+    rawId: string,
+    rawQuery: Record<string, unknown>,
+  ): Promise<PaginatedResponse<OrderAuditItemResponse>> {
+    const id = assertUuid(rawId);
+    const query = validateAuditQuery(rawQuery);
+    const skip = (query.page - 1) * query.page_size;
+    const [totalItems, auditRows] = await this.database.$transaction(
+      async (tx) => {
+        const order = await tx.order.findUnique({
+          where: { id },
+          select: { id: true, importBatchId: true },
+        });
+        if (!order) {
+          throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
+        }
+
+        const allocationDelegate = (
+          tx as unknown as { allocation?: typeof tx.allocation }
+        ).allocation;
+        const allocationIds = allocationDelegate
+          ? await allocationDelegate.findMany({
+              where: { orderId: id },
+              select: { id: true },
+            })
+          : [];
+
+        const where = {
+          OR: [
+            { entityType: "ORDER", entityId: id },
+            ...(allocationIds.length > 0
+              ? [
+                  {
+                    entityType: "ALLOCATION",
+                    entityId: { in: allocationIds.map((row) => row.id) },
+                  },
+                ]
+              : []),
+            ...(order.importBatchId
+              ? [
+                  {
+                    entityType: "IMPORT_BATCH",
+                    entityId: order.importBatchId,
+                  },
+                ]
+              : []),
+          ],
+        };
+        return Promise.all([
+          tx.auditLog.count({ where }),
+          tx.auditLog.findMany({
+            where,
+            select: {
+              id: true,
+              action: true,
+              actorId: true,
+              beforeState: true,
+              afterState: true,
+              reason: true,
+              createdAt: true,
+            },
+            orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+            skip,
+            take: query.page_size,
+          }),
+        ]);
+      },
+      { isolationLevel: "RepeatableRead" },
+    );
+
+    return {
+      items: auditRows.map((row) => ({
+        id: row.id,
+        action: row.action,
+        actor_id: row.actorId,
+        before_state: row.beforeState,
+        after_state: row.afterState,
+        reason: row.reason,
+        created_at: row.createdAt.toISOString(),
+      })),
+      pagination: {
+        page: query.page,
+        page_size: query.page_size,
+        total_items: totalItems,
+        total_pages:
+          totalItems === 0 ? 0 : Math.ceil(totalItems / query.page_size),
       },
     };
   }
@@ -250,6 +420,7 @@ export class OrdersService {
   async updateOrder(
     rawId: string,
     rawBody: unknown,
+    actorId?: string,
   ): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
     const input = validateUpdateOrderBody(rawBody);
@@ -276,6 +447,25 @@ export class OrdersService {
           throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
         }
 
+        if (
+          input.expected_version !== undefined &&
+          input.expected_version !== existing.version
+        ) {
+          throw apiError(
+            409,
+            "CONCURRENT_UPDATE",
+            "Đơn hàng đã được thay đổi bởi phiên làm việc khác.",
+            [
+              {
+                field: "expected_version",
+                reason: "version_mismatch",
+                expected_version: input.expected_version,
+                current_version: existing.version,
+              },
+            ],
+          );
+        }
+
         if (existing.status === "CANCELLED") {
           throw apiError(
             409,
@@ -283,6 +473,8 @@ export class OrdersService {
             "Đơn hàng đã hủy chỉ được xem, không thể chỉnh sửa.",
           );
         }
+
+        await assertOrderNotAllocated(tx, existing.id);
 
         if (
           input.order_code !== undefined &&
@@ -299,20 +491,32 @@ export class OrdersService {
           }
         }
 
-        let preparedItems: PreparedNewItem[] | undefined;
+        let updatedItemCount = existing.items.length;
+        let updatedTotalVnd = computeTotalVndString(existing.items);
+
         if (input.items !== undefined) {
           const existingItemByProduct = new Map(
             existing.items.map((item) => [item.productId.toLowerCase(), item]),
           );
           const productIds = input.items.map((item) => item.product_id);
-          await tx.$queryRaw`SELECT id FROM "products" WHERE id = ANY(${productIds}::uuid[]) ORDER BY id FOR UPDATE`;
+          await tx.$queryRaw`SELECT id FROM "products" WHERE id = ANY(${productIds}::uuid[]) ORDER BY id FOR SHARE`;
           const products = await tx.product.findMany({
             where: { id: { in: productIds } },
           });
           const productMap = new Map(
             products.map((product) => [product.id.toLowerCase(), product]),
           );
-          preparedItems = [];
+
+          const incomingProductIds = new Set(productIds);
+          const removedItemIds = existing.items
+            .filter((item) => !incomingProductIds.has(item.productId.toLowerCase()))
+            .map((item) => item.id);
+          const itemsToUpdate: Array<{ id: string; quantity: number }> = [];
+          const itemsToCreate: PreparedNewItem[] = [];
+          const resultingItemsForTotal: Array<{
+            unitPriceVndSnapshot: bigint;
+            quantity: number;
+          }> = [];
 
           for (const item of input.items) {
             const product = productMap.get(item.product_id);
@@ -335,14 +539,15 @@ export class OrdersService {
                   [{ field: "items", reason: "PRODUCT_INACTIVE" }],
                 );
               }
-              preparedItems.push({
-                productId: previousItem.productId,
-                quantity: item.quantity,
-                productCodeSnapshot: previousItem.productCodeSnapshot,
-                productNameSnapshot: previousItem.productNameSnapshot,
-                unitSnapshot: previousItem.unitSnapshot as ProductUnit,
+              if (item.quantity !== previousItem.quantity) {
+                itemsToUpdate.push({
+                  id: previousItem.id,
+                  quantity: item.quantity,
+                });
+              }
+              resultingItemsForTotal.push({
                 unitPriceVndSnapshot: previousItem.unitPriceVndSnapshot,
-                unitWeightKgSnapshot: previousItem.unitWeightKgSnapshot,
+                quantity: item.quantity,
               });
             } else {
               if (!product.active) {
@@ -353,38 +558,46 @@ export class OrdersService {
                   [{ field: "items", reason: "PRODUCT_INACTIVE" }],
                 );
               }
-              preparedItems.push({
-                productId: product.id,
-                quantity: item.quantity,
-                productCodeSnapshot: product.productCode,
-                productNameSnapshot: product.name,
-                unitSnapshot: product.unit as ProductUnit,
+              itemsToCreate.push(snapshotOrderItem(product, item.quantity));
+              resultingItemsForTotal.push({
                 unitPriceVndSnapshot: product.currentUnitPriceVnd,
-                unitWeightKgSnapshot: product.unitWeightKg,
+                quantity: item.quantity,
               });
             }
           }
+
+          // Preserve order_items.id PK in-place (diff delete/update/create) for Sprint 2 FK safety
+          if (removedItemIds.length > 0) {
+            await tx.orderItem.deleteMany({
+              where: { id: { in: removedItemIds } },
+            });
+          }
+          for (const line of itemsToUpdate) {
+            await tx.orderItem.update({
+              where: { id: line.id },
+              data: { quantity: line.quantity },
+            });
+          }
+          if (itemsToCreate.length > 0) {
+            await tx.orderItem.createMany({
+              data: itemsToCreate.map((item) => ({
+                orderId: existing.id,
+                productId: item.productId,
+                quantity: item.quantity,
+                productCodeSnapshot: item.productCodeSnapshot,
+                productNameSnapshot: item.productNameSnapshot,
+                unitSnapshot: item.unitSnapshot,
+                unitPriceVndSnapshot: item.unitPriceVndSnapshot,
+                unitWeightKgSnapshot: item.unitWeightKgSnapshot as never,
+              })),
+            });
+          }
+
+          updatedItemCount = resultingItemsForTotal.length;
+          updatedTotalVnd = computeTotalVndString(resultingItemsForTotal);
         }
 
-        if (preparedItems !== undefined) {
-          await tx.orderItem.deleteMany({
-            where: { orderId: existing.id },
-          });
-          await tx.orderItem.createMany({
-            data: preparedItems.map((item) => ({
-              orderId: existing.id,
-              productId: item.productId,
-              quantity: item.quantity,
-              productCodeSnapshot: item.productCodeSnapshot,
-              productNameSnapshot: item.productNameSnapshot,
-              unitSnapshot: item.unitSnapshot,
-              unitPriceVndSnapshot: item.unitPriceVndSnapshot,
-              unitWeightKgSnapshot: item.unitWeightKgSnapshot as never,
-            })),
-          });
-        }
-
-        return tx.order.update({
+        const updatedOrder = await tx.order.update({
           where: { id: existing.id },
           data: {
             ...(input.order_code !== undefined
@@ -396,9 +609,54 @@ export class OrdersService {
             ...(input.delivery_address !== undefined
               ? { deliveryAddress: input.delivery_address }
               : {}),
+            ...(input.recipient_phone !== undefined ? { recipientPhone: input.recipient_phone } : {}),
+            ...(input.expected_delivery_at !== undefined ? { expectedDeliveryAt: input.expected_delivery_at } : {}),
+            itemTypeCount: updatedItemCount,
+            orderTotalVnd: updatedTotalVnd,
+            version: { increment: 1 },
+            ...(actorId !== undefined ? { updatedById: actorId } : {}),
           },
           include: ORDER_INCLUDE_SORTED_ITEMS,
         });
+
+        await writeAuditLog(tx, {
+          actorId: actorId ?? null,
+          action: "ORDER_UPDATED",
+          entityType: "ORDER",
+          entityId: existing.id,
+          beforeState: {
+            order_code: existing.orderCode,
+            recipient_name: existing.recipientName,
+            delivery_address: existing.deliveryAddress,
+            recipient_phone: existing.recipientPhone,
+            expected_delivery_at: existing.expectedDeliveryAt?.toISOString() ?? null,
+            status: existing.status,
+            version: existing.version,
+            item_type_count: existing.items.length,
+            order_total_vnd: computeTotalVndString(existing.items),
+            items: existing.items.map((item) => ({
+              product_id: item.productId,
+              quantity: item.quantity,
+            })),
+          },
+          afterState: {
+            order_code: updatedOrder.orderCode,
+            recipient_name: updatedOrder.recipientName,
+            delivery_address: updatedOrder.deliveryAddress,
+            recipient_phone: updatedOrder.recipientPhone,
+            expected_delivery_at: updatedOrder.expectedDeliveryAt?.toISOString() ?? null,
+            status: updatedOrder.status,
+            version: updatedOrder.version,
+            item_type_count: updatedItemCount,
+            order_total_vnd: updatedTotalVnd,
+            items: updatedOrder.items.map((item) => ({
+              product_id: item.productId,
+              quantity: item.quantity,
+            })),
+          },
+        });
+
+        return updatedOrder;
       });
 
       return projectOrderDetail(
@@ -416,7 +674,10 @@ export class OrdersService {
   }
 
   // 6. POST /api/orders/:id/confirm
-  async confirmOrder(rawId: string): Promise<OrderDetailResponse> {
+  async confirmOrder(
+    rawId: string,
+    actorId?: string,
+  ): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
     const updated = await this.database.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
@@ -449,22 +710,45 @@ export class OrdersService {
         Math.max(Date.now(), existing.createdAt.getTime()),
       );
 
-      return tx.order.update({
+      const confirmedOrder = await tx.order.update({
         where: { id: existing.id },
         data: {
           status: "CONFIRMED",
           confirmedAt,
+          version: { increment: 1 },
+          ...(actorId !== undefined
+            ? { confirmedById: actorId, updatedById: actorId }
+            : {}),
         },
         include: ORDER_INCLUDE_SORTED_ITEMS,
       });
+
+      await writeAuditLog(tx, {
+        actorId: actorId ?? null,
+        action: "ORDER_CONFIRMED",
+        entityType: "ORDER",
+        entityId: existing.id,
+        beforeState: { status: existing.status },
+        afterState: {
+          status: "CONFIRMED",
+          confirmed_at: confirmedAt.toISOString(),
+        },
+      });
+
+      return confirmedOrder;
     });
 
     return projectOrderDetail(updated as unknown as OrderRecord, "COORDINATOR");
   }
 
   // 7. POST /api/orders/:id/cancel
-  async cancelOrder(rawId: string): Promise<OrderDetailResponse> {
+  async cancelOrder(
+    rawId: string,
+    actorId?: string,
+    rawBody?: unknown,
+  ): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
+    const cancelReason = parseOptionalCancelReason(rawBody);
     const updated = await this.database.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
       const existing = await tx.order.findUnique({
@@ -484,18 +768,45 @@ export class OrdersService {
         );
       }
 
+      await releaseOrderFulfillmentForCancellation(
+        tx,
+        existing.id,
+        actorId ?? null,
+        cancelReason,
+      );
+
       const cancelledAt = new Date(
         Math.max(Date.now(), existing.createdAt.getTime()),
       );
 
-      return tx.order.update({
+      const cancelledOrder = await tx.order.update({
         where: { id: existing.id },
         data: {
           status: "CANCELLED",
           cancelledAt,
+          ...(cancelReason !== null ? { cancelReason } : {}),
+          version: { increment: 1 },
+          ...(actorId !== undefined
+            ? { cancelledById: actorId, updatedById: actorId }
+            : {}),
         },
         include: ORDER_INCLUDE_SORTED_ITEMS,
       });
+
+      await writeAuditLog(tx, {
+        actorId: actorId ?? null,
+        action: "ORDER_CANCELLED",
+        entityType: "ORDER",
+        entityId: existing.id,
+        beforeState: { status: existing.status },
+        afterState: {
+          status: "CANCELLED",
+          cancelled_at: cancelledAt.toISOString(),
+        },
+        reason: cancelReason,
+      });
+
+      return cancelledOrder;
     });
 
     return projectOrderDetail(updated as unknown as OrderRecord, "COORDINATOR");
@@ -506,163 +817,7 @@ export class OrdersService {
     userId: string,
     fileBuffer: Buffer,
   ): Promise<CsvImportSuccessResponse> {
-    const { groups, validationErrors } = decodeAndValidateCsvGroups(fileBuffer);
-    const allValidationErrors: CsvRowErrorDetail[] = [...validationErrors];
-
-    const allProductCodes = Array.from(
-      new Set(groups.flatMap((g) => g.items.map((item) => item.product_code))),
-    ).filter((code) => CODE_PATTERN.test(code));
-
-    const allOrderCodes = groups.map((g) => g.order_code);
-
-    const [products, existingOrders] = await Promise.all([
-      allProductCodes.length > 0
-        ? this.database.product.findMany({
-            where: { productCode: { in: allProductCodes } },
-          })
-        : Promise.resolve([]),
-      allOrderCodes.length > 0
-        ? this.database.order.findMany({
-            where: { orderCode: { in: allOrderCodes } },
-            select: { orderCode: true },
-          })
-        : Promise.resolve([]),
-    ]);
-
-    const productByCode = new Map(products.map((p) => [p.productCode, p]));
-    const existingOrderCodeSet = new Set(
-      existingOrders.map((o) => o.orderCode),
-    );
-
-    for (const group of groups) {
-      for (const item of group.items) {
-        if (!CODE_PATTERN.test(item.product_code)) continue;
-        const product = productByCode.get(item.product_code);
-        if (!product) {
-          allValidationErrors.push({
-            row: item.row,
-            field: "product_code",
-            reason: "PRODUCT_NOT_FOUND",
-          });
-        } else if (!product.active) {
-          allValidationErrors.push({
-            row: item.row,
-            field: "product_code",
-            reason: "PRODUCT_INACTIVE",
-          });
-        }
-      }
-    }
-
-    if (allValidationErrors.length > 0) {
-      allValidationErrors.sort((a, b) => a.row - b.row);
-      throwCsvValidationFailed(allValidationErrors);
-    }
-
-    const duplicateOrderErrors: CsvRowErrorDetail[] = [];
-    for (const group of groups) {
-      if (existingOrderCodeSet.has(group.order_code)) {
-        duplicateOrderErrors.push({
-          row: group.first_row,
-          field: "order_code",
-          reason: "ORDER_CODE_DUPLICATE",
-        });
-      }
-    }
-
-    if (duplicateOrderErrors.length > 0) {
-      throw apiError(
-        409,
-        "ORDER_CODE_DUPLICATE",
-        "Mã đơn trong file CSV đã tồn tại trong hệ thống.",
-        duplicateOrderErrors,
-      );
-    }
-
-    let createdOrderCount = 0;
-    let createdItemCount = 0;
-
-    try {
-      await this.database.$transaction(
-        async (tx) => {
-          await tx.$queryRaw`SELECT id FROM "products" WHERE product_code = ANY(${allProductCodes}::text[]) ORDER BY id FOR UPDATE`;
-          const lockedProducts = await tx.product.findMany({
-            where: { productCode: { in: allProductCodes } },
-          });
-          const lockedProductByCode = new Map(
-            lockedProducts.map((product) => [product.productCode, product]),
-          );
-          const activeRaceErrors: CsvRowErrorDetail[] = [];
-          for (const group of groups) {
-            for (const item of group.items) {
-              const product = lockedProductByCode.get(item.product_code);
-              if (!product) {
-                activeRaceErrors.push({
-                  row: item.row,
-                  field: "product_code",
-                  reason: "PRODUCT_NOT_FOUND",
-                });
-              } else if (!product.active) {
-                activeRaceErrors.push({
-                  row: item.row,
-                  field: "product_code",
-                  reason: "PRODUCT_INACTIVE",
-                });
-              }
-            }
-          }
-          if (activeRaceErrors.length > 0) {
-            activeRaceErrors.sort((a, b) => a.row - b.row);
-            throwCsvValidationFailed(activeRaceErrors);
-          }
-
-          for (const group of groups) {
-            await tx.order.create({
-              data: {
-                orderCode: group.order_code,
-                recipientName: group.recipient_name,
-                deliveryAddress: group.delivery_address,
-                status: "DRAFT",
-                createdById: userId,
-                items: {
-                  create: group.items.map((item) => {
-                    const product = lockedProductByCode.get(item.product_code)!;
-                    return {
-                      productId: product.id,
-                      quantity: item.quantity,
-                      productCodeSnapshot: product.productCode,
-                      productNameSnapshot: product.name,
-                      unitSnapshot: product.unit,
-                      unitPriceVndSnapshot: product.currentUnitPriceVnd,
-                      unitWeightKgSnapshot: product.unitWeightKg,
-                    };
-                  }),
-                },
-              },
-            });
-            createdOrderCount += 1;
-            createdItemCount += group.items.length;
-          }
-        },
-        { timeout: CSV_IMPORT_TRANSACTION_TIMEOUT_MS },
-      );
-    } catch (error) {
-      if (isUniqueConstraintError(error)) {
-        throw apiError(
-          409,
-          "ORDER_CODE_DUPLICATE",
-          "Mã đơn đã tồn tại do xung đột khi ghi dữ liệu.",
-          [{ field: "order_code", reason: "ORDER_CODE_DUPLICATE" }],
-        );
-      }
-      throw error;
-    }
-
-    return {
-      created_order_count: createdOrderCount,
-      created_item_count: createdItemCount,
-      status: "DRAFT",
-    };
+    return importCsvOrderBatch(this.database, userId, fileBuffer);
   }
 
   // 9. GET /api/orders/:id/availability
@@ -715,13 +870,14 @@ export class OrdersService {
               };
             }
 
-            if (inv.quantity >= orderItem.quantity) {
+            const availableQuantity = inv.quantity - (inv.reservedQuantity ?? 0);
+            if (availableQuantity >= orderItem.quantity) {
               return {
                 product_code: orderItem.productCodeSnapshot,
                 product_name: orderItem.productNameSnapshot,
                 unit: orderItem.unitSnapshot as ProductUnit,
                 required_quantity: orderItem.quantity,
-                available_quantity: inv.quantity,
+                available_quantity: availableQuantity,
                 shortage_quantity: 0,
                 status: "ENOUGH",
               };
@@ -733,8 +889,8 @@ export class OrdersService {
               product_name: orderItem.productNameSnapshot,
               unit: orderItem.unitSnapshot as ProductUnit,
               required_quantity: orderItem.quantity,
-              available_quantity: inv.quantity,
-              shortage_quantity: orderItem.quantity - inv.quantity,
+              available_quantity: availableQuantity,
+              shortage_quantity: orderItem.quantity - availableQuantity,
               status: "SHORTAGE",
             };
           },

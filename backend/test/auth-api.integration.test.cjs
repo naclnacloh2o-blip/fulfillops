@@ -30,7 +30,7 @@ async function login(username = "coordinator01") {
 }
 
 test(
-  "auth rejects unauthenticated, invalid request, wrong origin and credentials",
+  "TC-002 TC-005: auth rejects unauthenticated, invalid request, wrong origin and credentials",
   { skip: !baseUrl },
   async () => {
     const me = await fetch(`${baseUrl}/api/auth/me`);
@@ -81,7 +81,7 @@ test(
 );
 
 test(
-  "login, me, CSRF-protected logout and revocation",
+  "TC-001 TC-003 TC-005: login, me, CSRF-protected logout and revocation",
   { skip: !baseUrl },
   async () => {
     const session = await login();
@@ -136,7 +136,7 @@ test(
 );
 
 test(
-  "sessions are independent and all demo roles authenticate",
+  "TC-003 TC-005: sessions are independent and all demo roles authenticate",
   { skip: !baseUrl },
   async () => {
     const first = await login();

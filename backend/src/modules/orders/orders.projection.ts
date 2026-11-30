@@ -9,6 +9,7 @@ import {
   OrderItemRecord,
   OrderListItemResponse,
   OrderRecord,
+  OrderSummaryRecord,
   RoleForProjection,
 } from "./orders.types";
 
@@ -46,6 +47,21 @@ export function calculateOrderTotalVnd(items: readonly OrderItemRecord[]): strin
   return sum.toString(10);
 }
 
+function formatOrderTotalVnd(
+  value: OrderSummaryRecord["orderTotalVnd"],
+): string {
+  if (value === null || value === undefined) return "0";
+  if (
+    typeof value === "object" &&
+    "toFixed" in value &&
+    typeof (value as { toFixed?: unknown }).toFixed === "function"
+  ) {
+    return (value as { toFixed(digits: number): string }).toFixed(0);
+  }
+  if (typeof value === "number") return value.toFixed(0);
+  return value.toString();
+}
+
 function toCoordinatorOrder(order: OrderRecord): CoordinatorOrderResponse {
   let orderTotal = 0n;
   const mappedItems: CoordinatorOrderItemResponse[] = order.items.map((item) => {
@@ -72,12 +88,21 @@ function toCoordinatorOrder(order: OrderRecord): CoordinatorOrderResponse {
     order_code: order.orderCode,
     recipient_name: order.recipientName,
     delivery_address: order.deliveryAddress,
+    recipient_phone: order.recipientPhone ?? null,
+    expected_delivery_at: order.expectedDeliveryAt?.toISOString() ?? null,
     status: order.status,
     created_by: order.createdById,
     confirmed_at: order.confirmedAt ? order.confirmedAt.toISOString() : null,
     cancelled_at: order.cancelledAt ? order.cancelledAt.toISOString() : null,
     created_at: order.createdAt.toISOString(),
     updated_at: order.updatedAt.toISOString(),
+    source: order.source ?? null,
+    import_batch_id: order.importBatchId ?? null,
+    version: order.version ?? 1,
+    updated_by: order.updatedById ?? null,
+    confirmed_by: order.confirmedById ?? null,
+    cancelled_by: order.cancelledById ?? null,
+    cancel_reason: order.cancelReason ?? null,
     item_type_count: mappedItems.length,
     order_total_vnd: orderTotal.toString(10),
     items: mappedItems,
@@ -112,34 +137,47 @@ export function projectOrderDetail(
 }
 
 export function projectOrderListItem(
-  order: OrderRecord,
+  order: OrderSummaryRecord,
   role: RoleForProjection,
 ): OrderListItemResponse {
   if (role === "COORDINATOR") {
-    const full = toCoordinatorOrder(order);
     const listItem: CoordinatorOrderListItemResponse = {
-      id: full.id,
-      order_code: full.order_code,
-      recipient_name: full.recipient_name,
-      delivery_address: full.delivery_address,
-      status: full.status,
-      created_by: full.created_by,
-      confirmed_at: full.confirmed_at,
-      cancelled_at: full.cancelled_at,
-      created_at: full.created_at,
-      updated_at: full.updated_at,
-      item_type_count: full.item_type_count,
-      order_total_vnd: full.order_total_vnd,
+      id: order.id,
+      order_code: order.orderCode,
+      recipient_name: order.recipientName,
+      delivery_address: order.deliveryAddress,
+      recipient_phone: order.recipientPhone ?? null,
+      expected_delivery_at: order.expectedDeliveryAt?.toISOString() ?? null,
+      status: order.status,
+      created_by: order.createdById,
+      confirmed_at: order.confirmedAt?.toISOString() ?? null,
+      cancelled_at: order.cancelledAt?.toISOString() ?? null,
+      created_at: order.createdAt.toISOString(),
+      updated_at: order.updatedAt.toISOString(),
+      source: order.source ?? null,
+      import_batch_id: order.importBatchId ?? null,
+      version: order.version ?? 1,
+      updated_by: order.updatedById ?? null,
+      confirmed_by: order.confirmedById ?? null,
+      cancelled_by: order.cancelledById ?? null,
+      cancel_reason: order.cancelReason ?? null,
+      item_type_count:
+        order.itemTypeCount ??
+        ("items" in order && Array.isArray(order.items)
+          ? order.items.length
+          : 0),
+      order_total_vnd: formatOrderTotalVnd(order.orderTotalVnd),
     };
     return listItem;
   }
 
-  const minimal = toMinimalOrder(order);
   const listItem: MinimalOrderListItemResponse = {
-    id: minimal.id,
-    order_code: minimal.order_code,
-    status: minimal.status,
-    item_type_count: minimal.item_type_count,
+    id: order.id,
+    order_code: order.orderCode,
+    status: order.status,
+    item_type_count:
+      order.itemTypeCount ??
+      ("items" in order && Array.isArray(order.items) ? order.items.length : 0),
   };
   return listItem;
 }

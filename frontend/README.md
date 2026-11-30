@@ -1,6 +1,6 @@
 # Frontend FulfillOps
 
-Một ứng dụng React + Vite. Khởi động tại `index.html` → `src/main.tsx` → `src/app/App.tsx`; App khôi phục phiên qua `/api/auth/me`, hiển thị đăng nhập hoặc workspace theo vai trò. Trang đơn và nhập CSV đã nối API trên nhánh tích hợp; trang quản lý sản phẩm và kho/tồn còn là placeholder. Xem [báo cáo tích hợp](../docs/bao-cao-tich-hop-sprint-1-20261116.md) trước khi demo hoặc merge.
+Một ứng dụng React + Vite. Khởi động tại `index.html` → `src/main.tsx` → `src/app/App.tsx`; App khôi phục phiên qua `/api/auth/me`, hiển thị đăng nhập hoặc workspace theo vai trò. Các màn hình đơn và CSV, danh mục và tồn, xử lý kho, chuyến giao và điều hành kết nối đến API theo quyền của phiên. Xem [kịch bản demo](../docs/demo-sprint-1-4.md) và [báo cáo kiểm thử giao diện](../docs/ban-giao-sprint-1-4.md#4-bằng-chứng-kiểm-thử-cuối).
 
 Chạy theo [README gốc](../README.md), bao gồm migration/seed backend trước khi đăng nhập. Trong môi trường phát triển, Vite proxy `/api` đến `VITE_API_TARGET` (mặc định `http://127.0.0.1:3000`, Docker dùng `http://backend:3000`). Mở `http://localhost:5173` để đúng Origin mặc định.
 
@@ -15,7 +15,7 @@ npm run build --workspace=@fulfillops/frontend
 
 ## Thêm feature
 
-Đọc [phân công](../docs/phan-cong.md), [nghiệp vụ](../docs/nghiep-vu-sprint-1.md), [API contract](../docs/thiet-ke-du-lieu-api.md) và OpenSpec liên quan. Đặt code trong `src/features/<feature>/`; nối màn hình và route có kiểm tra vai trò trong `src/app/App.tsx`, thay đúng placeholder đang phát triển. Dùng request client chung, không tạo app hay API client riêng. Backend vẫn phải kiểm tra quyền kể cả khi frontend ẩn điều hướng. Mock chỉ được dùng để phát triển/test, không chứng minh tích hợp.
+Đọc [phân công](../docs/phan-cong.md) và [đặc tả, hợp đồng API cùng OpenSpec của Sprint liên quan](../docs/README.md). Đặt code trong `src/features/<feature>/`; nối màn hình và route có kiểm tra vai trò trong `src/app/App.tsx`, thay đúng placeholder đang phát triển. Dùng request client chung, không tạo app hay API client riêng. Backend vẫn phải kiểm tra quyền kể cả khi frontend ẩn điều hướng. Mock chỉ được dùng để phát triển/test, không chứng minh tích hợp.
 
 Trước khi demo, kiểm tra lại giao diện trên trình duyệt và hệ điều hành sẽ sử dụng.
 

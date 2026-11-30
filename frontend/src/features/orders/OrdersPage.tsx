@@ -12,11 +12,29 @@ import {
   type OrderAvailability,
   type OrderDetail,
   type OrderListItem,
+  type OrderAuditItem,
+  type OrderFulfillmentProgress,
 } from "./orders-api";
 
 interface FormItemRow {
   product_id: string;
   quantity: string;
+}
+
+const PROGRESS_LABELS: Record<OrderFulfillmentProgress["fulfillment_status"], string> = {
+  CANCELLED: "Đã hủy",
+  DELIVERED: "Đã giao đủ",
+  IN_TRANSIT: "Đang vận chuyển",
+  PARTIALLY_DELIVERED: "Đã giao một phần",
+  EXCEPTION: "Có ngoại lệ",
+  READY_FOR_TRANSPORT: "Chờ vận chuyển",
+  PREPARING: "Đang xử lý tại kho",
+  UNALLOCATED: "Chưa phân bổ",
+};
+
+function toVietnamDateTimeInput(timestamp: string | null | undefined): string {
+  if (!timestamp) return "";
+  return new Date(new Date(timestamp).getTime() + 7 * 3600 * 1000).toISOString().slice(0, -1);
 }
 
 export function OrdersPage({
@@ -37,6 +55,9 @@ export function OrdersPage({
   const [statusFilter, setStatusFilter] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
+  const initialBatchFilter = new URLSearchParams(window.location.search).get("import_batch_id") ?? "";
+  const [batchInput, setBatchInput] = useState(initialBatchFilter);
+  const [batchFilter, setBatchFilter] = useState(initialBatchFilter);
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState("");
 
@@ -45,6 +66,11 @@ export function OrdersPage({
   const [detailError, setDetailError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [progress, setProgress] = useState<OrderFulfillmentProgress | null>(null);
+  const [auditItems, setAuditItems] = useState<OrderAuditItem[] | null>(null);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditTotalPages, setAuditTotalPages] = useState(1);
 
   const [availability, setAvailability] = useState<OrderAvailability | null>(
     null,
@@ -57,6 +83,8 @@ export function OrdersPage({
   const [formOrderCode, setFormOrderCode] = useState("");
   const [formRecipient, setFormRecipient] = useState("");
   const [formAddress, setFormAddress] = useState("");
+  const [formPhone, setFormPhone] = useState("");
+  const [formDeliveryTime, setFormDeliveryTime] = useState("");
   const [formItems, setFormItems] = useState<FormItemRow[]>([
     { product_id: "", quantity: "1" },
   ]);
@@ -76,6 +104,7 @@ export function OrdersPage({
         page_size: 20,
         status: statusFilter || undefined,
         q: appliedQuery || undefined,
+        import_batch_id: isCoordinator ? batchFilter || undefined : undefined,
       });
       setOrders(response.items);
       setTotalPages(response.pagination.total_pages);
@@ -83,13 +112,13 @@ export function OrdersPage({
     } catch (err) {
       setListError(
         err instanceof Error
-          ? `${err.message} (Chức năng này đang được phát triển và kết nối dữ liệu từ máy chủ.)`
-          : "Không thể tải danh sách đơn hàng (chức năng này đang được phát triển).",
+          ? err.message
+          : "Không thể tải danh sách đơn hàng.",
       );
     } finally {
       setLoadingList(false);
     }
-  }, [page, statusFilter, appliedQuery]);
+  }, [page, statusFilter, appliedQuery, batchFilter, isCoordinator]);
 
   useEffect(() => {
     void fetchOrders();
@@ -116,6 +145,9 @@ export function OrdersPage({
     setActionNotice("");
     setAvailability(null);
     setFormMode("closed");
+    setAuditItems(null);
+    setCancelReason("");
+    setProgress(null);
     try {
       const detail = await ordersApi.getOrder(id);
       setSelectedOrder(detail);
@@ -125,6 +157,18 @@ export function OrdersPage({
       );
     } finally {
       setLoadingDetail(false);
+    }
+  }
+
+  async function handleLoadProgress(orderId: string) {
+    setActionBusy(true);
+    setDetailError("");
+    try {
+      setProgress(await ordersApi.getFulfillmentProgress(orderId));
+    } catch (err) {
+      setDetailError(err instanceof Error ? err.message : "Không thể đọc tiến độ.");
+    } finally {
+      setActionBusy(false);
     }
   }
 
@@ -171,9 +215,11 @@ export function OrdersPage({
     setDetailError("");
     setActionNotice("");
     try {
-      const updated = await ordersApi.cancelOrder(orderId);
+      const updated = await ordersApi.cancelOrder(orderId, cancelReason);
       setSelectedOrder(updated);
+      setProgress(null);
       setActionNotice("Đơn hàng đã chuyển sang trạng thái CANCELLED.");
+      setCancelReason("");
       await fetchOrders();
     } catch (err) {
       setDetailError(
@@ -190,6 +236,8 @@ export function OrdersPage({
     setActionNotice("");
     setFormRecipient("");
     setFormAddress("");
+    setFormPhone("");
+    setFormDeliveryTime("");
     const activeFirst = catalogProducts.find((p) => p.active);
     setFormItems([
       { product_id: activeFirst ? activeFirst.id : "", quantity: "1" },
@@ -210,6 +258,8 @@ export function OrdersPage({
     setFormOrderCode(order.order_code);
     setFormRecipient(order.recipient_name);
     setFormAddress(order.delivery_address);
+    setFormPhone(order.recipient_phone ?? "");
+    setFormDeliveryTime(toVietnamDateTimeInput(order.expected_delivery_at));
     setFormItems(
       order.items.map((item) => ({
         product_id: item.product_id,
@@ -238,14 +288,20 @@ export function OrdersPage({
         product_id: row.product_id.trim(),
         quantity: Number(row.quantity.trim()),
       }));
+      const deliveryMetadata = {
+        recipient_phone: formPhone.trim() || null,
+        expected_delivery_at: formDeliveryTime ? new Date(formDeliveryTime + "+07:00").toISOString() : null,
+      };
       if (formMode === "create") {
         const created = await ordersApi.createOrder({
           order_code: formOrderCode,
           recipient_name: formRecipient,
           delivery_address: formAddress,
+          ...deliveryMetadata,
           items: parsedItems,
         });
         setSelectedOrder(created);
+        setProgress(null);
         setAvailability(null);
         setFormMode("closed");
         setActionNotice("Đã tạo đơn hàng nháp (DRAFT) thành công.");
@@ -255,9 +311,14 @@ export function OrdersPage({
           order_code: formOrderCode,
           recipient_name: formRecipient,
           delivery_address: formAddress,
+          ...deliveryMetadata,
           items: parsedItems,
+          ...(isCoordinatorOrder(selectedOrder, role) && selectedOrder.version !== undefined
+            ? { expected_version: selectedOrder.version }
+            : {}),
         });
         setSelectedOrder(updated);
+        setProgress(null);
         setAvailability(null);
         setFormMode("closed");
         setActionNotice(
@@ -278,6 +339,19 @@ export function OrdersPage({
     event.preventDefault();
     setPage(1);
     setAppliedQuery(searchInput.trim());
+    setBatchFilter(batchInput.trim());
+  }
+
+  async function handleLoadAudit(orderId: string, nextPage = 1) {
+    setActionBusy(true); setDetailError("");
+    try {
+      const response = await ordersApi.getAudit(orderId, nextPage);
+      setAuditItems(response.items);
+      setAuditPage(response.pagination.page);
+      setAuditTotalPages(Math.max(1, response.pagination.total_pages));
+    }
+    catch (err) { setDetailError(err instanceof Error ? err.message : "Không thể tải lịch sử đơn hàng."); }
+    finally { setActionBusy(false); }
   }
 
   return (
@@ -459,6 +533,15 @@ export function OrdersPage({
                 }}
               />
             </div>
+            <label>
+              Điện thoại người nhận
+              <input type="tel" maxLength={25} value={formPhone} onChange={(event) => setFormPhone(event.target.value)} />
+            </label>
+            <label>
+              Hẹn giao (giờ Việt Nam)
+              <input type="datetime-local" step="0.001" value={formDeliveryTime} onChange={(event) => setFormDeliveryTime(event.target.value)} />
+            </label>
+
 
             <div style={{ marginBottom: "14px" }}>
               <div
@@ -521,7 +604,7 @@ export function OrdersPage({
                       }}
                     >
                       <option value="">-- Chọn sản phẩm --</option>
-                      {catalogProducts.map((p) => (
+                      {catalogProducts.filter((p) => p.active || (formMode === "edit" && p.id === row.product_id)).map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.product_code} — {p.name} ({UNIT_LABELS[p.unit]} ·{" "}
                           {formatVnd(p.current_unit_price_vnd)}
@@ -656,9 +739,18 @@ export function OrdersPage({
             }}
           />
 
+          {isCoordinator && <input
+            aria-label="Lọc theo mã lô CSV"
+            value={batchInput}
+            onChange={(e) => setBatchInput(e.target.value)}
+            placeholder="import_batch_id (UUID)"
+            style={{ minWidth: "250px", height: "40px", padding: "0 12px", borderRadius: "8px", border: "1px solid #e4d6de" }}
+          />}
+
           <button type="submit" className="logout-button">
             Tìm kiếm
           </button>
+          {isCoordinator && batchFilter && <button type="button" className="logout-button" onClick={() => { setBatchInput(""); setBatchFilter(""); setPage(1); window.history.replaceState(null, "", "/orders"); }}>Xóa lọc lô CSV</button>}
           <button
             type="button"
             className="logout-button"
@@ -900,8 +992,16 @@ export function OrdersPage({
                   </button>
                 </>
               )}
+              {isCoordinator && (
+                <button type="button" className="logout-button" disabled={actionBusy} onClick={() => void handleLoadProgress(selectedOrder.id)}>
+                  Tiến độ xử lý
+                </button>
+              )}
+              {isCoordinator && <button type="button" className="logout-button" disabled={actionBusy} onClick={() => void handleLoadAudit(selectedOrder.id, 1)}>Lịch sử thay đổi</button>}
             </div>
           </div>
+
+          {isCoordinator && selectedOrder.status !== "CANCELLED" && <label style={{ display: "block", maxWidth: "520px", marginBottom: "14px", fontSize: "12px", fontWeight: 700 }}>Lý do hủy (không bắt buộc)<input aria-label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={500} style={{ display: "block", width: "100%", height: "40px", marginTop: "6px", padding: "0 12px", borderRadius: "8px", border: "1px solid #e4d6de" }} /></label>}
 
           {isCoordinatorOrder(selectedOrder, role) && (
             <div
@@ -922,6 +1022,8 @@ export function OrdersPage({
               <div>
                 <strong>Địa chỉ giao:</strong> {selectedOrder.delivery_address}
               </div>
+              <div><strong>Điện thoại:</strong> {selectedOrder.recipient_phone ?? "—"}</div>
+              <div><strong>Hẹn giao:</strong> {formatVnDateTime(selectedOrder.expected_delivery_at)}</div>
               <div>
                 <strong>Xác nhận lúc:</strong>{" "}
                 {formatVnDateTime(selectedOrder.confirmed_at)}
@@ -930,8 +1032,24 @@ export function OrdersPage({
                 <strong>Hủy lúc:</strong>{" "}
                 {formatVnDateTime(selectedOrder.cancelled_at)}
               </div>
+              <div><strong>Nguồn:</strong> {selectedOrder.source ?? "—"}</div>
+              <div><strong>Mã lô CSV:</strong> {selectedOrder.import_batch_id ?? "—"}</div>
+              <div><strong>Version:</strong> {selectedOrder.version ?? "—"}</div>
+              <div><strong>Cập nhật bởi:</strong> {selectedOrder.updated_by ?? "—"}</div>
+              <div><strong>Xác nhận bởi:</strong> {selectedOrder.confirmed_by ?? "—"}</div>
+              <div><strong>Hủy bởi:</strong> {selectedOrder.cancelled_by ?? "—"}</div>
+              <div><strong>Lý do hủy:</strong> {selectedOrder.cancel_reason ?? "—"}</div>
             </div>
           )}
+
+          {progress?.order_id === selectedOrder.id && <div className="movement-list" role="status">
+            <h3>{PROGRESS_LABELS[progress.fulfillment_status]}</h3>
+            <ul>{progress.items.map((item) =>
+              <li key={item.order_item_id}>{item.product_code} · Đã giao {item.delivered_quantity}/{item.ordered_quantity}</li>,
+            )}</ul>
+          </div>}
+
+          {auditItems && <div className="movement-list"><h3>Lịch sử thay đổi đơn hàng</h3>{auditItems.length === 0 ? <p>Chưa có lịch sử thay đổi.</p> : auditItems.map((item) => <article key={item.id}><strong>{item.action}</strong><span>{item.reason ?? "Không ghi lý do"}</span><small>{formatVnDateTime(item.created_at)} · {item.actor_id}</small><details><summary>Dữ liệu trước/sau</summary><pre>{JSON.stringify({ before: item.before_state, after: item.after_state }, null, 2)}</pre></details></article>)}<div className="pagination"><button disabled={auditPage <= 1} onClick={() => void handleLoadAudit(selectedOrder.id, auditPage - 1)}>← Trang trước</button><span>Trang {auditPage}/{auditTotalPages}</span><button disabled={auditPage >= auditTotalPages} onClick={() => void handleLoadAudit(selectedOrder.id, auditPage + 1)}>Trang sau →</button></div></div>}
 
           <h3 style={{ fontSize: "15px", margin: "16px 0 8px" }}>
             Danh sách sản phẩm trong đơn (hiển thị riêng theo đơn vị tính)

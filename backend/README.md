@@ -2,7 +2,7 @@
 
 Một NestJS API dùng chung. `src/main.ts` khởi tạo ứng dụng và prefix `/api`; `src/app.module.ts` đăng ký database, health, auth và các module nghiệp vụ. Auth module cài guard xác thực mặc định, guard vai trò và guard CSRF cho request ghi. Controller công khai phải chủ động dùng `@Public()`; controller nghiệp vụ cần `@Authorized(...)` khai báo các vai trò được phép. Không chỉ ẩn nút ở frontend.
 
-API phục vụ đơn hàng và CSV, danh mục và tồn, phân bổ đa kho, vận chuyển, xử lý ngoại lệ, hàng trả và báo cáo. Xem [mục lục hợp đồng API và đặc tả](../docs/README.md) và [bằng chứng kiểm thử Sprint 1–4](../docs/ban-giao-sprint-1-4.md).
+API phục vụ đơn hàng và CSV, danh mục và tồn, phân bổ đa kho, vận chuyển, xử lý ngoại lệ, hàng trả và báo cáo. Xem [mục lục hợp đồng API và đặc tả](../docs/specs/README.md) và [bằng chứng kiểm thử Sprint 1–4](../docs/testing/acceptance-report-sprint-4.md).
 
 ## Chạy và kiểm tra
 

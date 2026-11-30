@@ -30,4 +30,4 @@ Rà soát riêng của làn giao diện phát hiện thiếu assertion cho audit
 | 9 | Test Case | PASS | Lỗi input, contention tồn, inactive concurrent, audit rollback, phân quyền và nâng cấp có assertion trên DB; UI có JSDOM và Chromium. |
 | 10 | Implementation và Testing | PASS | Các lượt thực thi ở trên xác nhận số dư, version, movement, task, audit và kết quả UI. |
 
-Phạm vi đánh giá là Sprint 2 trên môi trường kiểm thử cục bộ. Chứng cứ đối chiếu ở [SPEC-004](../specs/SPEC-004-warehouse-fulfillment.md), [TC](test-cases-sprint-2.md), [RTM](../traceability-matrix.md), [backend](../../backend/src/modules/fulfillment/fulfillment.service.ts), [API test](../../backend/test/warehouse-fulfillment.integration.test.cjs) và [Chromium](../../scripts/test-sprint2-browser.py).
+Phạm vi đánh giá là Sprint 2 trên môi trường kiểm thử cục bộ. Chứng cứ đối chiếu ở [SPEC-004](../specs/SPEC-004-warehouse-fulfillment.md), [TC](test-cases-sprint-2.md), [RTM](../specs/traceability-matrix.md), [backend](../../backend/src/modules/fulfillment/fulfillment.service.ts), [API test](../../backend/test/warehouse-fulfillment.integration.test.cjs) và [Chromium](../../scripts/test-sprint2-browser.py).

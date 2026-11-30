@@ -227,13 +227,6 @@ a {
   font-weight: 700;
   color: #9b8390;
 }
-.top-line {
-  display: inline-block;
-  width: 28px;
-  height: 1px;
-  background: #d5bdca;
-  margin: 0 10px 3px;
-}
 .login-card {
   width: min(100%, 392px);
 }

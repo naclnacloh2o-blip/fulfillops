@@ -1,6 +1,6 @@
-# FulfillOps
+# Hệ thống điều phối đơn hàng, kho và giao nhận
 
-FulfillOps hỗ trợ doanh nghiệp phân phối tiếp nhận đơn, giữ hàng tại nhiều kho, lập chuyến, theo dõi giao hàng và xử lý ngoại lệ. Điều phối viên duyệt kế hoạch và điều phối lại, nhân viên kho xử lý và xác nhận hàng thực tế, tài xế ghi kết quả chuyến được gán.
+**FulfillOps** hỗ trợ doanh nghiệp phân phối tiếp nhận đơn, giữ hàng tại nhiều kho, lập chuyến, theo dõi giao hàng và xử lý ngoại lệ. Điều phối viên duyệt kế hoạch và điều phối lại, nhân viên kho xử lý và xác nhận hàng thực tế, tài xế ghi kết quả chuyến được gán.
 
 Dự án do Nhóm 14 thực hiện trong môn Công nghệ phần mềm. Các thành viên phát triển feature trong cùng repository, sử dụng một frontend React, một backend NestJS và một thiết kế database PostgreSQL chung.
 
@@ -13,7 +13,7 @@ Dự án do Nhóm 14 thực hiện trong môn Công nghệ phần mềm. Các th
 | 3 | Xe/tài xế, tải và lịch, chuyến giao, giao đủ/một phần/thất bại, tiến độ đơn | [Sprint 3](docs/testing/acceptance-report-sprint-3.md) |
 | 4 | Cảnh báo, xếp hạng giải thích được, điều phối lại, nhận hàng trả, giao lại và KPI đối soát | [Sprint 4](docs/testing/acceptance-report-sprint-4.md) |
 
-Đọc [mục lục đặc tả](docs/README.md), [ma trận truy vết](docs/traceability-matrix.md), [báo cáo bàn giao](docs/ban-giao-sprint-1-4.md) và [kịch bản demo](docs/demo-sprint-1-4.md).
+Đọc [mục lục đặc tả](docs/specs/README.md), [User Story](docs/specs/user-stories.md), [ma trận truy vết](docs/specs/traceability-matrix.md) và [phân công thành viên](docs/phan-cong.md).
 
 ## Cấu trúc dự án
 
@@ -21,7 +21,8 @@ Dự án do Nhóm 14 thực hiện trong môn Công nghệ phần mềm. Các th
 fulfillops/
 ├── frontend/          Ứng dụng React và giao diện các feature
 ├── backend/           API NestJS, Prisma schema, migration và seed
-├── docs/              Nghiệp vụ, thiết kế API, phân công và kiểm thử
+├── docs/specs/        Đặc tả, User Story, hợp đồng API và truy vết
+├── docs/testing/      Test Case và bằng chứng nghiệm thu
 ├── openspec/          Đặc tả và các kịch bản của từng thay đổi
 ├── compose.yaml       Cấu hình chạy frontend, backend và PostgreSQL
 └── .env.example       Mẫu cấu hình cho môi trường local
@@ -96,22 +97,23 @@ npm run prisma:seed:catalog --workspace=@fulfillops/backend
 
 Mở hai terminal tại thư mục gốc và chạy riêng `npm run dev:backend` và `npm run dev:frontend`. Xem thêm [hướng dẫn frontend](frontend/README.md) và [hướng dẫn backend](backend/README.md).
 
+## Luồng demo
+
+Dùng ba hồ sơ trình duyệt hoặc phiên đăng nhập riêng cho điều phối viên, nhân viên kho và tài xế. Kiểm tra database demo đã seed còn đủ tồn ở hai kho, rồi tạo đơn có mã mới với 5 sản phẩm `sp-monitor-24`, kiểm tra khả năng đáp ứng rồi xác nhận. Duyệt phân bổ 2 sản phẩm ở Hà Nội và 3 sản phẩm ở TP.HCM. Gán nhân viên đúng kho để soạn và xuất hàng. Lập chuyến theo từng kho, rồi dùng tài khoản tài xế để ghi kết quả giao.
+
+Ở luồng ngoại lệ, tài xế báo giao một phần. Nhân viên kho xác nhận lượng thực nhận trả, sau đó điều phối viên duyệt giao lại và đối soát KPI tại **Trung tâm điều hành**. [Kịch bản kiểm thử Chromium xuyên bốn Sprint](scripts/test-sprint4-browser.py)
+
 ## Kiểm thử phát hành
 
 Chạy `npm run setup`, `npm run build`, `npm run check`, `npm run lint` và `npx --no-install openspec validate --all --strict`. Áp dụng migration và seed lên PostgreSQL loopback dùng một lần, tên bắt đầu bằng `fulfillops_test`. Khởi chạy API và Vite nối database đó, đặt `AUTH_TEST_DATABASE_URL`, `AUTH_TEST_BASE_URL`, `AUTH_UI_REAL_BASE_URL` và `FULFILLOPS_TEST_ALLOW_WRITES=yes`, rồi chạy `npm run test:release`. Đặt `FULFILLOPS_ALERT_INTERVAL_MS=0` cho server thử để tách và kiểm chứng scheduler bằng TC-101.
 
-Bốn kịch bản Chromium `scripts/test-sprint{1,2,3,4}-browser.py` dùng Python Playwright. Chạy từng script với các biến môi trường trên và `PLAYWRIGHT_CHANNEL=chrome` khi dùng Chrome đã cài. Kết quả và cấu hình chi tiết ở [báo cáo tích hợp](docs/ban-giao-sprint-1-4.md).
+Bốn kịch bản Chromium `scripts/test-sprint{1,2,3,4}-browser.py` dùng Python Playwright. Chạy từng script với các biến môi trường trên và `PLAYWRIGHT_CHANNEL=chrome` khi dùng Chrome đã cài. Kết quả và cấu hình chi tiết ở [nghiệm thu Sprint 4 và hồi quy tích hợp](docs/testing/acceptance-report-sprint-4.md).
 
 ## Làm việc trong dự án
 
-Trước khi bắt đầu một feature, hãy đọc:
+Mở [mục lục đặc tả](docs/specs/README.md) để tìm User Story, quy tắc và hợp đồng cần dùng. Tra [phân công](docs/phan-cong.md) để xác định người phụ trách. Khi xét tác động của một thay đổi, dùng [ma trận truy vết](docs/specs/traceability-matrix.md) để nối yêu cầu với tiêu chí nghiệm thu và test.
 
-1. [Phân công](docs/phan-cong.md) để biết phạm vi và người phối hợp.
-2. [Nghiệp vụ Sprint 1](docs/nghiep-vu-sprint-1.md) và [thiết kế dữ liệu/API](docs/thiet-ke-du-lieu-api.md) để hiểu quy tắc, dữ liệu và hợp đồng dùng chung.
-3. OpenSpec tương ứng trong [`openspec/changes/`](openspec/changes/) để xem yêu cầu, các kịch bản và task của feature.
-4. [Hướng dẫn làm việc nhóm](docs/huong-dan-nhom.md) để nắm quy trình Git, Pull Request, OpenSpec và sử dụng AI.
-
-Hướng dẫn cụ thể cho [TV3](docs/giao-viec-tv3-sprint-1.md), [TV4](docs/giao-viec-tv4-sprint-1.md) và [TV5](docs/giao-viec-tv5-sprint-1.md) có thứ tự công việc, đầu vào, đầu ra và cách phối hợp. [Kế hoạch Sprint 1](docs/sprint-1.md) và [kịch bản kiểm thử](docs/kiem-thu-sprint-1.md) giúp cả nhóm theo dõi khi tích hợp.
+Hướng dẫn công việc riêng của [TV3](docs/giao-viec-tv3-sprint-1.md), [TV4](docs/giao-viec-tv4-sprint-1.md) và [TV5](docs/giao-viec-tv5-sprint-1.md) nằm cạnh [quy trình làm việc nhóm](docs/huong-dan-nhom.md). [AGENTS.md](AGENTS.md) dẫn trợ lý lập trình đến các tài liệu liên quan.
 
 Mỗi feature được phát triển trên branch và đề xuất qua Pull Request để thành viên khác review. Dùng frontend, backend, API client và schema chung; trao đổi với TV1 trước khi thay đổi API contract, Prisma schema, migration hoặc cấu trúc dùng chung.
 

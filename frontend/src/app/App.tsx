@@ -189,13 +189,12 @@ function Login({
             <span className="dot" /> KHÔNG GIAN VẬN HÀNH
           </span>
           <h1>
-            Mọi đơn hàng,
+            Hệ thống điều phối
             <br />
-            <em>một nhịp vận hành.</em>
+            <em>đơn hàng, kho và giao nhận</em>
           </h1>
           <p>
-            Kết nối đơn hàng, kho và giao nhận trong một không gian làm việc rõ
-            ràng hơn.
+            Tiếp nhận đơn, chuẩn bị hàng tại kho và theo dõi kết quả giao.
           </p>
           <div className="story-features">
             <span>
@@ -223,7 +222,7 @@ function Login({
           <Brand />
         </div>
         <div className="login-top">
-          NỀN TẢNG ĐIỀU PHỐI <span className="top-line" /> SPRINT 01
+          NỀN TẢNG ĐIỀU PHỐI
         </div>
         <div className="login-card">
           <span className="eyebrow pink">CHÀO MỪNG TRỞ LẠI</span>
@@ -553,7 +552,7 @@ function Workspace({
             </section>
           )}
           <footer className="content-footer">
-            FULFILLOPS <span>© NHÓM 14 · SPRINT 01</span>
+            FULFILLOPS <span>© NHÓM 14</span>
           </footer>
         </main>
       </div>

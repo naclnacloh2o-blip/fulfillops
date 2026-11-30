@@ -1,6 +1,6 @@
 # Frontend FulfillOps
 
-Một ứng dụng React + Vite. Khởi động tại `index.html` → `src/main.tsx` → `src/app/App.tsx`; App khôi phục phiên qua `/api/auth/me`, hiển thị đăng nhập hoặc workspace theo vai trò. Các màn hình đơn và CSV, danh mục và tồn, xử lý kho, chuyến giao và điều hành kết nối đến API theo quyền của phiên. Xem [kịch bản demo](../docs/demo-sprint-1-4.md) và [báo cáo kiểm thử giao diện](../docs/ban-giao-sprint-1-4.md#4-bằng-chứng-kiểm-thử-cuối).
+Một ứng dụng React + Vite. Khởi động tại `index.html` → `src/main.tsx` → `src/app/App.tsx`; App khôi phục phiên qua `/api/auth/me`, hiển thị đăng nhập hoặc workspace theo vai trò. Các màn hình đơn và CSV, danh mục và tồn, xử lý kho, chuyến giao và điều hành kết nối đến API theo quyền của phiên. Xem [kịch bản demo](../README.md#luồng-demo) và [báo cáo kiểm thử giao diện](../docs/testing/acceptance-report-sprint-4.md).
 
 Chạy theo [README gốc](../README.md), bao gồm migration/seed backend trước khi đăng nhập. Trong môi trường phát triển, Vite proxy `/api` đến `VITE_API_TARGET` (mặc định `http://127.0.0.1:3000`, Docker dùng `http://backend:3000`). Mở `http://localhost:5173` để đúng Origin mặc định.
 

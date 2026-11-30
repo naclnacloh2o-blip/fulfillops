@@ -1,9 +1,8 @@
-# Phân công theo feature
+# Phân công thành viên theo Sprint
 
-> Tài liệu phân công/kịch bản theo thời điểm lập kế hoạch. Đối chiếu hành vi hiện hành với [baseline v3](README.md), quyết định [BR/DEC](business/decision-log-sprint-1.md) và [danh mục kiểm thử](testing/test-cases-sprint-1.md).
-Tài liệu này ghi trách nhiệm và phụ thuộc hiện có; theo dõi tình trạng thực tế tại [Sprint 1](sprint-1.md). Kết quả là mục tiêu thực hiện, không có nghĩa feature đã được triển khai. TV1 là người quản lý duy nhất.
+Bảng ghi vai trò, phạm vi và đầu ra theo phân công của nhóm. TV1 điều phối tích hợp. Tra [bộ đặc tả](specs/README.md) để xem hành vi hiện hành và [báo cáo nghiệm thu tích hợp](testing/acceptance-report-sprint-4.md) để xem kết quả kiểm thử.
 
-Mọi thành viên dùng cùng frontend, backend, database theo môi trường và lịch sử migration. Đọc [nghiệp vụ](nghiep-vu-sprint-1.md), [thiết kế dữ liệu/API](thiet-ke-du-lieu-api.md), [quy trình nhóm](huong-dan-nhom.md) và [kiểm thử](kiem-thu-sprint-1.md).
+Cả nhóm dùng chung frontend, backend, cơ sở dữ liệu theo môi trường và lịch sử migration. Xem [quy trình nhóm](huong-dan-nhom.md) để phối hợp thay đổi.
 
 | Feature | WBS | Phụ trách | OpenSpec và đầu ra tích hợp |
 |---|---|---|---|
@@ -11,9 +10,10 @@ Mọi thành viên dùng cùng frontend, backend, database theo môi trường v
 | Sản phẩm, kho, tồn, dữ liệu mẫu | 1.5, 1.6, 1.10 | TV3 | [Sản phẩm/kho/tồn](../openspec/changes/quan-ly-san-pham-kho-ton/proposal.md); dữ liệu chung cho TV4 và TV5 |
 | Đơn thủ công, CSV, đáp ứng | 1.7–1.9 | TV4 | [Đơn/CSV/đáp ứng](../openspec/changes/don-hang-csv-kiem-tra-dap-ung/proposal.md); dùng dữ liệu TV3, cung cấp luồng cho TV5 |
 | Kiểm thử và trình bày | 1.11 | TV5 | [Kịch bản tích hợp](kiem-thu-sprint-1.md); gửi lỗi có bước tái hiện cho nhóm liên quan |
-
-Feature auth đã có; frontend bắt đầu tại [frontend/README.md](../frontend/README.md), backend tại [backend/README.md](../backend/README.md). [Prisma schema](../backend/prisma/schema.prisma) có bảy model nền; feature sản phẩm/đơn và API tương ứng chưa được triển khai. Không tạo project hay database riêng cho feature.
-
+| Phân bổ và giữ hàng | 2.1–2.4 | TV6 | [SPEC-004](specs/SPEC-004-warehouse-fulfillment.md), phần hàng đã phê duyệt cho TV7 |
+| Nhân viên và nhiệm vụ kho | 2.5–2.8, phối hợp 2.9 | TV7 | [SPEC-004](specs/SPEC-004-warehouse-fulfillment.md), nhiệm vụ và trạng thái chuẩn bị hàng |
+| Tài xế, xe và chuyến giao | 3.1–3.4 | TV8 | [SPEC-005](specs/SPEC-005-transport.md), chuyến đã phân công và kết quả giao |
+| Xử lý ngoại lệ, điều phối lại và báo cáo (nhóm H) | Sprint 4 | TV1 + TV2 + TV8, TV5 phối hợp kiểm thử | [SPEC-006](specs/SPEC-006-exceptions-control.md), xử lý ngoại lệ và chỉ số đối soát |
 
 ## TV1 — Nguyễn Minh Khôi: Product Manager, kiến trúc và tích hợp
 
@@ -27,7 +27,7 @@ Feature auth đã có; frontend bắt đầu tại [frontend/README.md](../front
 ## TV2 — Nguyễn Duy Anh: luồng giao diện và tài khoản
 
 - **WBS 1.1, 1.3, 1.4:** cùng TV1 chốt tiêu chí; thiết kế bố cục, điều hướng, trạng thái tải/lỗi/rỗng; xây frontend đăng nhập và kết nối backend do TV1 phụ trách.
-- **Bắt đầu:** `frontend/src/app/App.tsx`, `frontend/src/features/README.md`, tài liệu nghiệp vụ và API được TV1 duyệt. App hiện dùng History API cho các route nền; TV3/TV4 thay placeholder và nối màn hình theo contract chung.
+- **Bắt đầu:** `frontend/src/app/App.tsx`, `frontend/src/features/README.md`, tài liệu nghiệp vụ và API được TV1 duyệt. TV3 và TV4 tích hợp màn hình theo hợp đồng API và điều hướng dùng chung.
 - **Đầu vào:** quyền, luồng và contract của TV1. **Đầu ra:** màn hình dùng chung, giao diện đăng nhập, nguyên tắc bố cục giúp TV3/TV4 ghép feature; xác minh Docker trên Windows cùng TV1 khi thuận tiện.
 - **Phối hợp:** TV3/TV4 nối màn hình của họ; TV5 kiểm tra các trạng thái UI. Không tạo app React, client API hoặc `package.json` riêng.
 
@@ -64,12 +64,12 @@ Feature auth đã có; frontend bắt đầu tại [frontend/README.md](../front
 
 ## TV8 — Trần Ngọc Tuấn: tài xế, xe và chuyến, Sprint 3
 
-- **WBS 3.1–3.4:** tài xế/xe/lịch, tạo chuyến, phân công, cập nhật kết quả; phối hợp TV4/TV7 và TV1. Phần giao vận là kế hoạch cần tinh chỉnh sau Sprint 2.
+- **WBS 3.1–3.4:** tài xế/xe/lịch, tạo chuyến, phân công, cập nhật kết quả; phối hợp TV4/TV7 và TV1. Dùng kết quả xuất kho Sprint 2 làm đầu vào cho chuyến.
 - **Sprint 1:** vai trò tài xế có quyền xem đơn và dòng hàng theo ma trận đã duyệt để kiểm chứng, không coi danh sách chung là chuyến đã phân công và không tự xây chức năng cập nhật giao hàng.
 - **Sprint 4:** cùng TV1/TV2 phụ trách nhóm H; TV5 phối hợp kiểm thử theo kế hoạch gốc.
 
-## Tiêu chí kết quả và giới hạn sprint sau
+## Tiêu chí bàn giao giữa các thành viên
 
 - TV1–TV4: phần được giao đáp ứng scenario trong OpenSpec, có hướng dẫn kiểm tra và được ghép vào hệ thống chung; TV5 có thể chạy lại. TV5 ghi kết quả theo phiên bản Git, báo lỗi và kiểm tra lại.
-- TV6–TV8: trách nhiệm ở trên là phạm vi kế hoạch các sprint tiếp theo; chưa mặc định có module, API, spec hoặc tiêu chí chi tiết sẵn. Khi đến sprint tương ứng, dùng đầu ra thực tế của sprint trước để thiết kế và kiểm thử.
+- TV6–TV8: xác nhận đầu vào từ Sprint trước, bàn giao chức năng theo tiêu chí trong Spec và liên kết Test Case với kết quả thực thi.
 - Kết nối dữ liệu giả chỉ hỗ trợ phát triển song song; thành công tích hợp cần frontend gọi API thật và dùng database theo migration chung trên phiên bản đã ghép.

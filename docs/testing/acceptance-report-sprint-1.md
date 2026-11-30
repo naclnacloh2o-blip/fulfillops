@@ -8,7 +8,7 @@ Bản audit đầu có **1 PASS và 9 PARTIAL**. Bản hoàn thiện được đ
 
 | Phát hiện trước audit | Quyết định và thay đổi | Bằng chứng |
 | --- | --- | --- |
-| SRS cũ khác Spec, ID và trạng thái mâu thuẫn | SRS nộp dùng baseline v3. Giữ ID lịch sử trong crosswalk và ghi căn cứ cho từng quyết định. Mỗi UC có actor, mục tiêu, trigger, tiền điều kiện, luồng chính/thay thế/lỗi và hậu điều kiện | [Bối cảnh nghiệp vụ trong repo](../business/business-context.md), [UC](../use-cases/use-case-catalog.md), [DEC-001–013](../business/decision-log-sprint-1.md), [RTM](../traceability-matrix.md) |
+| SRS cũ khác Spec, ID và trạng thái mâu thuẫn | SRS nộp dùng baseline v3. Giữ ID lịch sử trong crosswalk và ghi căn cứ cho từng quyết định. Mỗi UC có actor, mục tiêu, trigger, tiền điều kiện, luồng chính/thay thế/lỗi và hậu điều kiện | [Bối cảnh nghiệp vụ trong repo](../business/business-context.md), [UC](../use-cases/use-case-catalog.md), [DEC-001–013](../business/decision-log-sprint-1.md), [RTM](../specs/traceability-matrix.md) |
 | Catalog và tồn chỉ có API | Điều phối viên duy trì sản phẩm/kho và cập nhật tồn trên UI. Nhân viên kho đọc tồn theo cặp và phân biệt số 0 đã ghi nhận với UNKNOWN. Driver chỉ có trang đơn tối thiểu | [App](../../frontend/src/app/App.tsx), [CatalogInventoryPage](../../frontend/src/features/catalog/CatalogInventoryPage.tsx), TC-004/007–016/033/036 |
 | Có version nhưng vẫn cho ghi đè tồn | Bắt buộc version trên cặp đang có. Cho phép 0 hoặc bỏ version khi chưa có bản ghi. UI đọc riêng cặp để tránh dùng dữ liệu cũ hoặc thiếu do phân trang. Ghi tồn và ledger trong một transaction | [InventoryService](../../backend/src/modules/inventory/inventory.service.ts), [TC-033/034](../../backend/test/release-acceptance.integration.test.cjs) |
 | Không tra được mã lô và lịch sử | Tìm đơn theo mã lô và mở đúng lô sau import. Điều phối viên đọc audit đơn và biến động tồn theo trang. Audit sửa đơn lưu dữ liệu trước/sau và ghi cùng transaction. Hủy hỗ trợ lý do | [OrdersService](../../backend/src/modules/orders/orders.service.ts), [OrdersPage](../../frontend/src/features/orders/OrdersPage.tsx), [UI CSV](../../frontend/src/features/orders/OrderCsvImportPage.tsx), TC-034/035/037 |
@@ -21,7 +21,7 @@ Bản audit đầu có **1 PASS và 9 PARTIAL**. Bản hoàn thiện được đ
 
 ## 2. Truy vết và kiểm tra tài liệu
 
-Có **6 BP, 12 UC, 6 Feature, 15 Story, 18 FR, 13 NFR, 36 AC và 39 TC**. Kiểm tra tự động không phát hiện ID định nghĩa trùng trong mỗi danh mục. Cả 36 AC xuất hiện trong Spec, RTM và danh mục test. Cả 39 TC có mã trong test hoặc kịch bản thực thi. Truy từ kết quả chạy đến assertion, AC, nguồn nghiệp vụ và code tại [RTM](../traceability-matrix.md). Phần 2 của RTM nối các ID SRS, test và WBS cũ sang v3.
+Có **6 BP, 12 UC, 6 Feature, 15 Story, 18 FR, 13 NFR, 36 AC và 39 TC**. Kiểm tra tự động không phát hiện ID định nghĩa trùng trong mỗi danh mục. Cả 36 AC xuất hiện trong Spec, RTM và danh mục test. Cả 39 TC có mã trong test hoặc kịch bản thực thi. Truy từ kết quả chạy đến assertion, AC, nguồn nghiệp vụ và code tại [RTM](../specs/traceability-matrix.md). Phần 2 của RTM nối các ID SRS, test và WBS cũ sang v3.
 
 Một TC có thể dựa trên nhiều mức kiểm tra. Số TC có mã không được cộng vào tổng test runner. Kịch bản PostgreSQL/HTTP kiểm cả mutation và hậu điều kiện DB. Unit test xác nhận vị trí lỗi đúng nếu unique conflict phát sinh sau preflight. Rollback khi lỗi ghi giữa chừng được kiểm trên PostgreSQL thật.
 
@@ -56,7 +56,7 @@ Lệnh chạy và biến môi trường tại [README](../../README.md#chạy-ng
 | 5 | Overlap & Dependency | PARTIAL | PASS | Nguồn tồn chung, vòng đời, validation, snapshot, audit và ranh giới Sprint sau được hòa giải. [Overlap](../business/overlap-analysis.md) |
 | 6 | Decomposition | PARTIAL | PASS | Luồng vòng đời riêng, parse CSV tách khỏi ghi lô, snapshot/audit dùng chung, ca quyền/biên/đồng thời có test riêng. [Transaction nhập lô](../../backend/src/modules/orders/csv-order-import.ts), [Logic ghi chung](../../backend/src/modules/orders/order-write.ts) |
 | 7 | Specification | PARTIAL | PASS | Ba SPEC v3, 18 FR, 13 NFR, API, vòng đời và schema cùng quyết định. OpenSpec strict 5/5. [Mục lục](../README.md), [API](../thiet-ke-du-lieu-api.md) |
-| 8 | ID & Traceability | PARTIAL | PASS | 36/36 AC nối TC có test thực thi, crosswalk cũ–mới và kết quả theo bản chạy. [RTM](../traceability-matrix.md) |
+| 8 | ID & Traceability | PARTIAL | PASS | 36/36 AC nối TC có test thực thi, crosswalk cũ–mới và kết quả theo bản chạy. [RTM](../specs/traceability-matrix.md) |
 | 9 | Test Case | PARTIAL | PASS | Ca đúng, sai, biên, RBAC, version, migration, rollback và browser. Có hậu kiểm DB. [TC](test-cases-sprint-1.md), [Integration](../../backend/test/release-acceptance.integration.test.cjs) |
 | 10 | Implementation & Testing | PARTIAL | PASS | Build/typecheck/lint, PostgreSQL, REST, ba vai trò trên Chrome, TLS loopback và Compose macOS. Phạm vi là Sprint 1 local/demo. [Bộ chạy](../../scripts/test-sprint1.mjs) |
 
@@ -137,7 +137,7 @@ Danh sách dưới đây so bản nghiệm thu với HEAD nền và gồm các t
 | Thêm | [docs/testing/acceptance-report-sprint-1.md](acceptance-report-sprint-1.md) |
 | Thêm | [docs/testing/test-cases-sprint-1.md](test-cases-sprint-1.md) |
 | Chỉnh | [docs/thiet-ke-du-lieu-api.md](../thiet-ke-du-lieu-api.md) |
-| Thêm | [docs/traceability-matrix.md](../traceability-matrix.md) |
+| Thêm | [Ma trận truy vết](../specs/traceability-matrix.md) |
 | Thêm | [docs/use-cases/use-case-catalog.md](../use-cases/use-case-catalog.md) |
 | Chỉnh | [frontend/package.json](../../frontend/package.json) |
 | Chỉnh | [frontend/src/app/App.tsx](../../frontend/src/app/App.tsx) |

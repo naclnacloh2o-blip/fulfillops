@@ -1,5 +1,7 @@
 # Yêu cầu Chức năng Sprint 1
 
+[FR-050–056 và AC đề xuất cho CR-001](specs/SPEC-007-carrier-demo.md).
+
 - **Document ID:** `FR-CATALOG-S1-001`
 - **Version:** `3.0`
 - **Status:** Canonical

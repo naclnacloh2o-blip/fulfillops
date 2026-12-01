@@ -1,5 +1,7 @@
 # Business Context — FulfillOps
 
+[Bối cảnh và mục tiêu BO-08/09 cho CR-001](carrier-demo.md#bài-toán-mục-tiêu-và-nguồn-yêu-cầu).
+
 - **Document ID:** `BIZ-CTX-001`
 - **Version:** `3.0`
 - **Status:** Baseline Sprint 1

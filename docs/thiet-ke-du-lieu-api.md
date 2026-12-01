@@ -1,5 +1,7 @@
 # Thiết kế dữ liệu và API — Sprint 1
 
+[Hợp đồng API bổ sung cho CR-001](specs/SPEC-007-api-contract.md) mô tả phần giao vận giả lập và phạm vi quyền đọc đơn của tài xế sau cutover.
+
 > Hợp đồng gốc Sprint 1. Xem [kiến trúc hợp nhất](architecture-fulfillment.md) và [API Sprint 2](specs/SPEC-004-warehouse-fulfillment.md#api-và-dữ-liệu) cho phần giữ, xuất, trả hàng và tác vụ kho.
 
 Đây là contract **v3.0** cho database, API, CSV, xác thực, migration và seed của Sprint 1. Nghiệp vụ nền nằm tại [nghiệp vụ Sprint 1](nghiep-vu-sprint-1.md), quyết định tại [BIZ-DEC-001](business/decision-log-sprint-1.md), acceptance scenarios tại `openspec/changes/`. Trạng thái triển khai và kết quả chạy chỉ được kết luận từ mã nguồn/test report hiện tại, không từ mô tả lịch sử trong tài liệu.

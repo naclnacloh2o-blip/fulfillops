@@ -73,3 +73,7 @@ Cả nhóm dùng chung frontend, backend, cơ sở dữ liệu theo môi trườ
 - TV1–TV4: phần được giao đáp ứng scenario trong OpenSpec, có hướng dẫn kiểm tra và được ghép vào hệ thống chung; TV5 có thể chạy lại. TV5 ghi kết quả theo phiên bản Git, báo lỗi và kiểm tra lại.
 - TV6–TV8: xác nhận đầu vào từ Sprint trước, bàn giao chức năng theo tiêu chí trong Spec và liên kết Test Case với kết quả thực thi.
 - Kết nối dữ liệu giả chỉ hỗ trợ phát triển song song; thành công tích hợp cần frontend gọi API thật và dùng database theo migration chung trên phiên bản đã ghép.
+
+## Đề xuất phân công CR-001 sau nghiệm thu
+
+[WBS và hợp đồng giữa TV1–TV8](carrier-demo-wbs.md) ghi người được đề xuất, reviewer, phụ thuộc và ca kiểm thử. Các mục ở bảng trên giữ phân công gốc, gồm phần mở rộng ngoại lệ mang nhãn Sprint 4.

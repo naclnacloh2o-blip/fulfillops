@@ -4,14 +4,16 @@
 
 Dự án do Nhóm 14 thực hiện trong môn Công nghệ phần mềm. Các thành viên phát triển feature trong cùng repository, sử dụng một frontend React, một backend NestJS và một thiết kế database PostgreSQL chung.
 
-## Chức năng đến Sprint 4
+## Ba Sprint chính thức và các thay đổi sau nghiệm thu
+
+[SPEC-007 và hồ sơ CR-001](docs/specs/README.md#đề-xuất-sau-nghiệm-thu--đối-tác-giao-hàng-giả-lập) đề xuất bàn giao lô đã xuất cho đối tác giao hàng giả lập. Hồ sơ đang chờ duyệt trước triển khai. Hướng dẫn chạy dưới đây áp dụng cho phiên bản đã nghiệm thu với xe và tài xế nội bộ.
 
 | Sprint | Nghiệp vụ | Nghiệm thu |
 | --- | --- | --- |
 | 1 | Đăng nhập/phiên, danh mục sản phẩm và kho, tồn, đơn thủ công/CSV, kiểm tra đáp ứng, truy lô và audit | [Sprint 1](docs/testing/acceptance-report-sprint-1.md) |
 | 2 | Phân bổ đa kho, giữ/trả/trừ tồn, phân công soạn hàng và xử lý sai lệch | [Sprint 2](docs/testing/acceptance-report-sprint-2.md) |
 | 3 | Xe/tài xế, tải và lịch, chuyến giao, giao đủ/một phần/thất bại, tiến độ đơn | [Sprint 3](docs/testing/acceptance-report-sprint-3.md) |
-| 4 | Cảnh báo, xếp hạng giải thích được, điều phối lại, nhận hàng trả, giao lại và KPI đối soát | [Sprint 4](docs/testing/acceptance-report-sprint-4.md) |
+| Mở rộng sau Sprint 3 | Cảnh báo, xếp hạng giải thích được, điều phối lại, nhận hàng trả, giao lại và KPI đối soát | [Hồ sơ lưu nhãn Sprint 4](docs/testing/acceptance-report-sprint-4.md) |
 
 Đọc [mục lục đặc tả](docs/specs/README.md), [User Story](docs/specs/user-stories.md), [ma trận truy vết](docs/specs/traceability-matrix.md) và [phân công thành viên](docs/phan-cong.md).
 
@@ -101,7 +103,7 @@ Mở hai terminal tại thư mục gốc và chạy riêng `npm run dev:backend`
 
 Dùng ba hồ sơ trình duyệt hoặc phiên đăng nhập riêng cho điều phối viên, nhân viên kho và tài xế. Kiểm tra database demo đã seed còn đủ tồn ở hai kho, rồi tạo đơn có mã mới với 5 sản phẩm `sp-monitor-24`, kiểm tra khả năng đáp ứng rồi xác nhận. Duyệt phân bổ 2 sản phẩm ở Hà Nội và 3 sản phẩm ở TP.HCM. Gán nhân viên đúng kho để soạn và xuất hàng. Lập chuyến theo từng kho, rồi dùng tài khoản tài xế để ghi kết quả giao.
 
-Ở luồng ngoại lệ, tài xế báo giao một phần. Nhân viên kho xác nhận lượng thực nhận trả, sau đó điều phối viên duyệt giao lại và đối soát KPI tại **Trung tâm điều hành**. [Kịch bản kiểm thử Chromium xuyên bốn Sprint](scripts/test-sprint4-browser.py)
+Ở luồng ngoại lệ, tài xế báo giao một phần. Nhân viên kho xác nhận lượng thực nhận trả, sau đó điều phối viên duyệt giao lại và đối soát KPI tại **Trung tâm điều hành**. [Kịch bản kiểm thử Chromium qua ba Sprint và phần mở rộng](scripts/test-sprint4-browser.py)
 
 ## Kiểm thử phát hành
 

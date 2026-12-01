@@ -1,5 +1,7 @@
 # Phân tích Chồng chéo, Phụ thuộc & Mâu thuẫn (Overlap Analysis)
 
+[Ranh giới sở hữu, overlap và dependency của CR-001](../specs/carrier-demo-design.md#dependency-và-ranh-giới-sở-hữu).
+
 - **Document ID:** `BIZ-OVL-001`
 - **Version:** `3.0`
 - **Status:** Baseline Sprint 1

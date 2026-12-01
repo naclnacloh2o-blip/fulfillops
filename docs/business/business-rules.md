@@ -1,5 +1,7 @@
 # Business Rules — Nguồn Quy tắc Nghiệp vụ Duy nhất (SSOT)
 
+[BR-048–055 đề xuất cho CR-001](carrier-demo.md#quy-tắc-nghiệp-vụ).
+
 > Bảng BR-001–014 mô tả baseline Sprint 1. Quy tắc xuyên Sprint trong [kiến trúc](../architecture-fulfillment.md), hold và tồn khả dụng từ Sprint 2 trong [BR-020–024](../specs/SPEC-004-warehouse-fulfillment.md#quy-tắc-và-phân-rã).
 
 - **Document ID:** `BIZ-RULE-001`

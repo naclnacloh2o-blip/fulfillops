@@ -1,5 +1,7 @@
 # Kiến trúc nghiệp vụ xuyên Sprint
 
+[Thiết kế đề xuất CR-001](specs/carrier-demo-design.md) ghi ERD, dependency, cutover và các quyết định cho mô hình đối tác giả lập. Phần dưới là kiến trúc baseline.
+
 Mỗi Sprint được nghiệm thu qua các tiêu chí và trường hợp kiểm thử trong đặc tả của Sprint đó. SRS gốc lưu bối cảnh và lộ trình. Các quyết định đã cụ thể hóa ở đây được áp dụng qua SPEC và hợp đồng API tương ứng.
 
 | Quyết định | Căn cứ | Phạm vi và ảnh hưởng |

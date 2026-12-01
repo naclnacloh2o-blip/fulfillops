@@ -1,4 +1,4 @@
-# FulfillOps — Danh mục User Story Sprint 1–4
+# FulfillOps — Danh mục User Story
 
 Tài liệu này là mục lục User Story được trích từ các Specification hiện hành. Mỗi dòng ghi đối tượng sử dụng, nhu cầu, giá trị nghiệp vụ và các ID Feature, Use Case, Functional Requirement tương ứng. Bản mô tả đầy đủ và các tiêu chí nghiệm thu nằm trong Spec được dẫn ở từng dòng.
 
@@ -48,7 +48,7 @@ Nguồn chi tiết: [SPEC-005 — transport](SPEC-005-transport.md). Specificati
 | `US-027` | Tài xế | Báo kết quả giao full/partial/fail theo dòng và cộng dồn để phản ánh đúng thực tế giao hàng. | `FEAT-012`; `UC-024`; `FR-038`; [SPEC-005](SPEC-005-transport.md) |
 | `US-028` | Điều phối viên | Xem tiến độ fulfillment suy ra từ bản ghi nguồn để không nhầm trạng thái tiếp nhận với tiến độ thực hiện. | `FEAT-012`; `UC-025`; `FR-039`; [SPEC-005](SPEC-005-transport.md) |
 
-## Sprint 4 — Ngoại lệ, điều phối lại và dashboard
+## Phần mở rộng sau Sprint 3 — Ngoại lệ, điều phối lại và dashboard
 
 Nguồn chi tiết: [SPEC-006 — exceptions control](SPEC-006-exceptions-control.md). Specification định danh `UC-026`–`UC-030`, `FEAT-013`–`FEAT-015` và `FR-040`–`FR-049`.
 
@@ -64,6 +64,20 @@ Nguồn chi tiết: [SPEC-006 — exceptions control](SPEC-006-exceptions-contro
 
 ## Phạm vi danh mục
 
-- Tổng số **32 User Story** — Sprint 1: 15, Sprint 2: 4, Sprint 3: 6, Sprint 4: 7.
+- Baseline có **32 User Story**, gồm Sprint 1: 15, Sprint 2: 4, Sprint 3: 6 và phần mở rộng ngoại lệ: 7.
 - Sprint 1 dùng ID phân cấp theo Feature. Sprint 2–4 dùng dải `US-019`–`US-035` theo các Spec hiện hành.
 - Dùng ID Story để tìm Acceptance Criteria, Test Case, Business Rule và bằng chứng trong Spec và [ma trận truy vết](traceability-matrix.md).
+
+## Sau nghiệm thu · đề xuất CR-001
+
+| Story | Tác nhân, nhu cầu và giá trị | Feature / UC / FR |
+| --- | --- | --- |
+| US-036 | Quản trị viên quản lý tài khoản và quyền để người còn thẩm quyền thực hiện đúng nghiệp vụ. | FEAT-016 / UC-031 / FR-050 |
+| US-037 | Quản trị viên quản lý danh mục nhận việc để điều phối dùng đối tác phù hợp và giữ lịch sử. | FEAT-016 / UC-032 / FR-051 |
+| US-038 | Điều phối viên lập, đổi hoặc hủy vận đơn nháp cho lô đã xuất để theo dõi lô theo đối tác. | FEAT-017 / UC-033 / FR-052 |
+| US-039 | Điều phối viên ghi bàn giao thực nhận nguyên lô để truy được thời điểm và bên giữ. | FEAT-017 / UC-034 / FR-053 |
+| US-040 | Điều phối viên chạy kịch bản và xem số giao từng dòng để theo dõi đơn đa kho. | FEAT-018 / UC-035 / FR-054 |
+| US-041 | Nhân viên kho xác nhận thực trả, điều phối viên duyệt giao lại và xem KPI để bảo toàn tồn và đối soát. | FEAT-018 / UC-036 / FR-055 |
+| US-042 | Điều phối viên tiếp tục chuyến cũ có chứng cứ và chạy demo nội bộ để bảo toàn lịch sử khi chuyển đổi. | FEAT-019 / UC-037 / FR-056 |
+
+[Chi tiết và AC trong SPEC-007](SPEC-007-carrier-demo.md) · [Truy vết CR-001](carrier-demo-traceability.md).

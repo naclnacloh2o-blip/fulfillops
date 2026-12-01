@@ -1,5 +1,7 @@
 # Danh mục Vấn đề Nghiệp vụ & Phân tích Quan hệ (Business Problems)
 
+[BP-014/015 cho mô hình thuê ngoài](carrier-demo.md#bài-toán-mục-tiêu-và-nguồn-yêu-cầu).
+
 - **Document ID:** `BIZ-PROB-001`
 - **Version:** `3.0`
 - **Status:** Baseline Sprint 1

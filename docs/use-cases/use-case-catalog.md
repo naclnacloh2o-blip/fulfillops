@@ -1,5 +1,7 @@
 # Danh mục và Đặc tả Use Case — FulfillOps Sprint 1
 
+[Use Case UC-031–037 đề xuất cho CR-001](../specs/SPEC-007-carrier-demo.md).
+
 - **Document ID:** `UC-CAT-001`
 - **Version:** `3.0`
 - **Status:** Baseline Sprint 1

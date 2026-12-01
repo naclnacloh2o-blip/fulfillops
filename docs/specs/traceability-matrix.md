@@ -1,6 +1,8 @@
 # Ma trận truy vết yêu cầu FulfillOps Sprint 1–4
 
-**Baseline Sprint 1 · RTM-S1-001 v3.0 · mở rộng Sprint 2–4 ở cuối**
+**Baseline Sprint 1 · RTM-S1-001 v3.0 · Sprint 2, Sprint 3 và phần mở rộng ngoại lệ ở cuối**
+
+[RTM CR-001 về đối tác giả lập](carrier-demo-traceability.md) nối ID mới với baseline và ghi trạng thái triển khai, kiểm thử riêng.
 
 Dùng [Business Problems](../business/business-problems.md), [Use Cases](../use-cases/use-case-catalog.md), [FR](../functional-requirements.md), [NFR](../non-functional-requirements.md) và [danh mục kiểm thử](../testing/test-cases-sprint-1.md) để truy hai chiều. Các cột AC và TC dưới đây dùng hậu tố trong phạm vi cùng Story: ví dụ `01→001` tại `FEAT-001-US-01` nối `FEAT-001-US-01-AC-01` với `TC-001`. Mã TC chỉ tới tên bài test hoặc nhánh kịch bản thực thi. [Kết quả nghiệm thu theo phiên bản](../testing/acceptance-report-sprint-1.md) ghi mức kiểm thử thực tế của lần chạy.
 

@@ -1,5 +1,7 @@
 # Phân tích Nghiệp vụ Cấp Sản phẩm FulfillOps
 
+[Đề xuất mô hình đối tác giao hàng giả lập](carrier-demo.md) bổ sung BO-08/09, BP-014/015 và BR-048–055. Phần dưới ghi baseline của ba Sprint chính thức và phần mở rộng ngoại lệ mang nhãn Sprint 4 trong hồ sơ.
+
 - **Document ID:** `BIZ-PRODUCT-001`
 - **Version:** `1.0`
 - **Status:** Design baseline cho Sprint 2–4; chưa phải xác nhận của khách hàng/giảng viên

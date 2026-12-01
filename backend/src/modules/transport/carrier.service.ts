@@ -25,6 +25,7 @@ import {
   validateShipmentList,
   validateShipmentUpdate,
   validateSimulator,
+  validateSimulatorLines,
 } from "./carrier.validation";
 import { transportUuid } from "./transport.validation";
 
@@ -1194,6 +1195,7 @@ export class CarrierService {
                 : null,
           };
         });
+        validateSimulatorLines(ordered, lines);
         for (const [index, item] of ordered.entries()) {
           const prior = await tx.deliveryResultLine.aggregate({
             where: { allocationItem: { orderItemId: item.orderItemId } },

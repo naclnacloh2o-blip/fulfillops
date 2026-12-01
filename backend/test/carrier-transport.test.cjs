@@ -128,3 +128,43 @@ test("handover rejects duplicate lines before persistence", () => {
     (error) => error.getStatus() === 400,
   );
 });
+
+test("TC-120: từ chối output bộ mô phỏng thiếu/trùng dòng, sai lượng, trạng thái hoặc thiếu lý do", () => {
+  const items = [
+    { id: "a", quantity: 3 },
+    { id: "b", quantity: 2 },
+  ];
+  const a = {
+    allocationItemId: "a",
+    deliveredQuantity: 3,
+    outcome: "FULL",
+    reason: null,
+  };
+  const b = {
+    allocationItemId: "b",
+    deliveredQuantity: 1,
+    outcome: "PARTIAL",
+    reason: "Giao thiếu",
+  };
+  assert.doesNotThrow(() => validation.validateSimulatorLines(items, [a, b]));
+  for (const lines of [
+    [a],
+    [a, a, b],
+    [a, { ...b, allocationItemId: "lô khác" }],
+    [a, { ...b, deliveredQuantity: 3 }],
+    [a, { ...b, deliveredQuantity: 1.5 }],
+    [{ ...a, deliveredQuantity: 2 }, b],
+    [a, { ...b, outcome: "FAILED" }],
+    [a, { ...b, outcome: "UNKNOWN" }],
+    [a, { ...b, deliveredQuantity: 0 }],
+    [a, { ...b, reason: " " }],
+    [a, { ...b, outcome: "FAILED", deliveredQuantity: 0, reason: null }],
+  ]) {
+    assert.throws(
+      () => validation.validateSimulatorLines(items, lines),
+      (error) =>
+        error.getStatus() === 409 &&
+        error.getResponse().code === "DELIVERY_TOTAL_INCONSISTENT",
+    );
+  }
+});

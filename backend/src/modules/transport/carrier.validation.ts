@@ -402,3 +402,40 @@ export function validateIdempotencyKey(
     );
   return value;
 }
+
+export function validateSimulatorLines(
+  items: readonly { id: string; quantity: number }[],
+  lines: readonly {
+    allocationItemId: string;
+    deliveredQuantity: number;
+    outcome: "FULL" | "PARTIAL" | "FAILED";
+    reason: string | null;
+  }[],
+) {
+  const remaining = new Map(items.map((item) => [item.id, item.quantity]));
+  const invalid = () =>
+    apiError(
+      409,
+      "DELIVERY_TOTAL_INCONSISTENT",
+      "Kết quả mô phỏng không khớp số lượng đã bàn giao.",
+    );
+  for (const line of lines) {
+    const quantity = remaining.get(line.allocationItemId);
+    const delivered = line.deliveredQuantity;
+    if (
+      quantity === undefined ||
+      !["FULL", "PARTIAL", "FAILED"].includes(line.outcome) ||
+      !Number.isInteger(delivered) ||
+      delivered < 0 ||
+      delivered > quantity ||
+      (line.outcome === "FULL" && delivered !== quantity) ||
+      (line.outcome === "PARTIAL" &&
+        (delivered === 0 || delivered === quantity)) ||
+      (line.outcome === "FAILED" && delivered !== 0) ||
+      (line.outcome !== "FULL" && !line.reason?.trim())
+    )
+      throw invalid();
+    remaining.delete(line.allocationItemId);
+  }
+  if (remaining.size) throw invalid();
+}

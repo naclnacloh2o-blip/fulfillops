@@ -1,4 +1,6 @@
 const assert = require("node:assert/strict");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
 const { randomUUID } = require("node:crypto");
 const { readdir, readFile } = require("node:fs/promises");
 const path = require("node:path");
@@ -198,6 +200,38 @@ test("TC-128–131: preflight có chuyến mở, phần đang đi và phần ch�
         )
       ).rows,
       [{ carrier_shipment_id: null, source: null }],
+    );
+    const schemaUrl = new URL(process.env.AUTH_TEST_DATABASE_URL);
+    schemaUrl.searchParams.set("options", "-c search_path=" + schema);
+    const bootstrap = () =>
+      promisify(execFile)(
+        process.execPath,
+        [path.join(__dirname, "../prisma/bootstrap-admin.cjs")],
+        {
+          env: {
+            ...process.env,
+            DATABASE_URL: schemaUrl.toString(),
+            DEMO_ADMIN_USERNAME: "upgraded-demo-admin",
+            DEMO_ADMIN_PASSWORD: "Fixture-Admin-Only-2026!",
+          },
+        },
+      );
+    const created = await bootstrap();
+    assert.match(created.stdout, /Bootstrapped Admin account/);
+    const repeated = await bootstrap();
+    assert.match(repeated.stdout, /already completed/);
+    assert.doesNotMatch(
+      created.stdout + repeated.stdout,
+      /Fixture-Admin-Only-2026!/,
+    );
+    assert.deepEqual(
+      (await query("SELECT username, role::text FROM users ORDER BY username"))
+        .rows,
+      [
+        { username: "legacy-co", role: "COORDINATOR" },
+        { username: "legacy-driver", role: "DRIVER" },
+        { username: "upgraded-demo-admin", role: "ADMIN" },
+      ],
     );
     await assert.rejects(
       query("UPDATE delivery_attempts SET reported_at=now()"),

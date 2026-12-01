@@ -10,6 +10,7 @@ const {
   CarrierService,
 } = require("../dist/src/modules/transport/carrier.service.js");
 const {
+  allocationShortages,
   carrierProgress,
 } = require("../dist/src/modules/orders/carrier-progress.js");
 const {
@@ -658,4 +659,173 @@ test("TC-149/150: giới hạn giao lại mặc định 2 và chỉ chấp nhậ
       () => withEnvironment("MAX_DELIVERY_RETRIES", value, deliveryRetryLimit),
       /số nguyên từ 0 đến 10/,
     );
+});
+
+test("TC-111/131/144: API giữ kết quả chuyến cũ, từ chối cấp vận đơn hoặc thu hồi cho lô đã dispatch", async () => {
+  const { context, warehouse, order, lot } = await issuedLot(2);
+  const coordinator = context.co;
+  const [driver, vehicle, trip, attempt] = Array.from(
+    { length: 4 },
+    randomUUID,
+  );
+  await rows(
+    "INSERT INTO users(id,username,password_hash,role,active,updated_at) SELECT $1,$2,password_hash,'DRIVER',true,now() FROM users WHERE username='coordinator01'",
+    [driver, "legacy-history-" + identifier()],
+  );
+  await rows(
+    "INSERT INTO vehicles(id,vehicle_code,plate_number,max_payload_grams) VALUES($1,$2,$3,10000)",
+    [vehicle, "QA-" + identifier(), "QA-" + identifier()],
+  );
+  await rows(
+    `
+    INSERT INTO trips(id,trip_code,warehouse_id,driver_user_id,vehicle_id,scheduled_start_at,scheduled_end_at,status,created_by,started_at,completed_at)
+    VALUES($1,$2,$3,$4,$5,now()-interval '2 hour',now()-interval '1 hour','COMPLETED',$6,now()-interval '2 hour',now()-interval '1 hour')
+  `,
+    [
+      trip,
+      "SHIP-HISTORY-" + identifier(),
+      warehouse.id,
+      driver,
+      vehicle,
+      coordinator.id,
+    ],
+  );
+  await rows(
+    "INSERT INTO trip_allocations(trip_id,allocation_id,added_by,added_at) VALUES($1,$2,$3,now()-interval '3 hour')",
+    [trip, lot.id, coordinator.id],
+  );
+  await rows(
+    "INSERT INTO delivery_attempts(id,trip_id,allocation_id,idempotency_key,payload_hash,sequence,reported_by) VALUES($1,$2,$3,$4,'legacy',1,$5)",
+    [attempt, trip, lot.id, randomUUID(), driver],
+  );
+  await rows(
+    "INSERT INTO delivery_result_lines(attempt_id,allocation_item_id,outcome,delivered_quantity) VALUES($1,$2,'FULL',2)",
+    [attempt, lot.items[0].id],
+  );
+
+  const admin = await login("admin01");
+  const carrier = await createCarrier(admin);
+  const rejected = await command(
+    shipmentPrefix,
+    coordinator,
+    {
+      allocation_id: lot.id,
+      carrier_id: carrier.id,
+      handover_due_at: dueToday(),
+    },
+    409,
+  );
+  assert.equal(rejected.code, "ALLOCATION_DISPATCHED_BY_LEGACY_TRIP");
+  await command(
+    "/carrier-demo/allocations/" + lot.id + "/recall",
+    coordinator,
+    { reason: "Lô cũ đã dispatch" },
+    409,
+  );
+  assert.ok(
+    !(
+      await get(
+        "/carrier-demo/eligible-allocations?q=" + order.order_code,
+        coordinator,
+      )
+    ).items.some((item) => item.id === lot.id),
+  );
+  const history = await get("/transport/trips/" + trip, coordinator);
+  assert.equal(history.status, "COMPLETED");
+  const detail = await get("/orders/" + order.id, coordinator);
+  assert.equal(detail.items[0].delivery_progress.delivered_quantity, 2);
+  assert.equal(detail.allocations[0].attempts[0].source, null);
+  assert.equal(detail.allocations[0].attempts[0].trip_id, trip);
+});
+
+test("TC-137: hạn bàn giao bắt buộc có offset, đổi ngày chuyển quota và ghi audit đúng before/after", async () => {
+  const { context, lot } = await issuedLot(2);
+  const carrier = await createCarrier(await login("admin01"), 1);
+  const original = await createShipment(context, lot, carrier);
+  const path = shipmentPrefix + "/" + original.id;
+  const reason = "Dời lịch sang ngày mai";
+  const change = (value, status) =>
+    patch(
+      path,
+      context.co,
+      {
+        expected_version: original.version,
+        handover_due_at: value,
+        reason,
+      },
+      status,
+    );
+  await change("2036-12-01T12:00:00", 400);
+  const date = new Date(
+    Date.parse(original.handover_due_at) + 24 * 60 * 60 * 1000,
+  );
+  const updated = await change(date.toISOString(), 200);
+  assert.equal(updated.handover_due_at, date.toISOString());
+  assert.equal(updated.version, original.version + 1);
+  await change(date.toISOString(), 409);
+  const capacity = async (date) =>
+    (
+      await get(
+        "/carrier-demo/carriers/eligible?handover_due_at=" +
+          encodeURIComponent(date) +
+          "&page_size=100",
+        context.co,
+      )
+    ).items.find((item) => item.id === carrier.id).remaining_capacity;
+  assert.equal(await capacity(original.handover_due_at), 1);
+  assert.equal(await capacity(updated.handover_due_at), 0);
+  const [audit] = await rows(
+    "SELECT reason,before_state,after_state FROM audit_logs WHERE entity_id=$1 AND action='CARRIER_SHIPMENT_UPDATED'",
+    [original.id],
+  );
+  assert.equal(audit.reason, reason);
+  assert.equal(audit.before_state.handover_due_at, original.handover_due_at);
+  assert.equal(audit.after_state.handover_due_at, updated.handover_due_at);
+});
+
+test("TC-127: thiếu tồn phân biệt tồn đã biết với chưa kiểm kê, projection chỉ đọc", async () => {
+  const fixtureOrders = ["enough", "short", "unknown"].map((id) => ({
+    id,
+    status: "CONFIRMED",
+    closedShortAt: null,
+    allocations: [],
+    items: [{ productId: id, quantity: 3 }],
+  }));
+  const result = await allocationShortages(
+    {
+      warehouse: { count: async () => 2 },
+      inventory: {
+        findMany: async () => [
+          { productId: "enough", quantity: 5, reservedQuantity: 1 },
+          { productId: "short", quantity: 2, reservedQuantity: 1 },
+          { productId: "short", quantity: 1, reservedQuantity: 0 },
+          { productId: "unknown", quantity: 1, reservedQuantity: 0 },
+        ],
+      },
+    },
+    fixtureOrders,
+  );
+  assert.deepEqual(
+    [...result],
+    [
+      ["enough", false],
+      ["short", true],
+      ["unknown", null],
+    ],
+  );
+  const context = await fixture([5]);
+  const order = await context.order(6);
+  const stockBefore = await stock(context.warehouses[0].id, context.product.id);
+  const listed = (
+    await get("/orders?q=" + order.order_code, context.co)
+  ).items.find((item) => item.id === order.id);
+  assert.equal(listed.allocation_shortage, null);
+  assert.equal(
+    (await get("/orders/" + order.id, context.co)).allocation_shortage,
+    null,
+  );
+  assert.deepEqual(
+    await stock(context.warehouses[0].id, context.product.id),
+    stockBefore,
+  );
 });

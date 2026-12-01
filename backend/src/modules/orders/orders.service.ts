@@ -2,6 +2,10 @@ import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../../database/database.service";
 import { apiError } from "../auth/api-error";
 import { UserRole } from "../auth/auth.types";
+import type { Prisma } from "../../generated/prisma/client";
+import { isCarrierMode } from "../shared/carrier-mode";
+import { parseIsoInstant } from "../shared/iso-instant";
+import { allocationShortages, carrierOrderInclude, carrierOrderDetail, carrierProgress } from "./carrier-progress";
 import { importCsvOrderBatch } from "./csv-order-import";
 import {
   assertOrderNotAllocated,
@@ -239,7 +243,22 @@ export class OrdersService {
     role: UserRole,
     rawQuery: Record<string, unknown>,
   ): Promise<PaginatedResponse<OrderListItemResponse>> {
-    const query = validateListOrdersQuery(rawQuery);
+    const carrier = isCarrierMode() && role === "COORDINATOR";
+    const { expected_delivery_from, expected_delivery_to, created_from, created_to, delivery_deadline_status, sort, ...baseline } = rawQuery;
+    const query = validateListOrdersQuery(carrier ? baseline : rawQuery);
+    const from = parseIsoInstant(expected_delivery_from);
+    const to = parseIsoInstant(expected_delivery_to);
+    const createdFrom = parseIsoInstant(created_from);
+    const createdTo = parseIsoInstant(created_to);
+    const invalidWindow = (rawFrom: unknown, rawTo: unknown, start: Date | null, end: Date | null) =>
+      (rawFrom !== undefined || rawTo !== undefined) &&
+      (!start || !end || end <= start || end.getTime() - start.getTime() > 366 * 86_400_000);
+    if (carrier && (invalidWindow(created_from, created_to, createdFrom, createdTo) ||
+        invalidWindow(expected_delivery_from, expected_delivery_to, from, to) ||
+        (delivery_deadline_status !== undefined && !["UNSET", "ON_TIME", "OVERDUE", "RESOLVED"].includes(String(delivery_deadline_status))) ||
+        (sort !== undefined && sort !== "expected_delivery_at_asc" && sort !== "expected_delivery_at_desc"))) {
+      throw apiError(422, "VALIDATION_FAILED", "Bộ lọc hạn giao không hợp lệ.");
+    }
     if (query.import_batch_id !== undefined && role !== "COORDINATOR") {
       throw apiError(
         403,
@@ -247,7 +266,9 @@ export class OrdersService {
         "Chỉ điều phối viên được tra cứu đơn theo lô import.",
       );
     }
-    const where = {
+    const where: Prisma.OrderWhereInput = {
+      ...(carrier && createdFrom && createdTo ? { createdAt: { gte: createdFrom, lt: createdTo } } : {}),
+      ...(carrier && (from || to) ? { expectedDeliveryAt: { gte: from ?? undefined, lt: to ?? undefined } } : {}),
       ...(query.status !== undefined ? { status: query.status } : {}),
       ...(query.q !== undefined
         ? role === "COORDINATOR"
@@ -280,6 +301,30 @@ export class OrdersService {
     };
 
     const skip = (query.page - 1) * query.page_size;
+    if (carrier) {
+      const now = new Date();
+      const orderBy: Prisma.OrderOrderByWithRelationInput[] = sort === undefined
+        ? [{ createdAt: "desc" }, { id: "asc" }]
+        : [{ expectedDeliveryAt: { sort: sort === "expected_delivery_at_asc" ? "asc" : "desc", nulls: "last" } }, { id: "asc" }];
+      const filterStatus = delivery_deadline_status !== undefined;
+      return this.database.$transaction(async (tx) => {
+        const orders = await tx.order.findMany({
+          where, orderBy, include: carrierOrderInclude,
+          ...(filterStatus ? {} : { skip, take: query.page_size }),
+        });
+        const items = orders.map((order) => ({ ...projectOrderListItem(order, role), ...carrierProgress(order, now).summary }))
+          .filter((item) => !filterStatus || item.delivery_deadline_status === delivery_deadline_status);
+        const total = filterStatus ? items.length : await tx.order.count({ where });
+        const pageItems = filterStatus ? items.slice(skip, skip + query.page_size) : items;
+        const selectedIds = new Set(pageItems.map((item) => item.id));
+        const shortages = await allocationShortages(tx, orders.filter((order) => selectedIds.has(order.id)));
+        return {
+          items: pageItems.map((item) => ({ ...item, allocation_shortage: shortages.get(item.id) })),
+          evaluation_instant: now.toISOString(),
+          pagination: { page: query.page, page_size: query.page_size, total_items: total, total_pages: Math.ceil(total / query.page_size) },
+        };
+      }, { isolationLevel: "RepeatableRead" });
+    }
     const [totalItems, orders] = await Promise.all([
       this.database.order.count({ where }),
       this.database.order.findMany({
@@ -404,6 +449,13 @@ export class OrdersService {
     rawId: string,
   ): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
+    if (isCarrierMode() && role === "COORDINATOR") {
+      return this.database.$transaction(async (tx) => {
+        const order = await tx.order.findUnique({ where: { id }, include: carrierOrderInclude });
+        if (!order) throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
+        return { ...carrierOrderDetail(order, new Date()), allocation_shortage: (await allocationShortages(tx, [order])).get(id) };
+      }, { isolationLevel: "RepeatableRead" });
+    }
     const order = await this.database.order.findUnique({
       where: { id },
       include: ORDER_INCLUDE_SORTED_ITEMS,
@@ -760,6 +812,8 @@ export class OrdersService {
         throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
       }
 
+      if (isCarrierMode() && existing.closedShortAt)
+        throw apiError(409, "FULFILLMENT_ALREADY_CLOSED", "Đơn đã kết thúc xử lý.");
       if (existing.status === "CANCELLED") {
         throw apiError(
           409,

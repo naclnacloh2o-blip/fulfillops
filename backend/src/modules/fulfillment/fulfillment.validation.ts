@@ -207,3 +207,39 @@ export function validateTaskAction(raw: unknown): {
     ...(reason ? { reason } : {}),
   };
 }
+
+export function validateTaskReassignment(raw: unknown): {
+  expected_version: number;
+  assignee_id: string;
+  reason: string;
+} {
+  const body = objectBody(raw);
+  rejectUnknown(body, ["expected_version", "assignee_id", "reason"]);
+  if (
+    !Number.isSafeInteger(body.expected_version) ||
+    (body.expected_version as number) < 1
+  ) {
+    throw apiError(400, "VALIDATION_FAILED", "expected_version không hợp lệ.", [
+      { field: "expected_version", reason: "positive_integer_required" },
+    ]);
+  }
+  if (typeof body.assignee_id !== "string") {
+    throw apiError(400, "VALIDATION_FAILED", "assignee_id không hợp lệ.", [
+      { field: "assignee_id", reason: "invalid_uuid" },
+    ]);
+  }
+  if (
+    typeof body.reason !== "string" ||
+    body.reason.trim().length < 1 ||
+    body.reason.trim().length > 500
+  ) {
+    throw apiError(400, "VALIDATION_FAILED", "Lý do bàn giao không hợp lệ.", [
+      { field: "reason", reason: "required_1_to_500_chars" },
+    ]);
+  }
+  return {
+    expected_version: body.expected_version as number,
+    assignee_id: fulfillmentUuid(body.assignee_id, "assignee_id"),
+    reason: body.reason.trim(),
+  };
+}

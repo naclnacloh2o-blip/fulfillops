@@ -4,6 +4,7 @@ import { isIP } from "node:net";
 import { DatabaseService } from "../../database/database.service";
 import { apiError } from "./api-error";
 import { hashSessionToken } from "./auth-security.service";
+import { isCarrierModeEnabled } from "./auth.constants";
 import { DUMMY_PASSWORD_HASH, verifyPassword } from "./password";
 import { AuthenticatedSession, AuthResponse, UserRole } from "./auth.types";
 
@@ -32,7 +33,12 @@ export class AuthService {
       password,
       user?.passwordHash ?? DUMMY_PASSWORD_HASH,
     );
-    if (!user || !passwordMatches || !user.active) {
+    if (
+      !user ||
+      !passwordMatches ||
+      !user.active ||
+      (isCarrierModeEnabled() && user.role === "DRIVER")
+    ) {
       throw apiError(
         401,
         "INVALID_CREDENTIALS",
@@ -46,7 +52,7 @@ export class AuthService {
     const userAgent = metadata.userAgent?.trim().slice(0, 500) || null;
     const session = await this.database.$transaction(async (tx) => {
       const updated = await tx.user.updateMany({
-        where: { id: user.id, active: true },
+        where: { id: user.id, active: true, passwordHash: user.passwordHash, role: user.role },
         data: { lastLoginAt: loggedInAt },
       });
       if (updated.count !== 1) {
@@ -96,7 +102,8 @@ export class AuthService {
       !session ||
       session.revokedAt !== null ||
       session.expiresAt.getTime() <= Date.now() ||
-      !session.user.active
+      !session.user.active ||
+      (isCarrierModeEnabled() && session.user.role === "DRIVER")
     ) {
       throw apiError(
         401,

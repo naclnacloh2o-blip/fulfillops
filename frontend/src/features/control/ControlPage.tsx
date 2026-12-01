@@ -6,6 +6,7 @@ import React, {
   type FormEvent,
 } from "react";
 import type { Role } from "../auth/auth-api";
+import { CarrierRecovery } from "./CarrierRecovery";
 import { ApiError } from "../../shared/api/client";
 import {
   controlApi,
@@ -969,9 +970,10 @@ function CoordinatorControl() {
   );
 }
 
-function WarehouseReturns() {
+function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
   const [eligible, setEligible] = useState<EligibleReturn[]>([]);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [notEligible, setNotEligible] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [keys, setKeys] = useState<
     Record<string, { key: string; signature: string }>
@@ -993,6 +995,26 @@ function WarehouseReturns() {
   }, [load]);
 
   async function confirm(item: EligibleReturn) {
+    if (carrierMode) {
+      const conditionReason = reasons[item.allocation_id]?.trim();
+      if (item.lines.some((line) => Number(notEligible[line.allocation_item_id] ?? 0) > 0) && !conditionReason) {
+        setError("Hãy nhập lý do hàng thực nhận không đủ điều kiện nhập tồn.");
+        return;
+      }
+      const lines = item.lines.map((line) => ({
+        allocation_item_id: line.allocation_item_id,
+        eligible_quantity: Number(quantities[line.allocation_item_id] ?? 0),
+        not_eligible_quantity: Number(notEligible[line.allocation_item_id] ?? 0),
+        ...(Number(notEligible[line.allocation_item_id] ?? 0) > 0 ? { condition_reason: conditionReason } : {}),
+      })).filter((line) => line.eligible_quantity + line.not_eligible_quantity > 0);
+      if (!item.delivery_attempt_id || lines.length === 0) { setError("Hãy nhập số lượng thực nhận hợp lệ."); return; }
+      const payload = { delivery_attempt_id: item.delivery_attempt_id, lines };
+      const signature = JSON.stringify(payload); const previous = keys[item.allocation_id]; const idempotencyKey = previous?.signature === signature ? previous.key : globalThis.crypto.randomUUID();
+      setKeys((values) => ({ ...values, [item.allocation_id]: { key: idempotencyKey, signature } })); setBusy(true); setError(""); setNotice("");
+      try { const receipt = await controlApi.confirmCarrierReturn(idempotencyKey, payload); setNotice(`Đã xác nhận phiếu trả ${receipt.id}; chỉ hàng đủ điều kiện được nhập tồn.`); await load(); }
+      catch (err) { setError(errorText(err, "Không thể xác nhận hàng trả.")); } finally { setBusy(false); }
+      return;
+    }
     const lines = item.lines
       .map((line) => ({
         allocation_item_id: line.allocation_item_id,
@@ -1058,7 +1080,7 @@ function WarehouseReturns() {
     <>
       <div className="content-head">
         <div>
-          <span className="eyebrow pink">SPRINT 04 · HÀNG TRẢ</span>
+          <span className="eyebrow pink">{carrierMode ? "VẬN CHUYỂN GIẢ LẬP · HÀNG TRẢ" : "SPRINT 04 · HÀNG TRẢ"}</span>
           <h1>Xác nhận hàng thực tế về kho</h1>
           <p>Chỉ số lượng đã kiểm đếm mới được cộng lại tồn kho.</p>
         </div>
@@ -1082,7 +1104,7 @@ function WarehouseReturns() {
             <article key={item.allocation_id} className="control-return">
               <header>
                 <strong>
-                  {item.order_code} · {item.trip_code}
+                  {item.order_code} · {carrierMode ? (item.tracking_code ?? "Vận đơn giả lập") : item.trip_code}
                 </strong>
                 <span className="role-pill">{item.warehouse_code}</span>
               </header>
@@ -1096,6 +1118,7 @@ function WarehouseReturns() {
                       <th>Đã trả</th>
                       <th>Có thể nhận</th>
                       <th>Thực nhận</th>
+                      {carrierMode && <th>Không đủ điều kiện</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -1107,7 +1130,7 @@ function WarehouseReturns() {
                         <td>{line.issued_quantity}</td>
                         <td>{line.delivered_quantity}</td>
                         <td>{line.returned_quantity}</td>
-                        <td>{line.returnable_quantity}</td>
+                        <td>{line.outstanding_quantity ?? line.returnable_quantity}</td>
                         <td>
                           <input
                             aria-label={`Số lượng trả ${line.product_code}`}
@@ -1123,6 +1146,7 @@ function WarehouseReturns() {
                             }
                           />
                         </td>
+                        {carrierMode && <td><input aria-label={`Số lượng không đủ điều kiện ${line.product_code}`} type="number" min="0" max={line.outstanding_quantity ?? line.returnable_quantity} value={notEligible[line.allocation_item_id] ?? "0"} onChange={(event) => setNotEligible((values) => ({ ...values, [line.allocation_item_id]: event.target.value }))} /></td>}
                       </tr>
                     ))}
                   </tbody>
@@ -1159,8 +1183,8 @@ function WarehouseReturns() {
   );
 }
 
-export function ControlPage({ role }: { role: Role }) {
-  if (role === "WAREHOUSE_STAFF") return <WarehouseReturns />;
+export function ControlPage({ role, carrierMode = false }: { role: Role; carrierMode?: boolean }) {
+  if (role === "WAREHOUSE_STAFF") return <WarehouseReturns carrierMode={carrierMode} />;
   if (role !== "COORDINATOR")
     return (
       <section className="connection-box">
@@ -1172,6 +1196,7 @@ export function ControlPage({ role }: { role: Role }) {
         </p>
       </section>
     );
+  if (carrierMode) return <CarrierRecovery />;
   return (
     <section className="management-page" aria-labelledby="control-title">
       <div className="content-head">

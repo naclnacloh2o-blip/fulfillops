@@ -12,9 +12,12 @@ import { CatalogInventoryPage } from "../features/catalog/CatalogInventoryPage";
 import { FulfillmentPage } from "../features/fulfillment/FulfillmentPage";
 import { TransportPage } from "../features/transport/TransportPage";
 import { ControlPage } from "../features/control/ControlPage";
+import { AdminPage } from "../features/admin/AdminPage";
+import { CarrierDemoPage } from "../features/transport/CarrierDemoPage";
 import { ApiError, request } from "../shared/api/client";
 
 const roleNames: Record<Role, string> = {
+  ADMIN: "Quản trị viên",
   COORDINATOR: "Điều phối viên",
   WAREHOUSE_STAFF: "Nhân viên kho",
   DRIVER: "Tài xế",
@@ -23,6 +26,7 @@ const featureSets: Record<
   Role,
   { icon: string; title: string; description: string; path: string }[]
 > = {
+  ADMIN: [],
   COORDINATOR: [
     {
       icon: "▧",
@@ -114,6 +118,8 @@ const featureSets: Record<
     },
   ],
 };
+
+const adminFeatures = [{ icon: "⚙", title: "Quản trị", description: "Quản lý tài khoản và đối tác giao hàng.", path: "/admin" }];
 
 function followLink(
   event: MouseEvent<HTMLAnchorElement>,
@@ -332,6 +338,7 @@ function Workspace({
   logoutError,
   path,
   navigate,
+  carrierMode,
 }: {
   session: Session;
   onLogout: () => void;
@@ -339,8 +346,11 @@ function Workspace({
   logoutError: string;
   path: string;
   navigate: (path: string) => void;
+  carrierMode: boolean;
 }) {
-  const features = featureSets[session.user.role];
+  const features = session.user.role === "ADMIN"
+    ? (carrierMode ? adminFeatures : [])
+    : featureSets[session.user.role].filter((item) => !(carrierMode && session.user.role === "DRIVER"));
   const currentFeature = features.find((item) => item.path === path);
   const knownPath = Object.values(featureSets)
     .flat()
@@ -508,6 +518,7 @@ function Workspace({
            ) : path === "/orders" && currentFeature ? (
         <OrdersPage
                role={session.user.role}
+               carrierMode={carrierMode}
                onNavigateImports={
                  session.user.role === "COORDINATOR"
                    ? () => navigate("/imports")
@@ -517,11 +528,13 @@ function Workspace({
            ) : path === "/imports" && currentFeature ? (
              <OrderCsvImportPage onNavigateOrders={(batchId) => navigate(batchId ? `/orders?import_batch_id=${encodeURIComponent(batchId)}` : "/orders")} />
            ) : path === "/fulfillment" && currentFeature ? (
-             <FulfillmentPage role={session.user.role} userId={session.user.id} />
+             <FulfillmentPage role={session.user.role} userId={session.user.id} carrierMode={carrierMode} />
            ) : path === "/transport" && currentFeature ? (
-             <TransportPage role={session.user.role} />
+             carrierMode ? <CarrierDemoPage /> : <TransportPage role={session.user.role} />
            ) : path === "/control" && currentFeature ? (
-             <ControlPage role={session.user.role} />
+             <ControlPage role={session.user.role} carrierMode={carrierMode} />
+           ) : path === "/admin" && currentFeature ? (
+             <AdminPage />
            ) : (
             <section className="connection-box">
               <span className="eyebrow pink">
@@ -567,6 +580,7 @@ export function App() {
   const [error, setError] = useState("");
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [path, setPath] = useState(window.location.pathname);
+  const [carrierMode, setCarrierMode] = useState(false);
   const navigate = useCallback((next: string, replace = false) => {
     const nextUrl = new URL(next, window.location.origin);
     if (`${window.location.pathname}${window.location.search}` !== `${nextUrl.pathname}${nextUrl.search}`)
@@ -577,7 +591,9 @@ export function App() {
     setLoading(true);
     setError("");
     try {
-      setSession(await authApi.me());
+      const restored = await authApi.me();
+      setSession(restored);
+      setCarrierMode(await authApi.mode().then((mode) => mode.enabled).catch(() => false));
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 401))
         setError(
@@ -667,12 +683,14 @@ export function App() {
       logoutError={error}
       path={path}
       navigate={navigate}
+      carrierMode={carrierMode}
     />
   ) : (
     <Login
       onLogin={(value) => {
         setNotice("");
         setSession(value);
+        void authApi.mode().then((mode) => setCarrierMode(mode.enabled)).catch(() => setCarrierMode(false));
       }}
       notice={notice}
     />

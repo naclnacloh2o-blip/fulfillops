@@ -68,6 +68,7 @@ async function main() {
     const skippedUsers = [];
 
     for (const user of demoUsers) {
+      if (process.env.FULFILLOPS_CARRIER_MODE === "1" && user.role === "DRIVER") continue;
       const existing = await client.query(
         "SELECT username FROM users WHERE username = $1",
         [user.username],

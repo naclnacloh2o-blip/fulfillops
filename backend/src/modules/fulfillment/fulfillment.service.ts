@@ -1,9 +1,11 @@
+import { commandActor } from "../shared/carrier-command";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "../../generated/prisma/client";
 import { DatabaseService } from "../../database/database.service";
 import { apiError } from "../auth/api-error";
 import type { UserRole } from "../auth/auth.types";
 import { writeAuditLog } from "../orders/order-write";
+import { deliveryRetryLimit, isCarrierMode } from "../shared/carrier-mode";
 import {
   FULFILLMENT_INCLUDE,
   projectFulfillment,
@@ -15,6 +17,7 @@ import {
   validateStaffAssignment,
   validateStaffQuery,
   validateTaskAction,
+  validateTaskReassignment,
 } from "./fulfillment.validation";
 
 function projectStaff(staff: {
@@ -159,6 +162,11 @@ export class FulfillmentService {
       });
       if (!order)
         throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
+      if (isCarrierMode()) {
+        await commandActor(tx, actorId, "COORDINATOR");
+        if (order.closedShortAt)
+          throw apiError(409, "FULFILLMENT_ALREADY_CLOSED", "Đơn đã kết thúc xử lý.");
+      }
       if (order.status !== "CONFIRMED") {
         throw apiError(
           409,
@@ -408,13 +416,16 @@ export class FulfillmentService {
 
     const preliminary = await this.database.warehouseTask.findUnique({
       where: { id: taskId },
-      select: { allocation: { select: { orderId: true } } },
+      select: { allocation: { select: { orderId: true, originAllocationId: true } } },
     });
     if (!preliminary)
       throw apiError(404, "TASK_NOT_FOUND", "Không tìm thấy công việc kho.");
 
     return this.database.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${preliminary.allocation.orderId}::uuid FOR UPDATE`;
+      if (isCarrierMode() && preliminary.allocation.originAllocationId) {
+        await tx.$queryRaw`SELECT id FROM "allocations" WHERE id = ${preliminary.allocation.originAllocationId}::uuid FOR UPDATE`;
+      }
       await tx.$queryRaw`SELECT id FROM "warehouse_tasks" WHERE id = ${taskId}::uuid FOR UPDATE`;
       const task = await tx.warehouseTask.findUnique({
         where: { id: taskId },
@@ -426,6 +437,10 @@ export class FulfillmentService {
       });
       if (!task)
         throw apiError(404, "TASK_NOT_FOUND", "Không tìm thấy công việc kho.");
+      if (isCarrierMode()) {
+        if (role === "WAREHOUSE_STAFF") await commandActor(tx, actorId, role, task.allocation.warehouseId);
+        if (role === "COORDINATOR") await commandActor(tx, actorId, role);
+      }
       if (role === "WAREHOUSE_STAFF") {
         const actor = await tx.user.findUnique({
           where: { id: actorId },
@@ -505,6 +520,24 @@ export class FulfillmentService {
           task.allocation.order.status === "CANCELLED"
         )
           throw this.taskConflict();
+        if (isCarrierMode() && task.allocation.order.closedShortAt) {
+          throw apiError(
+            409,
+            "FULFILLMENT_ALREADY_CLOSED",
+            "Đơn đã kết thúc xử lý.",
+          );
+        }
+        if (
+          isCarrierMode() &&
+          task.allocation.retryNo !== null &&
+          task.allocation.retryNo > deliveryRetryLimit()
+        ) {
+          throw apiError(
+            409,
+            "REISSUE_LIMIT_EXCEEDED",
+            "Lô giao lại vượt giới hạn hiện tại và chưa thể xuất.",
+          );
+        }
         const lines = task.allocation.items
           .map((item) => ({
             productId: item.orderItem.productId,
@@ -594,6 +627,122 @@ export class FulfillmentService {
         include: FULFILLMENT_INCLUDE,
       });
       return projectFulfillment(saved);
+    });
+  }
+
+  async reassignTask(rawTaskId: string, rawBody: unknown, actorId: string) {
+    const taskId = fulfillmentUuid(rawTaskId, "task_id");
+    const input = validateTaskReassignment(rawBody);
+    return this.database.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "warehouse_tasks" WHERE id = ${taskId}::uuid FOR UPDATE`;
+      const task = await tx.warehouseTask.findUnique({
+        where: { id: taskId },
+        select: {
+          id: true,
+          status: true,
+          assigneeId: true,
+          version: true,
+          allocationId: true,
+          allocation: { select: { warehouseId: true } },
+        },
+      });
+      if (!task)
+        throw apiError(404, "TASK_NOT_FOUND", "Không tìm thấy công việc kho.");
+      if (task.version !== input.expected_version) {
+        throw apiError(
+          409,
+          "CONCURRENT_UPDATE",
+          "Công việc đã thay đổi. Hãy tải lại dữ liệu mới nhất.",
+        );
+      }
+      if (task.status === "ISSUED" || task.status === "CANCELLED") {
+        throw apiError(
+          409,
+          "TASK_TERMINAL",
+          "Công việc đã kết thúc và không thể bàn giao.",
+        );
+      }
+      const activeStatuses = [
+        "ASSIGNED",
+        "IN_PROGRESS",
+        "READY",
+        "BLOCKED",
+      ] as const;
+      if (
+        !activeStatuses.includes(
+          task.status as (typeof activeStatuses)[number],
+        )
+      ) {
+        throw this.taskConflict();
+      }
+      if (!task.assigneeId) throw this.taskConflict();
+
+      await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${input.assignee_id}::uuid FOR UPDATE`;
+      const assignee = await tx.user.findUnique({
+        where: { id: input.assignee_id },
+        select: { role: true, active: true, warehouseId: true },
+      });
+      if (
+        !assignee ||
+        assignee.role !== "WAREHOUSE_STAFF" ||
+        !assignee.active ||
+        assignee.warehouseId !== task.allocation.warehouseId
+      ) {
+        throw apiError(
+          409,
+          "ASSIGNEE_WAREHOUSE_MISMATCH",
+          "Nhân viên nhận task phải đang hoạt động và thuộc đúng kho.",
+        );
+      }
+
+      const now = new Date();
+      const saved = await tx.warehouseTask.updateMany({
+        where: { id: taskId, version: input.expected_version },
+        data: {
+          status: "ASSIGNED",
+          assigneeId: input.assignee_id,
+          assignedAt: now,
+          reason: input.reason,
+          version: { increment: 1 },
+        },
+      });
+      if (saved.count !== 1) {
+        throw apiError(
+          409,
+          "CONCURRENT_UPDATE",
+          "Công việc đã thay đổi. Hãy tải lại dữ liệu mới nhất.",
+        );
+      }
+      await writeAuditLog(tx, {
+        actorId,
+        action: "WAREHOUSE_TASK_REASSIGNED",
+        entityType: "ALLOCATION",
+        entityId: task.allocationId,
+        beforeState: {
+          task_id: task.id,
+          assignee_id: task.assigneeId,
+          status: task.status,
+          version: task.version,
+        },
+        afterState: {
+          task_id: task.id,
+          assignee_id: input.assignee_id,
+          status: "ASSIGNED",
+          version: task.version + 1,
+          reservation_preserved: true,
+        },
+        reason: input.reason,
+      });
+      return {
+        task_id: task.id,
+        previous_assignee_id: task.assigneeId,
+        assignee_id: input.assignee_id,
+        status: "ASSIGNED" as const,
+        reservation_preserved: true,
+        previous_status: task.status,
+        reason: input.reason,
+        version: task.version + 1,
+      };
     });
   }
 

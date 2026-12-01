@@ -26,6 +26,7 @@ export interface FulfillmentTask {
   status: TaskStatus;
   assignee_id: string | null;
   assignee_name: string | null;
+  version?: number;
   reason: string | null;
 }
 
@@ -75,6 +76,11 @@ export const fulfillmentApi = {
     request<{ items: FulfillmentAllocation[] }>(
       `/api/fulfillment/orders/${encodeURIComponent(orderId)}/approve`,
       { method: "POST", body: JSON.stringify({ lines }) },
+    ),
+  reassignTask: (taskId: string, payload: { expected_version: number; assignee_id: string; reason: string }) =>
+    request<{ task_id: string; version: number }>(
+      `/api/fulfillment/tasks/${encodeURIComponent(taskId)}/reassign`,
+      { method: "POST", body: JSON.stringify(payload) },
     ),
   updateTask: (
     taskId: string,

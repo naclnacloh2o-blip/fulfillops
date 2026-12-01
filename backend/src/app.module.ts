@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { DatabaseModule } from "./database/database.module";
+import { AdminModule } from "./modules/admin/admin.module";
+import { CarrierModeController } from "./modules/shared/carrier-mode.controller";
 import { AuthModule } from "./modules/auth/auth.module";
 import { HealthModule } from "./modules/health/health.module";
 import { ProductsModule } from "./modules/products/products.module";
@@ -11,6 +13,7 @@ import { TransportModule } from "./modules/transport/transport.module";
 import { ControlModule } from "./modules/control/control.module";
 
 @Module({
-  imports: [DatabaseModule, HealthModule, AuthModule, ProductsModule, WarehousesModule, InventoryModule, OrdersModule, FulfillmentModule, TransportModule, ControlModule],
+  controllers: [CarrierModeController],
+  imports: [DatabaseModule, AdminModule, HealthModule, AuthModule, ProductsModule, WarehousesModule, InventoryModule, OrdersModule, FulfillmentModule, TransportModule, ControlModule],
 })
 export class AppModule {}

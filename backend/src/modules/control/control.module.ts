@@ -7,21 +7,23 @@ import { DashboardService } from "./dashboard.service";
 import { RecommendationsController } from "./recommendations.controller";
 import { RecommendationsService } from "./recommendations.service";
 import { ReturnsController } from "./returns.controller";
-import { ReturnsService } from "./returns.service";
+import { OrdersModule } from "../orders/orders.module";
+import { CarrierRecoveryController } from "./carrier-recovery.controller";
+import { FulfillmentModule } from "../fulfillment/fulfillment.module";
 
 @Module({
-  imports: [TransportModule],
+  imports: [TransportModule, FulfillmentModule, OrdersModule],
   controllers: [
     AlertsController,
     DashboardController,
     RecommendationsController,
     ReturnsController,
+    CarrierRecoveryController,
   ],
   providers: [
     AlertsService,
     DashboardService,
     RecommendationsService,
-    ReturnsService,
   ],
 })
 export class ControlModule {}

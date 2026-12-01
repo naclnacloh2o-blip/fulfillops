@@ -11,6 +11,7 @@ import {
 import { Authorized } from "../auth/auth.decorators";
 import type { AuthRequest } from "../auth/auth.types";
 import { assertJsonContentType } from "../orders/orders.validation";
+import { requireLegacyWrites } from "../shared/carrier-mode";
 import { RecommendationsService } from "./recommendations.service";
 
 @Controller("control/recommendations")
@@ -24,6 +25,7 @@ export class RecommendationsController {
     return this.recommendations.get(id);
   }
   @Post() generate(@Req() request: AuthRequest, @Body() body: unknown) {
+    requireLegacyWrites();
     assertJsonContentType(request.headers);
     return this.recommendations.generate(body, request.auth!.user.id);
   }
@@ -34,6 +36,7 @@ export class RecommendationsController {
     @Param("id") id: string,
     @Body() body: unknown,
   ) {
+    requireLegacyWrites();
     assertJsonContentType(request.headers);
     return this.recommendations.approve(id, body, request.auth!.user.id);
   }
@@ -44,6 +47,7 @@ export class RecommendationsController {
     @Param("id") id: string,
     @Body() body: unknown,
   ) {
+    requireLegacyWrites();
     assertJsonContentType(request.headers);
     return this.recommendations.reject(id, body, request.auth!.user.id);
   }

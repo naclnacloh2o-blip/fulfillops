@@ -92,6 +92,9 @@ export interface EligibleReturnLine {
   delivered_quantity: number;
   returned_quantity: number;
   returnable_quantity: number;
+  outstanding_quantity?: number;
+  eligible_received_quantity?: number;
+  not_eligible_received_quantity?: number;
 }
 
 export interface EligibleReturn {
@@ -100,6 +103,9 @@ export interface EligibleReturn {
   warehouse_id: string;
   warehouse_code: string;
   trip_code: string;
+  shipment_id?: string;
+  tracking_code?: string;
+  delivery_attempt_id?: string;
   lines: EligibleReturnLine[];
 }
 
@@ -118,6 +124,14 @@ export interface ReturnReceipt {
   confirmed_by: string;
   confirmed_at: string;
   version: number;
+}
+
+export interface CarrierRetry {
+  id: string;
+  allocation_code?: string;
+  root_allocation_id: string;
+  retry_no: number;
+  status: string;
 }
 
 function query(params: Record<string, string | number | undefined>) {
@@ -232,4 +246,16 @@ export const controlApi = {
       headers: { "Idempotency-Key": idempotencyKey },
       body: JSON.stringify(payload),
     }),
+  confirmCarrierReturn: (
+    idempotencyKey: string,
+    payload: {
+      delivery_attempt_id: string;
+      lines: { allocation_item_id: string; eligible_quantity: number; not_eligible_quantity: number; condition_reason?: string }[];
+    },
+  ) => request<ReturnReceipt>("/api/control/returns", { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(payload) }),
+  createCarrierRetry: (payload: { root_allocation_id: string; lines: { order_item_id: string; quantity: number }[]; reason: string }) =>
+    request<CarrierRetry>("/api/control/carrier-retries", { method: "POST", headers: { "Idempotency-Key": globalThis.crypto.randomUUID() }, body: JSON.stringify(payload) }),
+  cancelCarrierRetry: (id: string, reason: string) => request<CarrierRetry>(`/api/control/carrier-retries/${encodeURIComponent(id)}/cancel`, { method: "POST", headers: { "Idempotency-Key": globalThis.crypto.randomUUID() }, body: JSON.stringify({ reason }) }),
+  closeShort: (orderId: string, payload: { expected_version: number; reason: string; evidence: string; unrecoverable?: { allocation_item_id: string; quantity: number; evidence: string }[] }) =>
+    request<unknown>(`/api/control/orders/${encodeURIComponent(orderId)}/close-short`, { method: "POST", headers: { "Idempotency-Key": globalThis.crypto.randomUUID() }, body: JSON.stringify(payload) }),
 };

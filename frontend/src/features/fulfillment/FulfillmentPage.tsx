@@ -77,9 +77,11 @@ function AllocationSummary({
 export function FulfillmentPage({
   role,
   userId,
+  carrierMode = false,
 }: {
   role: Role;
   userId: string;
+  carrierMode?: boolean;
 }) {
   const coordinator = role === "COORDINATOR";
   const [orders, setOrders] = useState<OrderListItem[]>([]);
@@ -355,6 +357,30 @@ export function FulfillmentPage({
       setNotice("Đã cập nhật trạng thái nhiệm vụ.");
     } catch (err) {
       setError(errorText(err, "Không thể cập nhật nhiệm vụ."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handoff(allocation: FulfillmentAllocation) {
+    const task = allocation.task;
+    const assignee = taskAssignee[task.id];
+    const reason = taskReason[task.id]?.trim();
+    if (!task.version || !assignee || assignee === task.assignee_id || !reason) {
+      setError("Hãy chọn nhân viên khác trong kho và nhập lý do bàn giao.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await fulfillmentApi.reassignTask(task.id, {
+        expected_version: task.version, assignee_id: assignee, reason,
+      });
+      setAllocations((await fulfillmentApi.list(selectedOrderId || undefined)).items);
+      setTaskReason((values) => ({ ...values, [task.id]: "" }));
+      setNotice("Đã bàn giao nhiệm vụ và giữ nguyên lượng giữ hàng.");
+    } catch (err) {
+      setError(errorText(err, "Không thể bàn giao nhiệm vụ."));
     } finally {
       setBusy(false);
     }
@@ -682,7 +708,7 @@ export function FulfillmentPage({
               {coordinator ? (
                 <div className="management-form">
                   {(allocation.task.status === "PENDING" ||
-                    allocation.task.status === "ASSIGNED") && (
+                    (!carrierMode && allocation.task.status === "ASSIGNED")) && (
                     <>
                       <label>
                         Người phụ trách
@@ -719,6 +745,21 @@ export function FulfillmentPage({
                       </button>
                     </>
                   )}
+                  {carrierMode && ["ASSIGNED", "IN_PROGRESS", "READY", "BLOCKED"].includes(allocation.task.status) && <>
+                    <label>Nhân viên tiếp quản<select
+                      aria-label={`Nhân viên tiếp quản ${allocation.warehouse_code}`}
+                      value={taskAssignee[allocation.task.id] ?? ""}
+                      onChange={(event) => setTaskAssignee({ ...taskAssignee, [allocation.task.id]: event.target.value })}
+                    >
+                      <option value="">Chọn nhân viên cùng kho</option>
+                      {staff.filter((person) => person.warehouse_id === allocation.warehouse_id && person.id !== allocation.task.assignee_id)
+                        .map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
+                    </select></label>
+                    <label>Lý do bàn giao<input maxLength={500} value={taskReason[allocation.task.id] ?? ""}
+                      onChange={(event) => setTaskReason({ ...taskReason, [allocation.task.id]: event.target.value })}
+                    /></label>
+                    <button className="primary-button compact" type="button" disabled={busy} onClick={() => void handoff(allocation)}>Bàn giao nhiệm vụ</button>
+                  </>}
                   {allocation.task.status === "BLOCKED" && (
                     <>
                       <label>

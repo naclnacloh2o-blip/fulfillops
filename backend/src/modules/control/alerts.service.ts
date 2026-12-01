@@ -1,3 +1,4 @@
+import { isCarrierMode } from "../shared/carrier-mode";
 import {
   Injectable,
   Logger,
@@ -199,7 +200,7 @@ export class AlertsService implements OnModuleInit, OnModuleDestroy {
         JOIN delivery_result_lines drl ON drl.allocation_item_id = ai.id
         WHERE ai.order_item_id = oi.id
       ) order_delivered ON true
-      WHERE o.status = 'CONFIRMED' AND o.expected_delivery_at < ${instant}
+      WHERE NOT ${isCarrierMode()} AND o.status = 'CONFIRMED' AND o.expected_delivery_at < ${instant}
       GROUP BY o.id, o.expected_delivery_at, o.version
       HAVING COUNT(*) FILTER (WHERE oi.quantity > COALESCE(order_delivered.quantity, 0)) > 0
       UNION ALL

@@ -36,6 +36,20 @@ export interface CoordinatorOrderItem {
   unit_price_vnd_snapshot: string;
   unit_weight_kg_snapshot: string | null;
   line_total_vnd: string;
+  delivery_progress?: DeliveryProgress;
+}
+
+export interface DeliveryProgress {
+  ordered_quantity: number;
+  allocated_quantity?: number;
+  issued_quantity?: number;
+  awaiting_handover_quantity?: number;
+  delivering_quantity?: number;
+  delivered_quantity: number;
+  missing_quantity: number;
+  failed_quantity?: number;
+  eligible_returned_quantity?: number;
+  ineligible_returned_quantity?: number;
 }
 
 export interface MinimalOrderItem {
@@ -68,6 +82,21 @@ export interface CoordinatorOrderDetail {
   item_type_count: number;
   order_total_vnd: string;
   items: CoordinatorOrderItem[];
+  allocations?: {
+    id: string;
+    warehouse_id: string;
+    status: string;
+    retry_no: number | null;
+    warehouse_code: string;
+    shipments: { id: string; tracking_code: string; carrier_name: string; status: string }[];
+    attempts: { id: string; source: string | null; trip_id: string | null; lines: { allocation_item_id: string; delivered_quantity: number; outcome: string; reason: string | null }[] }[];
+    receipts: { id: string; lines: { allocation_item_id: string; eligible_quantity: number; not_eligible_quantity: number; condition_reason: string | null }[] }[];
+    lines: { allocation_item_id: string; order_item_id: string; unreconciled_quantity: number }[];
+  }[];
+  fulfillment_outcome?: string | null;
+  delivery_overdue?: boolean;
+  has_unresolved_failure?: boolean;
+  allocation_shortage?: boolean | null;
 }
 
 export interface MinimalOrderDetail {
@@ -95,6 +124,12 @@ export interface OrderListItem {
   created_at?: string;
   updated_at?: string;
   order_total_vnd?: string;
+  fulfillment_outcome?: string | null;
+  delivery_overdue?: boolean;
+  has_unresolved_failure?: boolean;
+  allocation_shortage?: boolean | null;
+  short_item_count?: number;
+  delivery_deadline_status?: "UNSET" | "ON_TIME" | "OVERDUE" | "RESOLVED";
 }
 
 export interface OrderFulfillmentProgress {
@@ -244,6 +279,12 @@ export const ordersApi = {
     status?: string;
     q?: string;
     import_batch_id?: string;
+    delivery_deadline_status?: string;
+    expected_delivery_from?: string;
+    expected_delivery_to?: string;
+    created_from?: string;
+    created_to?: string;
+    sort?: string;
   }) => {
     const search = new URLSearchParams();
     if (params.page !== undefined) search.set("page", String(params.page));
@@ -253,6 +294,10 @@ export const ordersApi = {
     if (params.status) search.set("status", params.status);
     if (params.q && params.q.trim()) search.set("q", params.q.trim());
     if (params.import_batch_id?.trim()) search.set("import_batch_id", params.import_batch_id.trim());
+    for (const field of ["delivery_deadline_status", "expected_delivery_from", "expected_delivery_to", "created_from", "created_to", "sort"] as const) {
+      const value = params[field];
+      if (value) search.set(field, value);
+    }
     const qs = search.toString();
     return request<PaginatedList<OrderListItem>>(
       `/api/orders${qs ? `?${qs}` : ""}`,
@@ -311,6 +356,9 @@ export const ordersApi = {
 
   getFulfillmentProgress: (id: string) =>
     request<OrderFulfillmentProgress>(`/api/transport/orders/${encodeURIComponent(id)}/progress`),
+
+  updateDeliveryDeadline: (id: string, payload: { expected_version: number; expected_delivery_at: string; reason: string }) =>
+    request<CoordinatorOrderDetail>(`/api/orders/${encodeURIComponent(id)}/delivery-deadline`, { method: "PATCH", body: JSON.stringify(payload) }),
 
   getAvailability: (id: string) =>
     request<OrderAvailability>(

@@ -12,6 +12,9 @@
     "prisma:seed:catalog": "tsx prisma/seed-catalog.ts",
     "test:unit": "node --test test/auth-security.test.cjs test/catalog.test.cjs test/inventory.test.cjs test/orders.test.cjs test/control-ranking.test.cjs",
     "test:acceptance": "node --test --test-concurrency=1 test/*.integration.test.cjs && node test/sprint1-http.integration.cjs",
+    "carrier:preflight": "node prisma/check-carrier-preflight.cjs",
+    "carrier:bootstrap-admin": "node prisma/bootstrap-admin.cjs",
+    "test:carrier": "node --test test/admin-identity.test.cjs test/carrier-transport.test.cjs && node --test --test-concurrency=1 test/carrier-flow.acceptance.cjs test/carrier-cutover.acceptance.cjs",
     "test:auth": "npm run build && node --test test/auth-security.test.cjs",
     "test:auth:integration": "node --test test/auth-api.integration.test.cjs",
     "test:database": "node --test test/database.integration.test.cjs"

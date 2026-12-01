@@ -4,7 +4,26 @@ import { DatabaseService } from "../../database/database.service";
 import type { Prisma } from "../../generated/prisma/client";
 import { apiError } from "../auth/api-error";
 import { writeAuditLog } from "../orders/order-write";
-import { validateReturnBody, validateReturnKey } from "./returns.validation";
+import { isCarrierMode } from "../shared/carrier-mode";
+import {
+  commandBody,
+  commandId,
+  commandLines,
+  commandQuantity,
+  commandText,
+} from "../shared/carrier-command";
+import { recordInventoryReturn } from "../inventory/inventory-return";
+import {
+  validateReturnBody,
+  validateReturnKey,
+} from "./warehouse-returns.validation";
+
+type ReturnInputLine = {
+  allocation_item_id: string;
+  quantity: number;
+  notEligibleQuantity?: number;
+  conditionReason?: string;
+};
 
 const RECEIPT_INCLUDE = {
   confirmedBy: { select: { fullName: true, username: true } },
@@ -22,7 +41,7 @@ type ReceiptRecord = Prisma.ReturnReceiptGetPayload<{
 }>;
 
 @Injectable()
-export class ReturnsService {
+export class WarehouseReturnsService {
   constructor(private readonly db: DatabaseService) {}
 
   async eligible(actorId: string) {
@@ -31,16 +50,28 @@ export class ReturnsService {
       select: { active: true, warehouseId: true },
     });
     if (!actor?.active || !actor.warehouseId) return { items: [] };
+    const carrier = isCarrierMode();
     const allocations = await this.db.allocation.findMany({
       where: {
         warehouseId: actor.warehouseId,
         status: "ISSUED",
-        tripMemberships: {
-          some: { removedAt: null, trip: { status: "COMPLETED" } },
-        },
+        ...(carrier
+          ? {
+              order: { closedShortAt: null },
+              shipments: { some: { status: "RESULT_RECORDED" } },
+            }
+          : {
+              tripMemberships: {
+                some: { removedAt: null, trip: { status: "COMPLETED" } },
+              },
+            }),
       },
       include: {
         order: { select: { orderCode: true } },
+        shipments: {
+          where: { status: "RESULT_RECORDED" },
+          include: { deliveryAttempt: { select: { id: true } } },
+        },
         warehouse: { select: { warehouseCode: true } },
         tripMemberships: {
           where: { removedAt: null, trip: { status: "COMPLETED" } },
@@ -65,6 +96,13 @@ export class ReturnsService {
         warehouse_id: allocation.warehouseId,
         warehouse_code: allocation.warehouse.warehouseCode,
         trip_code: allocation.tripMemberships[0]?.trip.tripCode ?? null,
+        ...(carrier
+          ? {
+              tracking_code: allocation.shipments[0]?.trackingCode,
+              carrier_shipment_id: allocation.shipments[0]?.id,
+              delivery_attempt_id: allocation.shipments[0]?.deliveryAttempt?.id,
+            }
+          : {}),
         lines: allocation.items.map((item) => {
           const delivered = item.deliveryResultLines.reduce(
             (sum, row) => sum + row.deliveredQuantity,
@@ -74,6 +112,10 @@ export class ReturnsService {
             (sum, row) => sum + row.quantity,
             0,
           );
+          const excluded = item.returnReceiptLines.reduce(
+            (sum, row) => sum + row.notEligibleQuantity,
+            0,
+          );
           return {
             allocation_item_id: item.id,
             product_code: item.orderItem.productCodeSnapshot,
@@ -81,7 +123,11 @@ export class ReturnsService {
             issued_quantity: item.quantity,
             delivered_quantity: delivered,
             returned_quantity: returned,
-            returnable_quantity: item.quantity - delivered - returned,
+            returnable_quantity:
+              item.quantity - delivered - returned - excluded,
+            ...(carrier
+              ? { eligible_quantity: returned, not_eligible_quantity: excluded }
+              : {}),
             has_result: item.deliveryResultLines.length > 0,
           };
         }),
@@ -101,8 +147,16 @@ export class ReturnsService {
     rawKey: string | string[] | undefined,
     actorId: string,
   ) {
-    const input = validateReturnBody(raw);
+    const carrier = isCarrierMode();
+    const input = carrier
+      ? await this.parseCarrierReturn(raw)
+      : {
+          ...validateReturnBody(raw),
+          deliveryAttemptId: undefined,
+        };
     const key = validateReturnKey(rawKey);
+    if (carrier && (key !== rawKey || !/^[\x21-\x7e]{8,100}$/.test(key)))
+      throw apiError(400, "VALIDATION_ERROR", "Idempotency-Key không hợp lệ.");
     const canonical = {
       ...input,
       lines: [...input.lines].sort((a, b) =>
@@ -131,6 +185,7 @@ export class ReturnsService {
         tx.allocation.findUnique({
           where: { id: input.allocation_id },
           include: {
+            order: { select: { closedShortAt: true } },
             items: {
               include: {
                 orderItem: true,
@@ -152,14 +207,14 @@ export class ReturnsService {
         actor.warehouseId !== preliminary.warehouseId
       )
         throw apiError(
-          409,
+          carrier ? 403 : 409,
           "RETURN_WAREHOUSE_MISMATCH",
           "Nhân viên không thuộc kho gốc của Allocation.",
         );
       if (
         !allocation ||
         allocation.status !== "ISSUED" ||
-        allocation.tripMemberships.length === 0
+        (!carrier && allocation.tripMemberships.length === 0)
       )
         throw apiError(
           404,
@@ -184,6 +239,12 @@ export class ReturnsService {
           );
         return prior;
       }
+      if (carrier && allocation.order.closedShortAt)
+        throw apiError(
+          409,
+          "FULFILLMENT_ALREADY_CLOSED",
+          "Đơn đã kết thúc xử lý.",
+        );
       const itemMap = new Map(allocation.items.map((item) => [item.id, item]));
       for (const itemId of input.lines
         .map((line) => line.allocation_item_id)
@@ -194,7 +255,7 @@ export class ReturnsService {
         quantity: number;
         allocationItemId: string;
       }> = [];
-      for (const line of input.lines) {
+      for (const line of input.lines as ReturnInputLine[]) {
         const item = itemMap.get(line.allocation_item_id);
         if (!item || item.deliveryResultLines.length === 0)
           throw apiError(
@@ -207,20 +268,24 @@ export class ReturnsService {
           0,
         );
         const returned = item.returnReceiptLines.reduce(
-          (sum, row) => sum + row.quantity,
+          (sum, row) => sum + row.quantity + row.notEligibleQuantity,
           0,
         );
-        if (line.quantity > item.quantity - delivered - returned)
+        if (
+          line.quantity + (line.notEligibleQuantity ?? 0) >
+          item.quantity - delivered - returned
+        )
           throw apiError(
             409,
             "RETURN_EXCEEDS_OUTSTANDING",
             "Số lượng trả vượt phần còn trong custody.",
           );
-        inventoryKeys.push({
-          productId: item.orderItem.productId,
-          quantity: line.quantity,
-          allocationItemId: item.id,
-        });
+        if (line.quantity > 0)
+          inventoryKeys.push({
+            productId: item.orderItem.productId,
+            quantity: line.quantity,
+            allocationItemId: item.id,
+          });
       }
       for (const item of [...inventoryKeys].sort((a, b) =>
         a.productId.localeCompare(b.productId),
@@ -229,66 +294,31 @@ export class ReturnsService {
       const saved = await tx.returnReceipt.create({
         data: {
           allocationId: input.allocation_id,
+          deliveryAttemptId: input.deliveryAttemptId,
           warehouseId: preliminary.warehouseId,
           idempotencyKey: key,
           payloadHash: hash,
           reason: input.reason,
           confirmedById: actorId,
           lines: {
-            create: input.lines.map((line) => ({
+            create: (input.lines as ReturnInputLine[]).map((line) => ({
               allocationItemId: line.allocation_item_id,
               quantity: line.quantity,
+              notEligibleQuantity: line.notEligibleQuantity,
+              conditionReason: line.conditionReason,
             })),
           },
         },
         include: RECEIPT_INCLUDE,
       });
       for (const line of inventoryKeys) {
-        const inventory = await tx.inventory.findUnique({
-          where: {
-            warehouseId_productId: {
-              warehouseId: preliminary.warehouseId,
-              productId: line.productId,
-            },
-          },
-        });
-        if (!inventory)
-          throw apiError(
-            409,
-            "TARGET_NOT_FOUND",
-            "Kho không có bản ghi tồn cho hàng trả.",
-          );
-        const after = inventory.quantity + line.quantity;
-        if (after > 2_147_483_647)
-          throw apiError(
-            409,
-            "RETURN_EXCEEDS_OUTSTANDING",
-            "Số lượng tồn sau return vượt giới hạn hệ thống.",
-          );
-        await tx.inventory.update({
-          where: { id: inventory.id },
-          data: {
-            quantity: after,
-            version: { increment: 1 },
-            updatedById: actorId,
-          },
-        });
-        await tx.inventoryMovement.create({
-          data: {
-            warehouseId: preliminary.warehouseId,
-            productId: line.productId,
-            movementType: "RETURN",
-            beforeOnHand: inventory.quantity,
-            deltaOnHand: line.quantity,
-            afterOnHand: after,
-            beforeReserved: inventory.reservedQuantity,
-            deltaReserved: 0,
-            afterReserved: inventory.reservedQuantity,
-            referenceType: "RETURN_RECEIPT",
-            referenceId: saved.id,
-            reason: input.reason ?? "Xác nhận hàng trả về kho",
-            actorId,
-          },
+        await recordInventoryReturn(tx, {
+          warehouseId: preliminary.warehouseId,
+          productId: line.productId,
+          quantity: line.quantity,
+          receiptId: saved.id,
+          actorId,
+          reason: input.reason ?? "Xác nhận hàng trả về kho",
         });
       }
       await writeAuditLog(tx, {
@@ -308,16 +338,74 @@ export class ReturnsService {
     return this.project(receipt);
   }
 
+  private async parseCarrierReturn(raw: unknown) {
+    const body = commandBody(raw, ["delivery_attempt_id", "lines"]);
+    const deliveryAttemptId = commandId(body.delivery_attempt_id);
+    const attempt = await this.db.deliveryAttempt.findUnique({
+      where: { id: deliveryAttemptId },
+      select: { allocationId: true, carrierShipmentId: true },
+    });
+    if (!attempt?.carrierShipmentId)
+      throw apiError(
+        404,
+        "TARGET_NOT_FOUND",
+        "Không tìm thấy kết quả vận đơn.",
+      );
+    const lines = commandLines(body.lines, (rawLine) => {
+      const line = commandBody(rawLine, [
+        "allocation_item_id",
+        "eligible_quantity",
+        "not_eligible_quantity",
+        "condition_reason",
+      ]);
+      const id = commandId(line.allocation_item_id);
+      const quantity = commandQuantity(line.eligible_quantity, 0);
+      const notEligibleQuantity = commandQuantity(
+        line.not_eligible_quantity,
+        0,
+      );
+      if (!quantity && !notEligibleQuantity)
+        throw apiError(422, "VALIDATION_FAILED", "Cần số lượng thực nhận.");
+      const conditionReason =
+        notEligibleQuantity > 0
+          ? commandText(line.condition_reason, "Lý do")
+          : undefined;
+      return {
+        id,
+        allocation_item_id: id,
+        quantity,
+        notEligibleQuantity,
+        conditionReason,
+      };
+    });
+    return {
+      deliveryAttemptId,
+      allocation_id: attempt.allocationId,
+      lines,
+      reason: undefined,
+    };
+  }
+
   private project(receipt: ReceiptRecord) {
     return {
       id: receipt.id,
       allocation_id: receipt.allocationId,
       warehouse_id: receipt.warehouseId,
       status: receipt.status,
+      ...(receipt.deliveryAttemptId
+        ? { delivery_attempt_id: receipt.deliveryAttemptId }
+        : {}),
       lines: receipt.lines.map((line) => ({
         id: line.id,
         allocation_item_id: line.allocationItemId,
         quantity: line.quantity,
+        ...(receipt.deliveryAttemptId
+          ? {
+              eligible_quantity: line.quantity,
+              not_eligible_quantity: line.notEligibleQuantity,
+              condition_reason: line.conditionReason,
+            }
+          : {}),
         product_code: line.allocationItem.orderItem.productCodeSnapshot,
       })),
       reason: receipt.reason,

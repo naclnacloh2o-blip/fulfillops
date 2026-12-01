@@ -70,4 +70,15 @@ export class FulfillmentController {
       request.auth!.user.role,
     );
   }
+
+  @Post("tasks/:id/reassign")
+  @Authorized("COORDINATOR")
+  reassignTask(
+    @Req() request: AuthRequest,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    assertJsonContentType(request.headers);
+    return this.fulfillment.reassignTask(id, body, request.auth!.user.id);
+  }
 }

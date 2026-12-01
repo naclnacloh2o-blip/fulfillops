@@ -920,6 +920,10 @@ a {
 .management-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .management-table th, .management-table td { padding: 10px; text-align: left; border-bottom: 1px solid #efe1e8; }
 .management-table th { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+.management-table input, .management-table select { min-height: 36px; max-width: 180px; border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; background: #fff; }
+.admin-reason { display: grid; gap: 6px; max-width: 520px; margin: 12px 0 18px; font-size: 12px; font-weight: 700; }
+.admin-reason input { min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.danger-text { color: #9b1c45; font-weight: 700; }
 .text-button { border: 0; background: transparent; color: #8d2858; font-weight: 700; cursor: pointer; padding: 5px 8px; }
 .text-button.danger { color: #a62035; }
 .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 16px; font-size: 12px; }

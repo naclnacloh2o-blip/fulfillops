@@ -40,9 +40,11 @@ function toVietnamDateTimeInput(timestamp: string | null | undefined): string {
 export function OrdersPage({
   role,
   onNavigateImports,
+  carrierMode = false,
 }: {
   role: Role;
   onNavigateImports?: () => void;
+  carrierMode?: boolean;
 }) {
   const isCoordinator = role === "COORDINATOR";
   const canCheckAvailability =
@@ -53,6 +55,8 @@ export function OrdersPage({
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
   const [statusFilter, setStatusFilter] = useState("");
+  const [deadlineStatusFilter, setDeadlineStatusFilter] = useState("");
+  const [deadlineSort, setDeadlineSort] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const initialBatchFilter = new URLSearchParams(window.location.search).get("import_batch_id") ?? "";
@@ -67,6 +71,8 @@ export function OrdersPage({
   const [actionNotice, setActionNotice] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [deadline, setDeadline] = useState("");
+  const [deadlineReason, setDeadlineReason] = useState("Cập nhật hạn giao đủ");
   const [progress, setProgress] = useState<OrderFulfillmentProgress | null>(null);
   const [auditItems, setAuditItems] = useState<OrderAuditItem[] | null>(null);
   const [auditPage, setAuditPage] = useState(1);
@@ -105,6 +111,7 @@ export function OrdersPage({
         status: statusFilter || undefined,
         q: appliedQuery || undefined,
         import_batch_id: isCoordinator ? batchFilter || undefined : undefined,
+        ...(carrierMode && isCoordinator ? { delivery_deadline_status: deadlineStatusFilter, sort: deadlineSort } : {}),
       });
       setOrders(response.items);
       setTotalPages(response.pagination.total_pages);
@@ -118,7 +125,7 @@ export function OrdersPage({
     } finally {
       setLoadingList(false);
     }
-  }, [page, statusFilter, appliedQuery, batchFilter, isCoordinator]);
+  }, [page, statusFilter, appliedQuery, batchFilter, isCoordinator, carrierMode, deadlineStatusFilter, deadlineSort]);
 
   useEffect(() => {
     void fetchOrders();
@@ -151,6 +158,7 @@ export function OrdersPage({
     try {
       const detail = await ordersApi.getOrder(id);
       setSelectedOrder(detail);
+      if (isCoordinatorOrder(detail, role)) setDeadline(toVietnamDateTimeInput(detail.expected_delivery_at).slice(0, 16));
     } catch (err) {
       setDetailError(
         err instanceof Error ? err.message : "Không thể tải chi tiết đơn hàng.",
@@ -164,12 +172,21 @@ export function OrdersPage({
     setActionBusy(true);
     setDetailError("");
     try {
-      setProgress(await ordersApi.getFulfillmentProgress(orderId));
+      if (carrierMode && selectedOrder && isCoordinatorOrder(selectedOrder, role)) {
+        setProgress({ order_id: selectedOrder.id, status: selectedOrder.status, fulfillment_status: selectedOrder.fulfillment_outcome === "DELIVERED" ? "DELIVERED" : selectedOrder.has_unresolved_failure ? "EXCEPTION" : "PREPARING", items: selectedOrder.items.map((item) => ({ order_item_id: item.id, product_code: item.product_code_snapshot, ordered_quantity: item.delivery_progress?.ordered_quantity ?? item.quantity, delivered_quantity: item.delivery_progress?.delivered_quantity ?? 0 })) });
+      } else setProgress(await ordersApi.getFulfillmentProgress(orderId));
     } catch (err) {
       setDetailError(err instanceof Error ? err.message : "Không thể đọc tiến độ.");
     } finally {
       setActionBusy(false);
     }
+  }
+
+  async function handleDeadline(order: OrderDetail) {
+    if (!isCoordinatorOrder(order, role) || order.version === undefined || !deadline || !deadlineReason.trim()) return;
+    setActionBusy(true); setDetailError("");
+    try { const updated = await ordersApi.updateDeliveryDeadline(order.id, { expected_version: order.version, expected_delivery_at: new Date(`${deadline}:00+07:00`).toISOString(), reason: deadlineReason.trim() }); setSelectedOrder(updated); setActionNotice("Đã cập nhật hạn giao đủ và ghi lịch sử thay đổi."); await fetchOrders(); }
+    catch (err) { setDetailError(err instanceof Error ? err.message : "Không thể cập nhật hạn giao đủ."); } finally { setActionBusy(false); }
   }
 
   async function handleCheckAvailability(orderId: string) {
@@ -719,6 +736,20 @@ export function OrdersPage({
             <option value="CANCELLED">Đã hủy (CANCELLED)</option>
           </select>
 
+          {carrierMode && isCoordinator && <>
+            <select aria-label="Tình trạng hạn giao đủ" value={deadlineStatusFilter} onChange={(event) => { setPage(1); setDeadlineStatusFilter(event.target.value); }}>
+              <option value="">Tất cả hạn giao</option>
+              <option value="UNSET">Chưa đặt hạn</option>
+              <option value="ON_TIME">Còn hạn</option>
+              <option value="OVERDUE">Quá hạn</option>
+              <option value="RESOLVED">Đã xử lý</option>
+            </select>
+            <select aria-label="Sắp xếp theo hạn giao đủ" value={deadlineSort} onChange={(event) => { setPage(1); setDeadlineSort(event.target.value); }}>
+              <option value="">Tạo gần nhất</option>
+              <option value="expected_delivery_at_asc">Hạn giao sớm trước</option>
+              <option value="expected_delivery_at_desc">Hạn giao muộn trước</option>
+            </select>
+          </>}
           <input
             aria-label="Tìm kiếm đơn hàng"
             value={searchInput}
@@ -794,6 +825,7 @@ export function OrdersPage({
                   <th style={{ padding: "10px 8px" }}>Mã đơn</th>
                   <th style={{ padding: "10px 8px" }}>Trạng thái</th>
                   <th style={{ padding: "10px 8px" }}>Số loại sản phẩm</th>
+                  {carrierMode && isCoordinator && <><th style={{ padding: "10px 8px" }}>Tiến độ giao</th><th style={{ padding: "10px 8px" }}>Ngoại lệ</th></>}
                   {isCoordinator && (
                     <>
                       <th style={{ padding: "10px 8px" }}>Người nhận</th>
@@ -824,6 +856,11 @@ export function OrdersPage({
                     <td style={{ padding: "10px 8px" }}>
                       {item.item_type_count} loại
                     </td>
+                    {carrierMode && isCoordinator && <><td style={{ padding: "10px 8px" }}>{item.fulfillment_outcome ?? "Đang xử lý"}{item.short_item_count ? ` · thiếu ${item.short_item_count} dòng` : ""}</td><td style={{ padding: "10px 8px" }}>{[
+                      item.allocation_shortage === true ? "Thiếu tồn khả dụng" : item.allocation_shortage === null ? "Chưa rõ tồn" : "",
+                      item.delivery_deadline_status === "UNSET" ? "Chưa đặt hạn" : item.delivery_overdue ? "Quá hạn giao" : "",
+                      item.has_unresolved_failure ? "Lỗi chưa đối soát" : "",
+                    ].filter(Boolean).join(" · ") || "—"}</td></>}
                     {isCoordinator && (
                       <>
                         <td style={{ padding: "10px 8px" }}>
@@ -1003,6 +1040,8 @@ export function OrdersPage({
 
           {isCoordinator && selectedOrder.status !== "CANCELLED" && <label style={{ display: "block", maxWidth: "520px", marginBottom: "14px", fontSize: "12px", fontWeight: 700 }}>Lý do hủy (không bắt buộc)<input aria-label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={500} style={{ display: "block", width: "100%", height: "40px", marginTop: "6px", padding: "0 12px", borderRadius: "8px", border: "1px solid #e4d6de" }} /></label>}
 
+          {carrierMode && isCoordinatorOrder(selectedOrder, role) && selectedOrder.status !== "CANCELLED" && <div className="management-form"><label>Hạn giao đủ (giờ Việt Nam)<input aria-label="Hạn giao đủ" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></label><label>Lý do đổi hạn<input aria-label="Lý do đổi hạn giao" value={deadlineReason} maxLength={500} onChange={(e) => setDeadlineReason(e.target.value)} /></label><button type="button" className="primary-button compact" disabled={actionBusy || !deadline} onClick={() => void handleDeadline(selectedOrder)}>Lưu hạn giao đủ</button></div>}
+
           {isCoordinatorOrder(selectedOrder, role) && (
             <div
               style={{
@@ -1048,6 +1087,26 @@ export function OrdersPage({
               <li key={item.order_item_id}>{item.product_code} · Đã giao {item.delivered_quantity}/{item.ordered_quantity}</li>,
             )}</ul>
           </div>}
+
+          {carrierMode && isCoordinatorOrder(selectedOrder, role) && <div className="movement-list"><h3>Tiến độ theo dòng</h3>{selectedOrder.items.map((item) => { const value = item.delivery_progress; return <article key={item.id}><strong>{item.product_code_snapshot}</strong><span>Đặt {value?.ordered_quantity ?? item.quantity} · Phân bổ {value?.allocated_quantity ?? "—"} · Xuất {value?.issued_quantity ?? "—"} · Chờ bàn giao {value?.awaiting_handover_quantity ?? "—"} · Đang giao {value?.delivering_quantity ?? "—"} · Đã giao {value?.delivered_quantity ?? 0} · Còn thiếu {value?.missing_quantity ?? item.quantity}</span>{(value?.failed_quantity ?? 0) > 0 && <small>Lỗi giao chưa đối soát: {value?.failed_quantity} · Hoàn đủ điều kiện {value?.eligible_returned_quantity ?? 0} · Không đủ điều kiện {value?.ineligible_returned_quantity ?? 0}</small>}</article>; })}</div>}
+          {carrierMode && isCoordinatorOrder(selectedOrder, role) && selectedOrder.allocations?.map((lot) => {
+            const product = (allocationItemId: string) => {
+              const itemId = lot.lines.find((line) => line.allocation_item_id === allocationItemId)?.order_item_id;
+              return selectedOrder.items.find((line) => line.id === itemId)?.product_code_snapshot ?? allocationItemId;
+            };
+            return <details key={lot.id} className="management-card">
+              <summary>{lot.retry_no ? `Lô giao lại ${lot.retry_no}` : "Lô gốc"} · {lot.status} · {lot.id}</summary>
+              {lot.shipments.map((shipment) => <p key={shipment.id}>{shipment.tracking_code} · {shipment.carrier_name} · {shipment.status}</p>)}
+              {lot.attempts.map((attempt) => <div key={attempt.id}>
+                <strong>Kết quả {attempt.source === "DEMO_SERVICE" ? "giả lập" : "chuyến cũ"} · {attempt.id}</strong>
+                <ul>{attempt.lines.map((line) => <li key={line.allocation_item_id}>{product(line.allocation_item_id)} · {line.outcome} · Đã giao {line.delivered_quantity}{line.reason ? ` · ${line.reason}` : ""}</li>)}</ul>
+              </div>)}
+              {lot.receipts.map((receipt) => <div key={receipt.id}>
+                <strong>Phiếu trả · {receipt.id}</strong>
+                <ul>{receipt.lines.map((line) => <li key={line.allocation_item_id}>{product(line.allocation_item_id)} · Nhập lại {line.eligible_quantity} · Loại {line.not_eligible_quantity}{line.condition_reason ? ` · ${line.condition_reason}` : ""}</li>)}</ul>
+              </div>)}
+            </details>;
+          })}
 
           {auditItems && <div className="movement-list"><h3>Lịch sử thay đổi đơn hàng</h3>{auditItems.length === 0 ? <p>Chưa có lịch sử thay đổi.</p> : auditItems.map((item) => <article key={item.id}><strong>{item.action}</strong><span>{item.reason ?? "Không ghi lý do"}</span><small>{formatVnDateTime(item.created_at)} · {item.actor_id}</small><details><summary>Dữ liệu trước/sau</summary><pre>{JSON.stringify({ before: item.before_state, after: item.after_state }, null, 2)}</pre></details></article>)}<div className="pagination"><button disabled={auditPage <= 1} onClick={() => void handleLoadAudit(selectedOrder.id, auditPage - 1)}>← Trang trước</button><span>Trang {auditPage}/{auditTotalPages}</span><button disabled={auditPage >= auditTotalPages} onClick={() => void handleLoadAudit(selectedOrder.id, auditPage + 1)}>Trang sau →</button></div></div>}
 

@@ -14,6 +14,7 @@ import { apiError } from "../auth/api-error";
 import { Authorized } from "../auth/auth.decorators";
 import { AuthRequest } from "../auth/auth.types";
 import { MAX_CSV_FILE_BYTES } from "./csv-import.parser";
+import { CarrierOrdersService } from "./carrier-orders.service";
 import { OrdersService } from "./orders.service";
 import {
   CsvImportSuccessResponse,
@@ -202,7 +203,7 @@ async function readMultipartRequestStream(
 
 @Controller("orders")
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(private readonly ordersService: OrdersService, private readonly carrierOrders: CarrierOrdersService) {}
 
   @Get("suggest-code")
   @Authorized("COORDINATOR")
@@ -246,6 +247,13 @@ export class OrdersController {
     @Param("id") id: string,
   ): Promise<OrderDetailResponse> {
     return this.ordersService.getOrderById(request.auth!.user.role, id);
+  }
+
+  @Patch(":id/delivery-deadline")
+  @Authorized("COORDINATOR")
+  changeDeliveryDeadline(@Req() request: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
+    assertJsonContentType(request.headers);
+    return this.carrierOrders.deadline(id, body, request.auth!.user.id);
   }
 
   @Patch(":id")

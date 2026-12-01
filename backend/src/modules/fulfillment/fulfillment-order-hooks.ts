@@ -26,11 +26,12 @@ export async function releaseOrderFulfillmentForCancellation(
   orderId: string,
   actorId: string | null,
   reason: string | null,
+  allocationId?: string,
 ): Promise<void> {
   // Unit doubles written before Sprint 2 do not expose the additive delegate.
   if (!(tx as unknown as { allocation?: unknown }).allocation) return;
   const allocations = await tx.allocation.findMany({
-    where: { orderId },
+    where: { orderId, id: allocationId },
     include: {
       items: { include: { orderItem: { select: { productId: true } } } },
       task: true,

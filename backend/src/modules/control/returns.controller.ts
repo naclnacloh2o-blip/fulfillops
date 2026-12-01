@@ -2,11 +2,11 @@ import { Body, Controller, Get, Headers, Post, Req } from "@nestjs/common";
 import { Authorized } from "../auth/auth.decorators";
 import type { AuthRequest } from "../auth/auth.types";
 import { assertJsonContentType } from "../orders/orders.validation";
-import { ReturnsService } from "./returns.service";
+import { WarehouseReturnsService } from "../fulfillment/warehouse-returns.service";
 
 @Controller("control/returns")
 export class ReturnsController {
-  constructor(private readonly returns: ReturnsService) {}
+  constructor(private readonly returns: WarehouseReturnsService) {}
 
   @Get("eligible")
   @Authorized("WAREHOUSE_STAFF")

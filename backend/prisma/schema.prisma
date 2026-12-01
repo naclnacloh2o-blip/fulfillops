@@ -9,6 +9,7 @@ datasource db {
 }
 
 enum UserRole {
+  ADMIN
   COORDINATOR
   WAREHOUSE_STAFF
   DRIVER
@@ -144,6 +145,7 @@ enum DeliveryOutcome {
 }
 
 model User {
+  version                  Int                 @default(1)
   id                       String              @id @default(uuid()) @db.Uuid
   username                 String              @unique @db.VarChar(50)
   fullName                 String?             @map("full_name") @db.VarChar(200)
@@ -255,6 +257,7 @@ model Inventory {
 }
 
 model Order {
+  closedShortAt      DateTime?    @map("closed_short_at") @db.Timestamptz(3)
   id                 String       @id @default(uuid()) @db.Uuid
   orderCode          String       @unique @map("order_code") @db.VarChar(50)
   recipientName      String       @map("recipient_name") @db.VarChar(200)
@@ -313,6 +316,8 @@ model OrderItem {
 }
 
 model Allocation {
+  retryNo             Int?              @map("retry_no")
+  shipments           CarrierShipment[]
   id                  String            @id @default(uuid()) @db.Uuid
   orderId             String            @map("order_id") @db.Uuid
   warehouseId         String            @map("warehouse_id") @db.Uuid
@@ -438,15 +443,19 @@ model TripAllocation {
 }
 
 model DeliveryAttempt {
+  carrierShipmentId String?         @unique @map("carrier_shipment_id") @db.Uuid
+  carrierShipment   CarrierShipment? @relation(fields: [carrierShipmentId], references: [id], onDelete: Restrict)
+  source            String?          @db.VarChar(30)
+  returnReceipts    ReturnReceipt[]
   id             String               @id @default(uuid()) @db.Uuid
-  tripId         String               @map("trip_id") @db.Uuid
+  tripId         String?              @map("trip_id") @db.Uuid
   allocationId   String               @map("allocation_id") @db.Uuid
   idempotencyKey String               @map("idempotency_key") @db.VarChar(100)
   payloadHash    String               @map("payload_hash") @db.VarChar(64)
   sequence       Int
   reportedById   String               @map("reported_by") @db.Uuid
   reportedAt     DateTime             @default(now()) @map("reported_at") @db.Timestamptz(3)
-  trip           Trip                 @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  trip           Trip?                @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   allocation     Allocation           @relation(fields: [allocationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   reportedBy     User                 @relation("DeliveryAttemptReporter", fields: [reportedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
   lines          DeliveryResultLine[]
@@ -611,6 +620,8 @@ model RecommendationCandidate {
 }
 
 model ReturnReceipt {
+  deliveryAttemptId String?          @map("delivery_attempt_id") @db.Uuid
+  deliveryAttempt   DeliveryAttempt? @relation(fields: [deliveryAttemptId], references: [id], onDelete: Restrict)
   id             String              @id @default(uuid()) @db.Uuid
   allocationId   String              @map("allocation_id") @db.Uuid
   warehouseId    String              @map("warehouse_id") @db.Uuid
@@ -626,12 +637,15 @@ model ReturnReceipt {
   confirmedBy    User                @relation("ReturnReceiptConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
   lines          ReturnReceiptLine[]
 
+  @@index([deliveryAttemptId])
   @@unique([warehouseId, idempotencyKey])
   @@index([allocationId, confirmedAt])
   @@map("return_receipts")
 }
 
 model ReturnReceiptLine {
+  notEligibleQuantity Int               @default(0) @map("not_eligible_quantity")
+  conditionReason     String?           @map("condition_reason") @db.VarChar(500)
   id               String         @id @default(uuid()) @db.Uuid
   receiptId        String         @map("receipt_id") @db.Uuid
   allocationItemId String         @map("allocation_item_id") @db.Uuid
@@ -642,4 +656,60 @@ model ReturnReceiptLine {
   @@unique([receiptId, allocationItemId])
   @@index([allocationItemId])
   @@map("return_receipt_lines")
+}
+
+
+enum CarrierShipmentStatus {
+  DRAFT
+  HANDED_OVER
+  RESULT_RECORDED
+  CANCELLED
+
+  @@map("carrier_shipment_status")
+}
+
+model Carrier {
+  id            String            @id @default(uuid()) @db.Uuid
+  code          String            @unique @db.VarChar(30)
+  name          String            @db.VarChar(200)
+  active        Boolean           @default(true)
+  dailyLotLimit Int?              @map("daily_lot_limit")
+  version       Int               @default(1)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  shipments     CarrierShipment[]
+
+  @@map("carriers")
+}
+
+model CarrierShipment {
+  id              String                @id @default(uuid()) @db.Uuid
+  trackingCode    String                @unique @map("tracking_code") @db.VarChar(60)
+  allocationId    String                @map("allocation_id") @db.Uuid
+  carrierId       String                @map("carrier_id") @db.Uuid
+  status          CarrierShipmentStatus @default(DRAFT)
+  handoverDueAt   DateTime              @map("handover_due_at") @db.Timestamptz(3)
+  deliveryNote    String?               @map("delivery_note") @db.VarChar(500)
+  handedOverAt    DateTime?             @map("handed_over_at") @db.Timestamptz(3)
+  version         Int                   @default(1)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  allocation      Allocation            @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  carrier         Carrier               @relation(fields: [carrierId], references: [id], onDelete: Restrict)
+  deliveryAttempt DeliveryAttempt?
+
+  @@index([carrierId, handoverDueAt, status])
+  @@index([allocationId])
+  @@map("carrier_shipments")
+}
+
+model CarrierCommandReplay {
+  actorId     String @map("actor_id") @db.Uuid
+  command     String @db.VarChar(60)
+  key         String @db.VarChar(100)
+  payloadHash String @map("payload_hash") @db.VarChar(64)
+  response    Json
+
+  @@id([actorId, command, key])
+  @@map("carrier_command_replays")
 }

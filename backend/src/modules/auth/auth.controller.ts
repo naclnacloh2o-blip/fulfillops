@@ -91,7 +91,7 @@ export class AuthController {
   }
 
   @Get("me")
-  @Authorized("COORDINATOR", "WAREHOUSE_STAFF", "DRIVER")
+  @Authorized("ADMIN", "COORDINATOR", "WAREHOUSE_STAFF", "DRIVER")
   @Header("Cache-Control", "no-store")
   me(
     @Req() request: AuthRequest,
@@ -107,7 +107,7 @@ export class AuthController {
   }
 
   @Post("logout")
-  @Authorized("COORDINATOR", "WAREHOUSE_STAFF", "DRIVER")
+  @Authorized("ADMIN", "COORDINATOR", "WAREHOUSE_STAFF", "DRIVER")
   @HttpCode(204)
   @Header("Cache-Control", "no-store")
   async logout(

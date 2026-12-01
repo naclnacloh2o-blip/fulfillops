@@ -6,7 +6,7 @@ Dự án do Nhóm 14 thực hiện trong môn Công nghệ phần mềm. Các th
 
 ## Ba Sprint chính thức và các thay đổi sau nghiệm thu
 
-[SPEC-007 và hồ sơ CR-001](docs/specs/README.md#đề-xuất-sau-nghiệm-thu--đối-tác-giao-hàng-giả-lập) đề xuất bàn giao lô đã xuất cho đối tác giao hàng giả lập. Hồ sơ đang chờ duyệt trước triển khai. Hướng dẫn chạy dưới đây áp dụng cho phiên bản đã nghiệm thu với xe và tài xế nội bộ.
+[SPEC-007 v0.3](docs/specs/SPEC-007-carrier-demo.md) mô tả CR-001 về bàn giao lô đã xuất cho đối tác giả lập. Để chạy trên database demo riêng, xem [hướng dẫn Carrier](docs/testing/carrier-demo-runbook.md) và [kết quả nghiệm thu](docs/testing/carrier-demo-acceptance.md). Hướng dẫn dưới đây phục vụ bản đã nghiệm thu với xe và tài xế nội bộ.
 
 | Sprint | Nghiệp vụ | Nghiệm thu |
 | --- | --- | --- |

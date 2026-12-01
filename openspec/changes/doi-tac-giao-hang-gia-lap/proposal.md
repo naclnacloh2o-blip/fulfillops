@@ -4,8 +4,12 @@ CR-001 hỗ trợ doanh nghiệp thuê ngoài việc giao hàng và giữ bằng
 
 ## What Changes
 
+Bước 1.1 kế thừa giao ước tại 721380e, bổ sung FR-057–061.
+
 - Thêm quản trị tài khoản nội bộ và danh mục đơn vị vận chuyển, có audit và thu hồi phiên.
 - Thêm vận đơn cho lô ISSUED, ghi bàn giao toàn lô, kết quả giả lập từng dòng và truy tiến độ qua hai kho.
+- Thêm năng lực số lô/ngày, lựa chọn theo ngày, hạn bàn giao/giao đủ và trạng thái quá hạn dẫn xuất.
+- Đối soát theo dòng, kỳ vọng hoàn/tồn thực nhận, giới hạn giao lại và kết thúc giao thiếu.
 - Nối ngoại lệ, hàng thực trả và giao lại với nguồn kết quả. Giữ dữ liệu và đường xử lý chuyến nội bộ chuyển tiếp.
 - Cổng hãng, API thật, GPS, tuyến, xe của hãng, phí/COD, hợp đồng và bồi thường thuộc phạm vi mở rộng.
 

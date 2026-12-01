@@ -6,7 +6,7 @@
 - **Nguồn:** `SPEC-007`, `SPEC-007-api-contract`, OpenSpec change `doi-tac-giao-hang-gia-lap`
 - **Baseline đặc tả:** nhánh `refactor/carrier-demo`, nền `61b78a7455f938f8364987db683753fc153aad23`
 
-Tài liệu này định nghĩa expected result cho Bước 2. Sự tồn tại của Test Case không phải bằng chứng PASS. Kết quả chỉ được ghi sau khi chạy trên SHA triển khai xác định và liên kết vào [RTM thay đổi](../specs/carrier-demo-traceability.md). Các báo cáo nghiệm thu Sprint 1–4 vẫn là bằng chứng lịch sử cho bản xe và tài xế nội bộ.
+Tài liệu này định nghĩa expected result cho Bước 2. Bước 1.1 bổ sung [TC-133–140 về năng lực và thời hạn](carrier-demo-capacity-deadlines-cases.md) và [TC-141–152 về tiến độ, hoàn và giao lại](carrier-demo-quantities-recovery-cases.md). ID TC-103–132 giữ nguyên. Dùng điều kiện dự kiến ngày và xác nhận giữ slot trước mọi ca handover thành công. Sự tồn tại của Test Case không phải bằng chứng PASS. Kết quả chỉ được ghi sau khi chạy trên SHA triển khai xác định và liên kết vào [RTM thay đổi](../specs/carrier-demo-traceability.md). Các báo cáo nghiệm thu Sprint 1–4 vẫn là bằng chứng lịch sử cho bản xe và tài xế nội bộ.
 
 ## 1. Fixture chuẩn dùng chung
 
@@ -17,11 +17,11 @@ Tài liệu này định nghĩa expected result cho Bước 2. Sự tồn tại 
 | Kho B | Allocation B gồm X = 4, đã `ISSUED` |
 | Kết quả A | X `FULL` 6/6; Y `PARTIAL` 2/4 có lý do |
 | Kết quả B | X `FAILED` 0/4 có lý do |
-| Nhận trả | Kho A nhận Y = 2; kho B nhận X = 3 rồi X = 1 |
+| Nhận trả | Sau tín hiệu dự kiến, kho A thực nhận Y = 2; kho B thực nhận X = 3 rồi X = 1. Các phần đều đủ điều kiện trong fixture chính. |
 | Giao lại | Allocation recovery có lineage/cap theo receipt, đi lại reserve → task → issue → **vận đơn mới** |
 | Đích cuối | Tổng giao X = 10, Y = 4; Order chỉ đạt giao đủ khi mọi dòng đủ số lượng |
 
-Vòng đời test là `DRAFT → HANDED_OVER → IN_TRANSIT → RESULT_RECORDED`, với nhánh `DRAFT → CANCELLED`. Một terminal result batch phải có đúng một dòng cho mỗi `AllocationItem`, kể cả dòng `FAILED` có số giao bằng 0.
+Vòng đời test là `DRAFT → HANDED_OVER → IN_TRANSIT → RESULT_RECORDED`, với nhánh `DRAFT → CANCELLED`. Start và execute là hai lệnh với trạng thái IN_TRANSIT quan sát được. Một terminal result batch phải có đúng một dòng cho mỗi `AllocationItem`, kể cả dòng `FAILED` có số giao bằng 0.
 
 ## 2. Admin, tài khoản và phiên
 
@@ -30,7 +30,7 @@ Vòng đời test là `DRAFT → HANDED_OVER → IN_TRANSIT → RESULT_RECORDED`
 - **AC:** `AC-FR050-01`.
 - **Given:** database demo chưa từng có Admin, kể cả khi đã có User legacy; cấu hình bootstrap local dùng credential giả riêng; sau seed có đúng một Admin active.
 - **When:** đăng nhập Admin; thử khóa, hạ quyền hoặc xóa cứng Admin active cuối cùng; bootstrap lại.
-- **HTTP/UI:** đăng nhập được và thấy khu vực quản trị; thao tác làm mất Admin cuối cùng bị `409`; không có self-registration.
+- **HTTP/UI:** đăng nhập được và thấy khu vực quản trị; thao tác làm mất Admin cuối cùng bị `409`; không có self-registration. Với hai Admin thử khóa/hạ role lẫn nhau bằng hai kết nối PostgreSQL, sau race còn ít nhất một Admin hoạt động, session và audit khớp lệnh thắng.
 - **DB/audit:** seed lại không tạo account thứ hai; chỉ lưu hash; lệnh bị chặn không đổi User/Session; không có credential thật/provider token.
 
 ### `TC-104` — Admin quản lý account và truy vấn danh sách
@@ -101,7 +101,7 @@ Vòng đời test là `DRAFT → HANDED_OVER → IN_TRANSIT → RESULT_RECORDED`
 
 - **AC:** `AC-FR052-01`.
 - **When:** lọc theo mã/order/allocation/warehouse/carrier/status/time, sort/page và mở chi tiết mới/legacy.
-- **Kỳ vọng:** contract list/empty đúng; legacy đánh dấu `LEGACY_INTERNAL`, field thiếu giữ null/unknown; staff chỉ thấy phạm vi cần; Driver chỉ thấy Trip được gán qua projection legacy.
+- **Kỳ vọng:** contract list/empty đúng; legacy đánh dấu `LEGACY_TRIP`, field thiếu giữ null/unknown; staff chỉ thấy phạm vi cần; Driver chỉ thấy Trip được gán qua projection legacy.
 
 ### `TC-114` — Đổi đối tác hoặc hủy trước bàn giao
 
@@ -151,13 +151,13 @@ Vòng đời test là `DRAFT → HANDED_OVER → IN_TRANSIT → RESULT_RECORDED`
 
 - **AC:** `AC-FR054-01`.
 - **When:** demo service gửi event đúng/sai thứ tự, sequence trùng, cùng key cùng/khác payload và hai event song song.
-- **Kỳ vọng:** command hợp lệ ghi hai event riêng `IN_TRANSIT` và `RESULT_RECORDED` cùng một transaction; DRAFT/CANCELLED không nhận result; stale version hoặc caller-customized result bị chặn; retry trả resource cũ; conflict không ghi dở; sequence append-only/unique.
+- **Kỳ vọng:** Start commit IN_TRANSIT và đọc được qua API trước khi execute. Execute commit RESULT_RECORDED cùng batch hoặc rollback batch và giữ IN_TRANSIT nếu lỗi. DRAFT/CANCELLED/HANDED_OVER không nhận result; stale version và caller-customized result bị chặn; retry đúng key trả kết quả cũ; sequence append-only/unique.
 
 ### `TC-120` — Terminal batch đủ mọi dòng
 
 - **AC:** `AC-FR054-01`.
 - **Given:** Allocation A X=6,Y=4.
-- **When:** gửi X FULL 6, Y PARTIAL 2 có reason; thử thiếu/lặp line, FULL sai remaining, PARTIAL 0/4, FAILED >0 hoặc thiếu reason.
+- **When:** sau lệnh start, chọn fixture sinh X FULL 6, Y PARTIAL 2 có reason. Inject typed output nội bộ để thử thiếu/lặp line, FULL sai remaining, PARTIAL 0/4, FAILED >0 hoặc thiếu reason.
 - **Kỳ vọng:** batch hợp lệ ghi một attempt và đúng hai result lines, shipment RESULT_RECORDED; batch sai rollback; terminal batch thứ hai bị chặn.
 
 ### `TC-121` — Tiến độ Order nhiều kho và bảo toàn số lượng
@@ -219,6 +219,7 @@ Vòng đời test là `DRAFT → HANDED_OVER → IN_TRANSIT → RESULT_RECORDED`
 ### `TC-127` — Control dispatch tới module sở hữu
 
 - **AC:** `AC-FR055-03`.
+- **Hồi quy owner commands:** APPROVE allocation replacement qua Fulfillment, legacy receive-return qua Warehouse/Inventory, legacy recovery qua Fulfillment. Transport vẫn là writer cho reassignment trước cutover, command retired bị chặn sau cutover. Phát lỗi giữa owner command và ghi approval/audit để kiểm rollback, đối chiếu tất cả source rows. Control chỉ ghi Recommendation/Alert và audit tương ứng.
 - **Given:** recommendation đổi carrier trước handover và retry sau return; source version bị thay.
 - **When:** approve candidate hợp lệ và stale.
 - **Kỳ vọng:** Control gọi command module sở hữu để revalidate; không update trực tiếp shipment/allocation/inventory; stale `409`; approve nguyên tử; history giữ actor/version/candidate/result.
@@ -251,7 +252,7 @@ Vòng đời test là `DRAFT → HANDED_OVER → IN_TRANSIT → RESULT_RECORDED`
 - **AC:** `AC-FR056-02`.
 - **Given:** Trip IN_TRANSIT có assigned Driver active; biến thể Driver bị khóa/mất quyền.
 - **When:** assigned driver result/complete; driver khác và Driver gọi global Order API; Coordinator dùng exception command có evidence khi driver không khả dụng.
-- **Kỳ vọng:** chỉ assigned active Driver dùng endpoint legacy thường; Driver mất global order list/detail và không có carrier command; Coordinator exception có permission/audit/evidence, không sửa assignment history; drain xong không sinh Trip mới.
+- **Kỳ vọng:** chỉ assigned active Driver dùng endpoint legacy thường; Driver mất global order list/detail và không có carrier command; Coordinator exception có permission/audit/evidence, không sửa assignment history; drain xong không sinh Trip mới; UI chuyển tiếp có lối vào riêng, không có nút tạo Trip hay điều khiển Carrier cho Driver.
 
 ### `TC-131` — Database trống migrate, seed và bật cutover
 
@@ -291,4 +292,4 @@ Vòng đời test là `DRAFT → HANDED_OVER → IN_TRANSIT → RESULT_RECORDED`
 
 Mỗi kết quả phải ghi SHA Spec đã duyệt, SHA triển khai, OS/Node/npm/PostgreSQL/Chromium/timezone, command/exit code, tên test thật, PASS/FAIL/SKIP/BLOCKED, fixture IDs và thời gian. Test command phải lưu response/error, hậu điều kiện DB, AuditLog và InventoryMovement. Concurrency dùng ít nhất hai connection PostgreSQL độc lập. Rollback có fault injection hoặc failure thật giữa transaction.
 
-Gate D chỉ đạt khi DB trống và DB cũ migrate được, seed/demo hoạt động, legacy drain và carrier mới có hậu kiểm DB. Gate E cần kết quả cho quyền, shipment, handover, result, tồn/return/retry, dependency/regression, offline và upgrade. Gate F cần RTM hai chiều, hướng dẫn demo, bằng chứng API/DB/browser, bảng tự đánh giá và giới hạn. Không dùng ảnh UI thay assertion API/DB và không ghi PASS từ tên file hoặc revision khác.
+Gate D chỉ đạt khi DB trống và DB cũ migrate được, seed/demo hoạt động, legacy drain và carrier mới có hậu kiểm DB. Gate E cần kết quả cho quyền, shipment, năng lực/ngày, hai thời hạn, handover, result, tiến độ, tồn/hai loại thực nhận/giao lại có cap/kết thúc thiếu, dependency/regression, offline và upgrade. Gate F cần RTM hai chiều, hướng dẫn demo, bằng chứng API/DB/browser, bảng tự đánh giá và giới hạn. Không dùng ảnh UI thay assertion API/DB và không ghi PASS từ tên file hoặc revision khác.

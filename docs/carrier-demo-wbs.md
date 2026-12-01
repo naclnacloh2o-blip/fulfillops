@@ -2,7 +2,7 @@
 
 - **Change ID:** `CR-001`
 - **Trạng thái:** `Proposed / Pending Review`
-- **Nền:** `61b78a7455f938f8364987db683753fc153aad23`
+- **Nền runtime:** `61b78a7455f938f8364987db683753fc153aad23` · **Spec kế thừa:** `721380e`
 - **Phạm vi tài liệu:** đề xuất phân công Bước 2; không thay bằng chứng phân công/đóng góp Sprint 1–4 tại [phân công hiện hành](phan-cong.md)
 
 Mã TV1–TV8 kế thừa đúng thành viên hiện có. “Owner” dưới đây là người được **đề xuất** chịu trách nhiệm. Chỉ cập nhật thành “thực hiện/review/test” khi có Issue, PR, commit và kết quả thật.
@@ -11,20 +11,28 @@ Mã TV1–TV8 kế thừa đúng thành viên hiện có. “Owner” dưới đ
 
 | WBS / Change | Feature, Story, FR/AC | Owner đề xuất | Phối hợp / reviewer đề xuất | Module/file dự kiến | Dependency phải khóa trước | TC / Definition of Done | Trạng thái và bằng chứng |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `C1.1 / CR-001-SPEC` | toàn bộ `FEAT-016..019`, `US-036..042`, `FR-050..056` | TV1 | TV2, TV5, TV6, TV7, TV8 review | `docs/business`, `docs/specs`, OpenSpec `doi-tac-giao-hang-gia-lap`, RTM | quyết định Admin, custody, result batch, legacy cutover | liên kết/ID/strict validation; một commit docs được duyệt | Specified draft; AI-assisted; review Pending |
+| `C1.1 / CR-001-SPEC` | toàn bộ `FEAT-016..021`, `US-036..047`, `FR-050..061` | TV1 | TV2, TV5, TV6, TV7, TV8 review | `docs/business`, `docs/specs`, OpenSpec `doi-tac-giao-hang-gia-lap`, RTM | quyết định Admin, custody, result batch, legacy cutover | liên kết/ID/strict validation; một commit docs được duyệt | Specified draft; AI-assisted; review Pending |
 | `C1.2 / CR-001-DATA` | `FR-051..056` | TV1 | TV3, TV6, TV7, TV8; TV5 test review | Prisma schema, migration, seed | data model + upgrade/cutover contract | `TC-109`, `TC-112`, `TC-117`, `TC-128..132`; DB mới/cũ đối soát | Planned |
 | `C1.3 / CR-001-ADMIN` | `FEAT-016/US-036/FR-050` | TV1 backend, TV2 frontend | TV5 reviewer/tester | auth/admin API/service, User/Session, Admin UI | permission names, bootstrap, session revocation lock order | `TC-103..107`; API/UI/DB/audit cùng contract | Planned |
-| `C1.4 / CR-001-DIRECTORY` | `FEAT-016/US-037/FR-051` | TV3 | TV1 API/schema review, TV2 UI, TV5 test | carrier API/service/validation/projection, Admin UI, seed | Carrier fields, search/sort/page và `accepting_new_shipments` | `TC-108..110`; deterministic query + concurrency | Planned |
+| `C1.4 / CR-001-DIRECTORY` | `FEAT-016/US-037/FR-051` | TV3 | TV1 API/schema review, TV2 UI, TV5 test | carrier API/service/validation/projection, Admin UI, seed | Carrier fields, search/sort/page và trạng thái theo BR-049/056 | `TC-108..110`; deterministic query + concurrency | Planned |
 | `C1.5 / CR-001-SHIPMENT` | `FEAT-017/US-038/FR-052` | TV8 | TV1 reviewer, TV6 fulfillment contract, TV2 UI, TV5 test | transport shipment service/controller/validation/UI | Allocation ISSUED contract, unique non-cancelled shipment, idempotency | `TC-111..114`; no inventory mutation | Planned |
 | `C1.6 / CR-001-HANDOVER` | `FEAT-017/US-039/FR-053` | TV8 | TV7 custody evidence, TV1 review, TV5 test | handover command/event/timeline/UI | full-lot fields, lock order, rejection contract | `TC-115..117`; transaction/race/rollback evidence | Planned |
 | `C1.7 / CR-001-DEMO` | `FEAT-018/US-040/FR-054` | TV8 | TV4 Order projection, TV2 UI, TV1 review, TV5 test | demo carrier service, event/result/progress APIs and UI | provider-owned scenarios, source/requester, terminal batch | `TC-118..122`; deterministic + offline browser | Planned |
 | `C1.8 / CR-001-RETURN` | `FEAT-018/US-041/FR-055`, `AC-FR055-01..02` | TV7 return, TV6 recovery | TV3 inventory, TV1 transaction review, TV5 test | ReturnReceipt link, inventory command, fulfillment recovery | outstanding formula, receipt-line capacity, lock order | `TC-123..126`; conservation/race/rollback | Planned |
 | `C1.9 / CR-001-CONTROL` | `FEAT-018/US-041/FR-055`, `AC-FR055-03` | TV1 | TV6, TV7, TV8 providers; TV5 test | Control recommendation/alerts/dashboard adapters | owner command interfaces and version set | `TC-127`; no direct cross-module writes | Planned |
 | `C1.10 / CR-001-LEGACY` | `FEAT-019/US-042/FR-056` | TV8 | TV1 auth/migration, TV4 Order projection, TV5 test | Trip/Driver guards/adapters, migration, cutover command | cutover instant, DRAFT/READY cancel, IN_TRANSIT exception permission | `TC-128..132` | Planned |
-| `C1.11 / CR-001-QA` | mọi AC | TV5 | mọi owner sửa lỗi; TV1 release review | backend/frontend tests, Chromium, demo fixture, acceptance report | stable API/seed/migration and approved Spec SHA | `TC-103..132`; Gate D/E/F evidence by same revision | Planned |
+| `C1.11 / CR-001-QA` | mọi AC | TV5 | mọi owner sửa lỗi; TV1 release review | backend/frontend tests, Chromium, demo fixture, acceptance report | stable API/seed/migration and approved Spec SHA | `TC-103..152`; Gate D/E/F evidence by same revision | Planned |
 | `C1.12 / CR-001-DEMO-HANDOFF` | `FR-054..056` | TV5 | TV1 presenter, TV2 UI, TV8 transport | README/demo guide, acceptance report, RTM result links | release candidate and offline environment | fixture chuẩn + phản biện + 10 tiêu chí; no unverified PASS | Planned |
+| `C1.13 / CR-001-CAPACITY` | `UC-038 / US-043 / FEAT-020 / FR-057 / AC-FR057-01..04` | TV8 Transport | TV3 cấu hình, TV2 UI; TV1 review giao dịch, TV5 kiểm thử | `backend/src/modules/transport`, Admin Carrier service, Prisma, `frontend/src/features/transport` | đối tác/ngày và khóa reservation theo [SPEC-007](specs/carrier-demo-capacity-deadlines.md) | `TC-133..136`; đạt race slot cuối, rollback đổi plan và snapshot số còn | Planned |
+| `C1.14 / CR-001-DEADLINES` | `UC-039 / US-044 / FEAT-020 / FR-058 / AC-FR058-01..04` | TV8 hạn bàn giao, TV4 hạn giao | TV1 Control/review, TV2 UI, TV5 test | `transport.service.ts`, `orders.service.ts`, `alerts.service.ts`; UI Orders/Transport | [Hai nguồn deadline, window/filter và event audit](specs/carrier-demo-capacity-deadlines.md) | `TC-137..140`; trước/bằng/sau deadline, audit và resolve đúng | Planned |
+| `C1.15 / CR-001-PROGRESS` | `UC-040 / US-045 / FEAT-021 / FR-059 / AC-FR059-01..04` | TV4 | TV6 lineage, TV8 dữ liệu vận chuyển, TV2 UI; TV5 review test | `orders.projection.ts`, module Orders/Transport, UI truy lô | [Hợp đồng projector, trace và snapshot nhất quán](specs/carrier-demo-quantities-recovery.md) | `TC-141..144`; đối soát đủ cấp, phân biệt gross/net và legacy unknown | Planned |
+| `C1.16 / CR-001-RETURN-CONDITION` | `UC-041 / US-046 / FEAT-021 / FR-060 / AC-FR060-01..04` | TV7 | TV3 Inventory, TV8 simulator; TV1 review, TV5 test | `control/returns.service.ts` làm adapter, Vận hành kho, `inventory.service.ts` | [Return expected, phiếu thực nhận và movement](specs/carrier-demo-quantities-recovery.md) | `TC-145..148`; không ghi nhầm tồn, scope, replay/rollback | Planned |
+| `C1.17 / CR-001-RETRY-LIMIT` | `UC-042 / US-047 / FEAT-021 / FR-061 / AC-FR061-01..04` | TV6 | TV7 issue, TV1 Admin/Control; TV4 và TV5 review | `fulfillment.service.ts`, Admin policy, Prisma lineage, Control alert | [Policy snapshot, cap ở issue và lineage](specs/carrier-demo-quantities-recovery.md) | `TC-149..152`; tách nhánh không vượt cap, không tạo mã khác để né | Planned |
+| `C1.18 / CR-001-SHORT-CLOSE` | `UC-042 / US-047 / FEAT-021 / FR-061 / AC-FR061-01..04` | TV4 | TV1 Control; TV6/TV7/TV8 đối soát và TV5 test | `orders.service.ts`, `orders.projection.ts`, adapter Control, UI tiến độ | [Evidence disposition và đóng thiếu](specs/carrier-demo-quantities-recovery.md) | `TC-149..152`; outcome, race và audit không đổi đơn/tồn/số giao | Planned |
 
 ## 2. Ma trận quyền sở hữu dữ liệu và quy tắc
+
+Xem [ma trận giao diện và contract test](specs/carrier-demo-boundaries.md) theo nguồn ghi và module sử dụng. Các dòng WBS bổ sung ở mục 1 nối trực tiếp UC/US/FR/AC với owner, API, test và DoD.
 
 | Dữ liệu/quy tắc | Module owner / nguồn chuẩn | Module được ghi | Bên đọc/gọi qua contract | Bất biến / TC |
 | --- | --- | --- | --- | --- |
@@ -73,7 +81,7 @@ Một WBS implementation chỉ Done khi có Spec SHA được duyệt, Issue/PR/
 
 | Thuộc tính đóng góp | Giá trị hiện tại |
 | --- | --- |
-| Người được đề xuất giao việc | bảng `C1.1..C1.12` |
+| Người được đề xuất giao việc | bảng `C1.1..C1.18` |
 | Người thực hiện / reviewer / tester | Chưa có bằng chứng; `Pending Review` |
 | Issue / PR / commit triển khai | Chưa có |
 | Kết quả test Bước 2 | Chưa chạy |

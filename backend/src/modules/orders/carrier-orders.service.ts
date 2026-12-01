@@ -164,7 +164,7 @@ export class CarrierOrdersService {
           const pending = progress.lots.some(
             ({ lot, lines }) =>
               lot.status === "HELD" ||
-              lines.some((line) => line.waiting || line.delivering),
+              lines.some((line) => line.waiting || line.delivering || line.recalling),
           );
           const outside = new Map(
             progress.lots.flatMap(({ lines }) =>

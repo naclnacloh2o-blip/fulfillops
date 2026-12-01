@@ -974,6 +974,8 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
   const [eligible, setEligible] = useState<EligibleReturn[]>([]);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [notEligible, setNotEligible] = useState<Record<string, string>>({});
+  const [missing, setMissing] = useState<Record<string, string>>({});
+  const [evidence, setEvidence] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [keys, setKeys] = useState<
     Record<string, { key: string; signature: string }>
@@ -997,22 +999,72 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
   async function confirm(item: EligibleReturn) {
     if (carrierMode) {
       const conditionReason = reasons[item.allocation_id]?.trim();
-      if (item.lines.some((line) => Number(notEligible[line.allocation_item_id] ?? 0) > 0) && !conditionReason) {
-        setError("Hãy nhập lý do hàng thực nhận không đủ điều kiện nhập tồn.");
+      const hasException = item.lines.some((line) =>
+        Number(notEligible[line.allocation_item_id] ?? 0) > 0 ||
+        Number(missing[line.allocation_item_id] ?? 0) > 0,
+      );
+      if (hasException && !conditionReason) {
+        setError("Hãy nhập lý do cho hàng không đủ điều kiện hoặc thiếu/mất.");
+        return;
+      }
+      if (
+        item.pre_handover_recall &&
+        item.lines.some(
+          (line) =>
+            (Number(notEligible[line.allocation_item_id] ?? 0) > 0 ||
+              Number(missing[line.allocation_item_id] ?? 0) > 0) &&
+            !evidence[line.allocation_item_id]?.trim(),
+        )
+      ) {
+        setError("Hãy nhập chứng cứ cho từng dòng không đủ điều kiện hoặc thiếu/mất.");
         return;
       }
       const lines = item.lines.map((line) => ({
         allocation_item_id: line.allocation_item_id,
         eligible_quantity: Number(quantities[line.allocation_item_id] ?? 0),
         not_eligible_quantity: Number(notEligible[line.allocation_item_id] ?? 0),
-        ...(Number(notEligible[line.allocation_item_id] ?? 0) > 0 ? { condition_reason: conditionReason } : {}),
-      })).filter((line) => line.eligible_quantity + line.not_eligible_quantity > 0);
-      if (!item.delivery_attempt_id || lines.length === 0) { setError("Hãy nhập số lượng thực nhận hợp lệ."); return; }
-      const payload = { delivery_attempt_id: item.delivery_attempt_id, lines };
+        ...(item.pre_handover_recall
+          ? { missing_quantity: Number(missing[line.allocation_item_id] ?? 0) }
+          : {}),
+        ...(Number(notEligible[line.allocation_item_id] ?? 0) > 0 ||
+        Number(missing[line.allocation_item_id] ?? 0) > 0
+          ? { condition_reason: conditionReason }
+          : {}),
+        ...(item.pre_handover_recall && evidence[line.allocation_item_id]?.trim()
+          ? { evidence: evidence[line.allocation_item_id].trim() }
+          : {}),
+      })).filter((line) => line.eligible_quantity + line.not_eligible_quantity + ("missing_quantity" in line ? (line.missing_quantity ?? 0) : 0) > 0);
+      if (lines.length === 0) { setError("Hãy nhập số lượng thực nhận hoặc thiếu/mất hợp lệ."); return; }
+      if (!item.pre_handover_recall && !item.delivery_attempt_id) { setError("Không tìm thấy lượt giao cần nhận trả."); return; }
+      const payload = item.pre_handover_recall
+        ? { recall_allocation_id: item.allocation_id, lines: lines.map((line) => ({ ...line, missing_quantity: "missing_quantity" in line ? (line.missing_quantity ?? 0) : 0 })) }
+        : { delivery_attempt_id: item.delivery_attempt_id as string, lines: lines.map(({ allocation_item_id, eligible_quantity, not_eligible_quantity, condition_reason }) => ({ allocation_item_id, eligible_quantity, not_eligible_quantity, ...(condition_reason ? { condition_reason } : {}) })) };
       const signature = JSON.stringify(payload); const previous = keys[item.allocation_id]; const idempotencyKey = previous?.signature === signature ? previous.key : globalThis.crypto.randomUUID();
       setKeys((values) => ({ ...values, [item.allocation_id]: { key: idempotencyKey, signature } })); setBusy(true); setError(""); setNotice("");
-      try { const receipt = await controlApi.confirmCarrierReturn(idempotencyKey, payload); setNotice(`Đã xác nhận phiếu trả ${receipt.id}; chỉ hàng đủ điều kiện được nhập tồn.`); await load(); }
-      catch (err) { setError(errorText(err, "Không thể xác nhận hàng trả.")); } finally { setBusy(false); }
+      try {
+        const receipt = await controlApi.confirmCarrierReturn(idempotencyKey, payload);
+        const clearLines = (values: Record<string, string>) => {
+          const next = { ...values };
+          for (const line of item.lines) delete next[line.allocation_item_id];
+          return next;
+        };
+        setQuantities(clearLines);
+        setNotEligible(clearLines);
+        setMissing(clearLines);
+        setEvidence(clearLines);
+        setReasons((values) => ({ ...values, [item.allocation_id]: "" }));
+        setKeys((values) => {
+          const next = { ...values };
+          delete next[item.allocation_id];
+          return next;
+        });
+        setNotice(`Đã xác nhận phiếu trả ${receipt.id}; chỉ hàng đủ điều kiện được nhập tồn.`);
+        await load();
+      } catch (err) {
+        setError(errorText(err, "Không thể xác nhận hàng trả."));
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     const lines = item.lines
@@ -1106,7 +1158,7 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
                 <strong>
                   {item.order_code} · {carrierMode ? (item.tracking_code ?? "Vận đơn giả lập") : item.trip_code}
                 </strong>
-                <span className="role-pill">{item.warehouse_code}</span>
+                <span className="role-pill">{item.warehouse_code}{item.pre_handover_recall ? " · THU HỒI TRƯỚC BÀN GIAO" : ""}</span>
               </header>
               <div className="table-scroll">
                 <table className="management-table">
@@ -1119,6 +1171,8 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
                       <th>Có thể nhận</th>
                       <th>Thực nhận</th>
                       {carrierMode && <th>Không đủ điều kiện</th>}
+                      {item.pre_handover_recall && <th>Thiếu/mất</th>}
+                      {item.pre_handover_recall && <th>Chứng cứ ngoại lệ</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -1147,6 +1201,8 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
                           />
                         </td>
                         {carrierMode && <td><input aria-label={`Số lượng không đủ điều kiện ${line.product_code}`} type="number" min="0" max={line.outstanding_quantity ?? line.returnable_quantity} value={notEligible[line.allocation_item_id] ?? "0"} onChange={(event) => setNotEligible((values) => ({ ...values, [line.allocation_item_id]: event.target.value }))} /></td>}
+                        {item.pre_handover_recall && <td><input aria-label={`Số lượng thiếu mất ${line.product_code}`} type="number" min="0" max={line.outstanding_quantity ?? line.returnable_quantity} value={missing[line.allocation_item_id] ?? "0"} onChange={(event) => setMissing((values) => ({ ...values, [line.allocation_item_id]: event.target.value }))} /></td>}
+                        {item.pre_handover_recall && <td><input aria-label={`Chứng cứ thu hồi ${line.product_code}`} value={evidence[line.allocation_item_id] ?? ""} onChange={(event) => setEvidence((values) => ({ ...values, [line.allocation_item_id]: event.target.value }))} /></td>}
                       </tr>
                     ))}
                   </tbody>
@@ -1154,7 +1210,7 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
               </div>
               <div className="management-form">
                 <label>
-                  Lý do
+                  {item.pre_handover_recall ? "Lý do ngoại lệ" : "Lý do"}
                   <input
                     aria-label={`Lý do nhận trả ${item.order_code}`}
                     value={reasons[item.allocation_id] ?? ""}
@@ -1172,7 +1228,7 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
                   type="button"
                   onClick={() => void confirm(item)}
                 >
-                  Xác nhận hàng trả {item.order_code}
+                  {item.pre_handover_recall ? "Xác nhận thu hồi" : "Xác nhận hàng trả"} {item.order_code}
                 </button>
               </div>
             </article>

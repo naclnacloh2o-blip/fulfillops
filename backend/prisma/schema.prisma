@@ -316,6 +316,8 @@ model OrderItem {
 }
 
 model Allocation {
+  recallRequestedAt   DateTime?         @map("recall_requested_at") @db.Timestamptz(3)
+  recallCompletedAt   DateTime?         @map("recall_completed_at") @db.Timestamptz(3)
   retryNo             Int?              @map("retry_no")
   shipments           CarrierShipment[]
   id                  String            @id @default(uuid()) @db.Uuid
@@ -620,6 +622,7 @@ model RecommendationCandidate {
 }
 
 model ReturnReceipt {
+  preHandoverRecall Boolean          @default(false) @map("pre_handover_recall")
   deliveryAttemptId String?          @map("delivery_attempt_id") @db.Uuid
   deliveryAttempt   DeliveryAttempt? @relation(fields: [deliveryAttemptId], references: [id], onDelete: Restrict)
   id             String              @id @default(uuid()) @db.Uuid
@@ -644,6 +647,8 @@ model ReturnReceipt {
 }
 
 model ReturnReceiptLine {
+  missingQuantity    Int               @default(0) @map("missing_quantity")
+  evidence           String?           @db.VarChar(500)
   notEligibleQuantity Int               @default(0) @map("not_eligible_quantity")
   conditionReason     String?           @map("condition_reason") @db.VarChar(500)
   id               String         @id @default(uuid()) @db.Uuid

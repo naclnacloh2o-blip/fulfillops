@@ -1,6 +1,6 @@
 # SPEC-007 · Đối tác giao hàng giả lập
 
-**CR-001 v0.3 · Specified · Chờ duyệt phạm vi thu gọn.** Kế thừa IDs tại `d1d7d729517d9263739ffba112427f3b483dcc04`. Implementation và các ca CR-001 là `Planned`. [Bàn giao](carrier-demo-final-review.md) · [API](SPEC-007-api-contract.md) · [RTM](carrier-demo-traceability.md).
+**CR-001 v0.3.** Phạm vi thu gọn được duyệt tại `0608932`. Lượt hoàn thiện bổ sung quy tắc đã duyệt cho lô xuất kho chưa bàn giao. [API](SPEC-007-api-contract.md) · [RTM](carrier-demo-traceability.md).
 
 ## 1. Mục tiêu và phạm vi
 
@@ -10,9 +10,9 @@ Bàn giao phần hàng đã xuất cho đối tác, lưu mã vận đơn và c�
 | --- | --- |
 | Quản trị | Ba vai trò cố định. Cấp tài khoản, đổi vai trò, khóa/mở khóa, danh mục Carrier. |
 | Đơn hàng | Kế thừa tiếp nhận thủ công/CSV, xác nhận, tra cứu theo từ khóa, trạng thái và thời gian. Tính tiến độ theo dòng, lưu hạn giao đủ của đơn. |
-| Kho và phân bổ | Kế thừa sản phẩm, kho, tồn, phân bổ, giữ hàng, soạn và xuất. Kho xác nhận hàng thực trả và lượng nhập được. |
+| Kho và phân bổ | Kế thừa sản phẩm, kho, tồn, phân bổ, giữ hàng, soạn và xuất. Kho xác nhận thực nhận hàng trả và thu hồi hàng chưa bàn giao. |
 | Bàn giao | Chọn Carrier đang hoạt động còn chỗ theo ngày, tạo mã DEMO cho lô đã xuất, bàn giao nguyên lô, cờ quá hạn bàn giao, kết quả theo dòng. |
-| Ngoại lệ | Hiển thị thiếu hàng, quá hạn và giao thiếu/thất bại. Thực nhận trả, giao lại có giới hạn, kết thúc thiếu có lý do. |
+| Ngoại lệ | Hiển thị thiếu hàng, quá hạn và giao thiếu/thất bại. Thực nhận trả, thu hồi trước bàn giao, giao lại có giới hạn và kết thúc thiếu có chứng cứ. |
 
 [Business Context, actor và luồng tổng thể](../business/carrier-demo.md). [SPEC-001–004](README.md#đặc-tả-của-các-phiên-bản-đã-nghiệm-thu) tiếp tục là nguồn nghiệp vụ nền. [SPEC-005/006 và hồ sơ Sprint](README.md#đặc-tả-của-các-phiên-bản-đã-nghiệm-thu) truy được theo bản nghiệm thu. Công việc mới về xe/tài xế, GPS, tuyến, phí, hãng thật, xếp hạng/gợi ý đối tác, scheduler thông báo, KPI nâng cao và phân quyền động nằm ngoài đợt này.
 
@@ -21,8 +21,8 @@ Bàn giao phần hàng đã xuất cho đối tác, lưu mã vận đơn và c�
 | Tác nhân | Quyền và trách nhiệm |
 | --- | --- |
 | ADMIN | Tạo/sửa, khóa/mở khóa, đổi vai trò User và quản Carrier. Không tự có quyền điều chỉnh nghiệp vụ. Admin đầu tạo bằng lệnh local, kiểm tối thiểu một Admin active. |
-| COORDINATOR | Giữ quyền điều phối đơn, tồn, phân công và kho theo SPEC nền. Chọn Carrier/đổi hoặc hủy nháp, xác nhận bàn giao, kích hoạt simulator, xử lý giao thiếu, duyệt giao lại hoặc đóng thiếu. |
-| WAREHOUSE_STAFF | Thao tác task theo kho/người được gán. Xác nhận thực nhận đúng kho và phân loại đủ/không đủ điều kiện nhập tồn. |
+| COORDINATOR | Giữ quyền điều phối đơn, tồn, phân công và kho theo SPEC nền. Chọn Carrier/đổi hoặc hủy nháp, xác nhận bàn giao, kích hoạt simulator, yêu cầu thu hồi lô chưa bàn giao, xử lý giao thiếu, duyệt giao lại hoặc đóng thiếu. |
+| WAREHOUSE_STAFF | Thao tác task theo kho/người được gán. Xác nhận thực nhận đúng kho và phân loại đủ/không đủ điều kiện nhập tồn và đối soát phần không thu hồi được. |
 | Simulator | Service trong monolith, tạo mã và sinh kết quả demo cố định. Kết quả có nguồn DEMO_SERVICE, timestamp và người kích hoạt. Chứng cứ nhận hàng mô phỏng vẫn đi qua quyền bàn giao của Coordinator. |
 | Người vận hành triển khai | Kiểm kê dữ liệu Trip trước khi bật bản mới. Nếu có chuyến mở, giải quyết qua nghiệp vụ hiện tại trước khi chuyển. |
 
@@ -38,10 +38,11 @@ Bàn giao phần hàng đã xuất cho đối tác, lưu mã vận đơn và c�
 | BR-051 | Chỉ Coordinator xác nhận nhận nguyên lô. Lượng nhận phải bằng mọi dòng đã xuất, đối tác còn hoạt động và ngày bàn giao đúng kế hoạch. Sai lệch ghi lý do/lượng kiểm đếm, giữ DRAFT và hàng ở điểm xuất. Chỉ bàn giao thành công chuyển trách nhiệm giữ hàng. |
 | BR-052/058 | Khi đã bàn giao, Coordinator có thể ghi một kết quả qua Simulator, đủ dòng FULL/PARTIAL/FAILED. Ghi theo nguồn và actor. Replay trả cùng kết quả, kết quả đã ghi bất biến. Số khách đã nhận cộng một lần theo dòng đơn qua các lô; còn thiếu bằng đặt trừ đã giao. [Cách tính và hiển thị](carrier-demo-quantities-recovery.md). |
 | BR-053/059/060 | Kho ghi hàng thực trả theo hai loại; chỉ hàng đủ điều kiện tạo RETURN. Giao lại qua lô con liên kết trực tiếp về lô gốc, tối đa số lượt cấu hình, mặc định 2. Khi không thể hoàn tất, Coordinator ghi CLOSED_SHORT sau đối soát. Không sửa trạng thái tiếp nhận, số đã giao hay số dư bằng lệnh kết thúc thiếu. |
+| BR-062 | Lô ISSUED chưa chuyển trách nhiệm giữ hàng có thể đổi Carrier/hạn theo quy tắc nháp, hoặc Coordinator yêu cầu thu hồi. Thu hồi hủy nháp đang giữ chỗ nếu có, chặn tạo/bàn giao lại cùng lô và không ghi kết quả Carrier. Kho gốc xác nhận từng dòng thực nhận hoặc thiếu/mất có chứng cứ. Chỉ lượng đủ điều kiện tạo RETURN, mỗi đơn vị đối soát đúng một lần. Lịch sử xuất kho và lượt đã tiêu thụ được giữ. [Chi tiết](carrier-demo-quantities-recovery.md#br-062--thu-hồi-trước-bàn-giao). |
 | BR-054 | Đọc lịch sử Trip/Vehicle/Driver và giữ ID. DB đích chỉ chuyển đổi khi không có Trip mở hoặc hàng ngoài kho cũ chưa đối soát. Dùng bản nghiệp vụ cũ để hoàn tất trước khi chuyển, có log vận hành. [Điều kiện nâng cấp](carrier-demo-design.md#nâng-cấp-và-chuyển-tiếp). |
 | BR-055/057 | Hai hạn lưu ở nguồn sở hữu. Cờ quá hạn đọc trực tiếp từ hạn và trạng thái. Control chỉ đọc và chuyển yêu cầu tới command của module sở hữu. Khi lỗi, rollback các thay đổi dở. [Ranh giới và phụ thuộc](carrier-demo-boundaries.md). |
 
-`DRAFT → HANDED_OVER → RESULT_RECORDED`, hoặc `DRAFT → CANCELLED`. `HANDED_OVER` là đang giao khi chưa có kết quả. Không có bước bắt đầu giao riêng. Từ chối bàn giao không đổi trạng thái. Hàng hoàn được xác nhận sau kết quả giao không đủ. Mốc xuất trừ tồn; tạo mã, bàn giao và kết quả không đổi tồn. [Sơ đồ và điều kiện chuyển](../business/carrier-demo.md).
+`DRAFT → HANDED_OVER → RESULT_RECORDED`, hoặc `DRAFT → CANCELLED`. `HANDED_OVER` là đang giao khi chưa có kết quả. Không có bước bắt đầu giao riêng. Từ chối bàn giao không đổi trạng thái. Phiếu thực nhận dùng cho hàng hoàn sau giao thiếu và phần thu hồi trước bàn giao. Mốc xuất trừ tồn; tạo mã, bàn giao và kết quả không đổi tồn. [Sơ đồ và điều kiện chuyển](../business/carrier-demo.md).
 
 ## 4. Use Case, Story và Functional Requirement
 
@@ -54,8 +55,9 @@ Bảng gộp mục đích, trigger, điều kiện, luồng chính/thay thế v�
 | `UC-033 / US-038 / FEAT-017 / FR-052` · Điều phối viên muốn có mã cho lô chuẩn bị giao | Allocation ISSUED, chưa dispatch legacy và chưa có shipment hợp lệ | Chọn Carrier/ngày đủ chỗ, tạo DRAFT và giữ chỗ. Conflict giữ nguyên. Đổi Carrier/ngày hoặc hủy trước bàn giao có audit. | BR-050/056 |
 | `UC-034 / US-039 / FEAT-017 / FR-053` · Điều phối viên xác nhận trách nhiệm giữ hàng | DRAFT, đúng ngày/Carrier, đủ nguyên lô | Ghi nhận bên nhận, thời điểm, dòng hàng và nhãn demo. Sai lệch giữ DRAFT, ghi chứng cứ sửa trước bàn giao. | BR-051 |
 | `UC-035 / US-040 / FEAT-018 / FR-054` · Điều phối viên muốn theo dõi kết quả offline | Đã bàn giao, chưa ghi kết quả | Kích hoạt một kịch bản local. Sinh kết quả từng dòng, ghi audit/nguồn và cập nhật tiến độ. Lỗi không để state/kết quả dở. | BR-052/058 |
-| `UC-036 / US-041 / FEAT-018 / FR-055` · Kho và điều phối muốn xử lý giao không đủ có kiểm soát | Có lỗi giao/thiếu và hàng thực trả nếu nhận được | Kho xác nhận thực nhận, Coordinator duyệt giao lại từ phần đủ điều kiện hoặc đóng thiếu sau đối soát. Control gọi owner và hiển thị ngoại lệ. | BR-053/055/059/060 |
-| `UC-037 / US-042 / FEAT-019 / FR-056` · Nhóm vận hành muốn giữ chứng cứ bản cũ | Chuẩn bị DB đích và kiểm kê chuyến mở | Chuyến cũ chưa kết thúc thì hoãn chuyển và đối soát bằng đường hiện hành. Sau chuyển chỉ đọc lịch sử, dùng luồng Carrier mới. | BR-054 |
+| `UC-036 / US-041 / FEAT-018 / FR-055` · Kho và điều phối muốn xử lý giao không đủ có kiểm soát | Có lỗi giao/thiếu và hàng thực trả nếu nhận được | Kho xác nhận thực nhận, Coordinator yêu cầu thu hồi lô chưa bàn giao, tiếp tục xử lý đơn hoặc đóng thiếu sau đối soát. Control gọi owner và hiển thị ngoại lệ. | BR-053/055/059/060 |
+| `UC-037 / US-042 / FEAT-019 / FR-056` · Nhóm vận hành muốn giữ chứng cứ bản cũ | Chuẩn bị DB đích và kiểm kê chuyến mở | Chuyến cũ chưa kết thúc thì hoãn chuyển và đối soát bằng đường hiện hành. Sau chuyển chỉ đọc lịch sử, dùng luồng Carrier mới. | BR-062 | Lô ISSUED chưa chuyển trách nhiệm giữ hàng có thể đổi Carrier/hạn theo quy tắc nháp, hoặc Coordinator yêu cầu thu hồi. Thu hồi hủy nháp đang giữ chỗ nếu có, chặn tạo/bàn giao lại cùng lô và không ghi kết quả Carrier. Kho gốc xác nhận từng dòng thực nhận hoặc thiếu/mất có chứng cứ. Chỉ lượng đủ điều kiện tạo RETURN, mỗi đơn vị đối soát đúng một lần. Lịch sử xuất kho và lượt đã tiêu thụ được giữ. [Chi tiết](carrier-demo-quantities-recovery.md#br-062--thu-hồi-trước-bàn-giao). |
+| BR-054 |
 
 [UC-038/039, US-043/044, FEAT-020, FR-057/058](carrier-demo-capacity-deadlines.md) quy định năng lực và hạn. [UC-040–042, US-045–047, FEAT-021, FR-059–061](carrier-demo-quantities-recovery.md) quy định số lượng, hàng hoàn và giao lại. Đây là hai phần chi tiết của SPEC-007, không lặp lại công thức tại đây.
 
@@ -77,6 +79,9 @@ Bảng gộp mục đích, trigger, điều kiện, luồng chính/thay thế v�
 | `AC-FR055-01` | Staff đúng/sai kho nhận trả trên phần chưa giao, có retry/race | Chỉ lượng đủ điều kiện tăng tồn một lần. Sai quyền hoặc vượt outstanding rollback. | `TC-123..TC-124` |
 | `AC-FR055-02` | Duyệt giao lại từ lượng đủ điều kiện, có cạnh tranh một root | Chỉ lô hợp lệ qua giữ/soạn/xuất và vận đơn mới. Giới hạn theo root, không nhân lượng. | `TC-125..TC-126` |
 | `AC-FR055-03` | Điều phối xem thiếu/quá hạn/thất bại rồi thực hiện thao tác tương ứng | Control không ghi thẳng dữ liệu của owner. Lỗi/thiếu điều kiện giữ nguyên dữ liệu và ngoại lệ còn hiển thị. | `TC-127` |
+| `AC-FR055-04` | Yêu cầu thu hồi lô đã xuất nhưng chưa bàn giao, có hoặc chưa có nháp | Hủy nháp và trả chỗ trong cùng giao dịch, không ghi tồn/kết quả/lượt. Handover cạnh tranh chỉ có một hướng thành công. | `TC-153` |
+| `AC-FR055-05` | Kho gốc ghi lượng đủ điều kiện, hư hỏng và thiếu/mất. Thử sai quyền, replay và vượt lượng. | Có phiếu/chứng cứ, chỉ lượng đủ điều kiện tăng tồn một lần. Phần chưa đối soát tiếp tục chặn đóng thiếu. | `TC-154` |
+| `AC-FR055-06` | Đối soát đủ lô gốc hoặc lô đã tái xuất, rồi tiếp tục xử lý hoặc đóng thiếu | Giữ lịch sử phát sinh và lượt đã dùng. Cho phép phân bổ lại phần lô gốc đã thu hồi hoặc tiếp tục giao lại theo cap. | `TC-155` |
 | `AC-FR056-01` | Áp dụng bản mới lên DB cũ, xem lịch sử | Giữ ID, FK, số dư, audit và kết quả, dùng null nếu thiếu dữ liệu. | `TC-128` |
 | `AC-FR056-02` | Kiểm kê phát hiện DRAFT/READY/IN_TRANSIT hoặc hàng cũ chưa đối soát | Hoãn bật bản mới. Đối soát bằng luồng hiện tại, kiểm lại số lượng và trạng thái trước chuyển. | `TC-129..TC-130` |
 | `AC-FR056-03` | DB sạch/DB nâng cấp đủ điều kiện, chạy hồi quy và Browser offline | Ba role vận hành, DRIVER và writer Trip bị chặn; lịch sử đọc đúng quyền; demo qua hết luồng cốt lõi. | `TC-131..TC-132` |

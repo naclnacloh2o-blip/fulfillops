@@ -155,6 +155,17 @@ Kiểm đúng một dòng kết quả cho mỗi AllocationItem, số nguyên tro
 - Giữ route nhận trả; giao lại và đóng thiếu gọi Fulfillment/Orders qua Control. Tham chiếu [payload, quyền, kết quả và lỗi](carrier-demo-quantities-recovery.md#3-hợp-đồng-api-bổ-sung). Control không ghi trực tiếp Order, Inventory, Allocation hoặc Shipment.
 - `GET /api/transport/trips` và `GET /api/transport/trips/:id` chỉ đọc bởi Coordinator sau chuyển đổi, giữ projection/filter lịch sử. API ghi Trip/Vehicle/Driver và đề xuất điều phối Trip bị chặn. Trước chuyển đổi, đối soát bằng bản cũ đang chạy; không tạo endpoint ngoại lệ mới. [Preflight](carrier-demo-design.md#nâng-cấp-và-chuyển-tiếp).
 
+### Thu hồi trước bàn giao
+
+| Route | Yêu cầu và kết quả |
+| --- | --- |
+| `POST /api/carrier-demo/allocations/:id/recall` | Coordinator, Idempotency-Key, `{reason}`. 200 với `allocation_id,recall_requested_at,cancelled_shipment_id`. Xác nhận chưa bàn giao và chưa dispatch legacy, khóa Order/lô rồi hủy nháp nếu có. Cùng key/payload trả kết quả cũ. Hàng đã bàn giao, đang thu hồi hoặc đơn kết thúc trả 409. Tồn giữ nguyên. |
+| `GET /api/control/returns/eligible` | Nhân viên kho gốc thấy lô chờ thu hồi với `pre_handover_recall:true`, lượng còn phải đối soát và lượng thiếu/mất đã ghi theo dòng. Hợp đồng kết quả Carrier và legacy giữ nguyên. |
+| `POST /api/control/returns` | Với thu hồi, gửi `{recall_allocation_id,lines:[{allocation_item_id,eligible_quantity,not_eligible_quantity,missing_quantity,condition_reason?,evidence?}]}`. Có hàng không đủ điều kiện hoặc thiếu/mất thì cần lý do và chứng cứ. Staff kho gốc, Idempotency-Key. 201 phiếu với `pre_handover_recall:true` và từng loại số lượng. Sai quyền 403, vượt lượng hoặc lô không chờ thu hồi 409. |
+| `GET /api/orders/:id` | Coordinator thấy `allocations[].recall_requested_at,recall_completed_at`, từng dòng còn thu hồi và `items[].delivery_progress.recall_pending_quantity`. `replacement_quantity` cho biết phần có thể phân bổ lại sau khi lô gốc đối soát đủ. Phiếu và lượt đã tiêu thụ vẫn tra được theo lịch sử. |
+| `POST /api/fulfillment/orders/:id/approve` | Dùng payload phân bổ hiện hành. Khi có lô gốc đã đối soát thu hồi, cho phép bổ sung đúng phần dòng thiếu bao phủ từ lô gốc hiệu lực. Kiểm tồn và đặt giữ như lô gốc. |
+| `POST /api/control/orders/:id/close-short` | Giữ hợp đồng hiện hành. Từ chối khi còn phần thu hồi chưa đối soát, kể cả caller cung cấp chứng cứ bên ngoài phiếu. |
+
 ## 7. Lỗi và tính nguyên tử
 
 Giữ format `{code,message,details}`. Lỗi input/format 400 hoặc 422 theo validator của route, thiếu phiên 401, thiếu quyền/sai kho 403, ID không tìm thấy 404. Lỗi điều kiện dùng 409 với mã rõ như `CONCURRENT_UPDATE`, `IDEMPOTENCY_CONFLICT`, `SHIPMENT_ALREADY_EXISTS`, `ALLOCATION_NOT_ISSUED`, `ALLOCATION_DISPATCHED_BY_LEGACY_TRIP`, `SHIPMENT_STATE_CONFLICT`, `DELIVERY_TOTAL_INCONSISTENT`, `RETURN_EXCEEDS_OUTSTANDING`, `REISSUE_LIMIT_EXCEEDED`, `CLOSE_SHORT_BLOCKED` và `FULFILLMENT_ALREADY_CLOSED`. Mã năng lực thuộc BR-056. Chi tiết lỗi chỉ chứa lý do và ID/tình trạng cần đối soát. Release, thay đổi trạng thái, kết quả, tồn và audit ở cùng giao dịch nghiệp vụ tương ứng. Mọi ca ở [RTM](carrier-demo-traceability.md) vẫn Planned.

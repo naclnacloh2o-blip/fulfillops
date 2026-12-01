@@ -60,6 +60,19 @@ export class CarrierDemoController {
     return this.carriers.eligibleAllocations(query);
   }
 
+  @Post("allocations/:id/recall")
+  @Authorized("COORDINATOR")
+  @HttpCode(200)
+  requestRecall(
+    @Req() request: AuthRequest,
+    @Param("id") id: string,
+    @Headers("idempotency-key") key: string | string[] | undefined,
+    @Body() body: unknown,
+  ) {
+    assertJsonContentType(request.headers);
+    return this.carriers.requestRecall(id, body, key, request.auth!.user.id);
+  }
+
   @Get("carriers/eligible")
   @Authorized("COORDINATOR")
   eligibleCarriers(@Query() query: Record<string, unknown>) {

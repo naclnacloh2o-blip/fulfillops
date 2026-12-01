@@ -95,6 +95,7 @@ export interface EligibleReturnLine {
   outstanding_quantity?: number;
   eligible_received_quantity?: number;
   not_eligible_received_quantity?: number;
+  missing_quantity?: number;
 }
 
 export interface EligibleReturn {
@@ -106,6 +107,8 @@ export interface EligibleReturn {
   shipment_id?: string;
   tracking_code?: string;
   delivery_attempt_id?: string;
+  pre_handover_recall?: boolean;
+  recall_requested_at?: string;
   lines: EligibleReturnLine[];
 }
 
@@ -248,10 +251,15 @@ export const controlApi = {
     }),
   confirmCarrierReturn: (
     idempotencyKey: string,
-    payload: {
-      delivery_attempt_id: string;
-      lines: { allocation_item_id: string; eligible_quantity: number; not_eligible_quantity: number; condition_reason?: string }[];
-    },
+    payload:
+      | {
+          delivery_attempt_id: string;
+          lines: { allocation_item_id: string; eligible_quantity: number; not_eligible_quantity: number; condition_reason?: string }[];
+        }
+      | {
+          recall_allocation_id: string;
+          lines: { allocation_item_id: string; eligible_quantity: number; not_eligible_quantity: number; missing_quantity: number; condition_reason?: string; evidence?: string }[];
+        },
   ) => request<ReturnReceipt>("/api/control/returns", { method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(payload) }),
   createCarrierRetry: (payload: { root_allocation_id: string; lines: { order_item_id: string; quantity: number }[]; reason: string }) =>
     request<CarrierRetry>("/api/control/carrier-retries", { method: "POST", headers: { "Idempotency-Key": globalThis.crypto.randomUUID() }, body: JSON.stringify(payload) }),

@@ -11,6 +11,7 @@ const {
 const { db } = setup(after);
 const root = path.join(__dirname, "../prisma/migrations");
 const carrierMigration = "20261201160000_carrier_demo";
+const recallMigration = "20261201214000_pre_handover_recall";
 const SQL = (folder) =>
   readFile(path.join(root, folder, "migration.sql"), "utf8");
 const query = (text, values) => db.query(text, values);
@@ -168,6 +169,26 @@ test("TC-128–131: preflight có chuyến mở, phần đang đi và phần ch�
     const before = await checkpoint();
     await query(await SQL(carrierMigration));
     assert.deepEqual(await checkpoint(), before);
+    await query(await SQL(recallMigration));
+    assert.deepEqual(await checkpoint(), before);
+    assert.deepEqual(
+      (
+        await query(
+          "SELECT recall_requested_at, recall_completed_at FROM allocations WHERE id=$1",
+          [allocation],
+        )
+      ).rows,
+      [{ recall_requested_at: null, recall_completed_at: null }],
+    );
+    assert.deepEqual(
+      (
+        await query(
+          "SELECT missing_quantity, evidence FROM return_receipt_lines WHERE receipt_id=$1",
+          [receipt],
+        )
+      ).rows,
+      [{ missing_quantity: 0, evidence: null }],
+    );
     assert.equal((await inspect()).ready, true);
     assert.deepEqual(
       (

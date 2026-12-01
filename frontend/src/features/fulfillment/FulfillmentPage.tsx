@@ -192,13 +192,25 @@ export function FulfillmentPage({
             ]),
           ),
         );
-        if (allocationResponse.items.length === 0) {
-          const initial = detail.items.map((item, index) => {
+        const replacementReady = detail.items.some(
+          (item) => (item.delivery_progress?.replacement_quantity ?? 0) > 0,
+        );
+        if (allocationResponse.items.length === 0 || replacementReady) {
+          const targets = replacementReady
+            ? detail.items.filter(
+                (item) =>
+                  (item.delivery_progress?.replacement_quantity ?? 0) > 0,
+              )
+            : detail.items;
+          const initial = targets.map((item, index) => {
+            const targetQuantity = replacementReady
+              ? item.delivery_progress?.replacement_quantity ?? 0
+              : item.quantity;
             const suitable = availabilityResponse.warehouses.find((warehouse) =>
               warehouse.items.some(
                 (stock) =>
                   stock.product_code === item.product_code_snapshot &&
-                  (stock.available_quantity ?? -1) >= item.quantity,
+                  (stock.available_quantity ?? -1) >= targetQuantity,
               ),
             );
             return {
@@ -208,7 +220,7 @@ export function FulfillmentPage({
                 suitable?.warehouse_id ??
                 availabilityResponse.warehouses[0]?.warehouse_id ??
                 "",
-              quantity: String(item.quantity),
+              quantity: String(targetQuantity),
             };
           });
           setDraftLines(initial);
@@ -227,7 +239,11 @@ export function FulfillmentPage({
   }, [coordinator, selectedOrderId]);
 
   const planError = useMemo(() => {
-    if (!order || allocations.length > 0) return "";
+    if (!order) return "";
+    const replacementReady = order.items.some(
+      (item) => (item.delivery_progress?.replacement_quantity ?? 0) > 0,
+    );
+    if (allocations.length > 0 && !replacementReady) return "";
     const pairs = new Set<string>();
     const totals = new Map<string, number>();
     for (const line of draftLines) {
@@ -249,8 +265,11 @@ export function FulfillmentPage({
       );
     }
     for (const item of order.items) {
-      if ((totals.get(item.id) ?? 0) !== item.quantity)
-        return `Tổng phân bổ ${item.product_code_snapshot} phải bằng ${item.quantity}.`;
+      const targetQuantity = replacementReady
+        ? item.delivery_progress?.replacement_quantity ?? 0
+        : item.quantity;
+      if ((totals.get(item.id) ?? 0) !== targetQuantity)
+        return `Tổng phân bổ ${item.product_code_snapshot} phải bằng ${targetQuantity}.`;
     }
     return "";
   }, [allocations.length, draftLines, order]);
@@ -269,6 +288,11 @@ export function FulfillmentPage({
       const response = await fulfillmentApi.approve(order.id, lines);
       setAllocations(response.items);
       setDraftLines([]);
+      if (allocations.length > 0) {
+        const refreshed = await ordersApi.getOrder(order.id);
+        if ("recipient_name" in refreshed)
+          setOrder(refreshed as CoordinatorOrderDetail);
+      }
       setNotice("Đã duyệt phương án và giữ tồn kho nguyên tử.");
     } catch (err) {
       setError(errorText(err, "Không thể duyệt phương án."));
@@ -477,9 +501,10 @@ export function FulfillmentPage({
             )}
           </section>
 
-          {order && allocations.length === 0 && (
+          {order && (allocations.length === 0 || order.items.some((item) => (item.delivery_progress?.replacement_quantity ?? 0) > 0)) && (
             <section className="management-card">
-              <h2>2. Lập phương án phân bổ</h2>
+              <h2>2. {allocations.length > 0 ? "Phân bổ lại sau thu hồi" : "Lập phương án phân bổ"}</h2>
+              {allocations.length > 0 && <p className="field-hint">Chỉ phân bổ phần đã đối soát xong và được đánh dấu có thể phân bổ lại.</p>}
               {availability && (
                 <div className="table-scroll">
                   <table className="management-table">
@@ -507,7 +532,7 @@ export function FulfillmentPage({
                             return (
                               <td key={item.id}>
                                 {stock?.available_quantity ?? "Chưa khai báo"} /
-                                cần {item.quantity}
+                                cần {allocations.length > 0 ? (item.delivery_progress?.replacement_quantity ?? 0) : item.quantity}
                               </td>
                             );
                           })}
@@ -542,7 +567,7 @@ export function FulfillmentPage({
                               )
                             }
                           >
-                            {order.items.map((item) => (
+                            {order.items.filter((item) => allocations.length === 0 || (item.delivery_progress?.replacement_quantity ?? 0) > 0).map((item) => (
                               <option key={item.id} value={item.id}>
                                 {item.product_code_snapshot} ·{" "}
                                 {item.product_name_snapshot}
@@ -608,7 +633,11 @@ export function FulfillmentPage({
                   className="text-button"
                   type="button"
                   onClick={() => {
-                    const item = order.items[0];
+                    const item = order.items.find(
+                      (candidate) =>
+                        allocations.length === 0 ||
+                        (candidate.delivery_progress?.replacement_quantity ?? 0) > 0,
+                    );
                     setDraftLines((lines) => [
                       ...lines,
                       {

@@ -73,3 +73,18 @@
 - **AC:** `AC-FR061-04`.
 - **Thao tác:** Sau đối soát, gửi lý do/evidence và lượng không thu hồi theo từng lô; thử ghi sai quantity, replay và thao tác sau đóng.
 - **Kỳ vọng:** Orders ghi CLOSED_SHORT và audit số thiếu theo dòng, giữ nguyên Order.status, delivered và tồn; không tính giao đủ. Lỗi không ghi dở.
+
+### `TC-153` — Thu hồi trước bàn giao
+
+- **AC** `AC-FR055-04`. Thử tiếp tục bằng đổi Carrier/hạn, sau đó yêu cầu thu hồi trên lô có nháp và trên lô chưa có nháp.
+- Kiểm hủy nháp, chỗ được trả, audit, số dư không đổi, không có attempt. Lặp cùng khóa, payload khác, sai role và tranh với handover. Kiểm lô đã bàn giao không thu hồi được.
+
+### `TC-154` — Đối soát vật lý của kho gốc
+
+- **AC** `AC-FR055-05`. Thử kho khác, số vượt, bằng chứng thiếu, nhận từng phần và tranh lặp. Phân loại đủ điều kiện, hỏng và thiếu/mất theo dòng.
+- Chỉ lượng đủ điều kiện tạo RETURN một lần. Chứng cứ đọc lại từ phiếu. Đơn còn thu hồi được hiển thị rõ và bị chặn đóng thiếu.
+
+### `TC-155` — Tiếp tục đơn hoặc đóng thiếu sau thu hồi
+
+- **AC** `AC-FR055-06`. Đối soát toàn bộ lô gốc, thử phân bổ lại đúng lượng hoặc đóng thiếu. Thử thu hồi lô con đã ISSUE.
+- Lịch sử xuất và phiếu giữ nguyên. Thay lô gốc theo tồn khả dụng. Lượt lô con giữ nguyên ngay cả khi đủ lượng thực nhận. Sau đối soát, luồng giao lại còn chịu cap và đóng thiếu giữ số đã giao/tồn.

@@ -118,6 +118,25 @@ def verify(playwright):
         api(staff_context, "PATCH", task, {"action": state})
     order = api(context, "GET", "/orders/" + lot["order_id"])
     assert any(child["retry_no"] == 1 and child["status"] == "ISSUED" for child in order["allocations"]), order
+    child_id = retry.value.json()["id"]
+    page.goto(BASE + "/transport")
+    page.get_by_label("Lô đã xuất").select_option(child_id)
+    page.get_by_label("Lý do thu hồi trước bàn giao").fill("Không thể tiếp tục bàn giao")
+    page.get_by_role("button", name="Thu hồi lô chưa có vận đơn").click()
+    expect(page.get_by_role("status").filter(has_text="Đã yêu cầu kho thu hồi lô")).to_be_visible()
+    pending = api(context, "GET", "/orders/" + lot["order_id"])
+    assert pending["items"][0]["delivery_progress"]["recall_pending_quantity"] == 1, pending
+    staff.goto(BASE + "/control")
+    recall_group = staff.locator("article.control-return").filter(has_text=lot["order_code"]).filter(has_text="THU HỒI TRƯỚC BÀN GIAO")
+    recall_group.get_by_label("Số lượng thiếu mất " + product).fill("1")
+    recall_group.get_by_label("Lý do nhận trả " + lot["order_code"]).fill("Không tìm thấy ở điểm xuất")
+    recall_group.get_by_label("Chứng cứ thu hồi " + product).fill("Biên bản Chromium TC-154")
+    recall_group.get_by_role("button", name="Xác nhận thu hồi " + lot["order_code"]).click()
+    expect(staff.get_by_role("status").filter(has_text="Đã xác nhận phiếu trả")).to_be_visible()
+    reconciled = api(context, "GET", "/orders/" + lot["order_id"])
+    child = next(item for item in reconciled["allocations"] if item["id"] == child_id)
+    assert child["retry_no"] == 1 and child["recall_completed_at"] and not child["attempts"], child
+    assert child["receipts"][0]["lines"][0]["missing_quantity"] == 1, child
     admin_context = browser.new_context(service_workers="block")
     admin_context.route("**/*", local_only)
     admin = sign_in(admin_context, "admin01")
@@ -143,7 +162,7 @@ def verify(playwright):
     editor.get_by_role("button", name="Lưu đối tác").click()
     expect(carrier_row.get_by_text("2", exact=True)).to_be_visible()
     assert not external, external
-    print("PASS Chromium loopback only, recipient progress X10/Y4, failure/receipt/retry issue and Admin capacity", draft["tracking_code"])
+    print("PASS Chromium loopback only, recipient progress X10/Y4, failure/receipt/retry issue, recall and Admin capacity", draft["tracking_code"])
     browser.close()
 
 

@@ -38,6 +38,35 @@ export type CarrierOrder = Prisma.OrderGetPayload<{
   include: typeof carrierOrderInclude;
 }>;
 
+export function replacementQuantities(
+  items: { id: string; quantity: number }[],
+  allocations: {
+    status: string;
+    originAllocationId: string | null;
+    recallCompletedAt: Date | null;
+    items: { orderItemId: string; quantity: number }[];
+  }[],
+) {
+  const roots = allocations.filter(
+    (allocation) =>
+      !allocation.originAllocationId && allocation.status !== "CANCELLED",
+  );
+  if (!roots.some((allocation) => allocation.recallCompletedAt))
+    return new Map<string, number>();
+  const quantities = new Map(items.map((item) => [item.id, item.quantity]));
+  for (const lot of roots.filter(
+    (allocation) => !allocation.recallCompletedAt,
+  )) {
+    for (const line of lot.items) {
+      quantities.set(
+        line.orderItemId,
+        (quantities.get(line.orderItemId) ?? 0) - line.quantity,
+      );
+    }
+  }
+  return quantities;
+}
+
 export function lotBalances(lot: CarrierOrder["allocations"][number]) {
   const shipment = lot.shipments.find((row) => row.status !== "CANCELLED");
   const dispatched =
@@ -66,7 +95,12 @@ export function lotBalances(lot: CarrierOrder["allocations"][number]) {
       (sum, line) => sum + line.notEligibleQuantity,
       0,
     );
-    const remaining = item.quantity - delivered - eligible - ineligible;
+    const missingAtRecall = returns.reduce(
+      (sum, line) => sum + line.missingQuantity,
+      0,
+    );
+    const remaining =
+      item.quantity - delivered - eligible - ineligible - missingAtRecall;
     if (remaining < 0)
       throw apiError(
         409,
@@ -86,8 +120,11 @@ export function lotBalances(lot: CarrierOrder["allocations"][number]) {
         results.some((line) => line.outcome !== "FULL")
           ? remaining
           : 0,
+      recalling:
+        lot.recallRequestedAt && !lot.recallCompletedAt ? remaining : 0,
       waiting:
         lot.status === "ISSUED" &&
+        !lot.recallRequestedAt &&
         !dispatched &&
         (!shipment || shipment.status === "DRAFT")
           ? item.quantity
@@ -102,12 +139,17 @@ export function carrierProgress(order: CarrierOrder, now: Date) {
     lot,
     lines: lotBalances(lot),
   }));
+  const replaceable = replacementQuantities(order.items, order.allocations);
   const items = order.items.map((item) => {
     const progress = {
       ordered_quantity: item.quantity,
       allocated_quantity: 0,
       issued_quantity: 0,
       awaiting_handover_quantity: 0,
+      recall_pending_quantity: 0,
+      replacement_quantity: order.closedShortAt
+        ? 0
+        : Math.max(0, replaceable.get(item.id) ?? 0),
       delivering_quantity: 0,
       delivered_quantity: 0,
       missing_quantity: 0,
@@ -119,12 +161,13 @@ export function carrierProgress(order: CarrierOrder, now: Date) {
       for (const line of lines.filter(
         (line) => line.item.orderItemId === item.id,
       )) {
-        if (!lot.originAllocationId) {
+        if (!lot.originAllocationId && !lot.recallCompletedAt) {
           progress.allocated_quantity += line.item.quantity;
           if (lot.status === "ISSUED")
             progress.issued_quantity += line.item.quantity;
         }
         progress.awaiting_handover_quantity += line.waiting;
+        progress.recall_pending_quantity += line.recalling;
         progress.delivering_quantity += line.delivering;
         progress.delivered_quantity += line.delivered;
         progress.failed_quantity += order.closedShortAt ? 0 : line.failed;
@@ -166,6 +209,9 @@ export function carrierProgress(order: CarrierOrder, now: Date) {
       delivery_overdue: deadline === "OVERDUE",
       delivery_deadline_status: deadline,
       short_item_count: shortItemCount,
+      has_pending_recall: items.some(
+        (item) => item.delivery_progress.recall_pending_quantity > 0,
+      ),
       has_unresolved_failure: items.some(
         (item) => item.delivery_progress.failed_quantity > 0,
       ),
@@ -178,6 +224,8 @@ export function carrierProgress(order: CarrierOrder, now: Date) {
       status: lot.status,
       task_id: lot.task?.id ?? null,
       retry_no: lot.retryNo,
+      recall_requested_at: lot.recallRequestedAt?.toISOString() ?? null,
+      recall_completed_at: lot.recallCompletedAt?.toISOString() ?? null,
       root_allocation_id: lot.originAllocationId ?? lot.id,
       lines: lines.map((line) => ({
         allocation_item_id: line.item.id,
@@ -186,6 +234,7 @@ export function carrierProgress(order: CarrierOrder, now: Date) {
         delivered_quantity: line.delivered,
         eligible_returned_quantity: line.eligible,
         ineligible_returned_quantity: line.ineligible,
+        recall_pending_quantity: line.recalling,
         unreconciled_quantity: order.closedShortAt ? 0 : line.failed,
         carrier_custody_quantity: order.closedShortAt
           ? 0
@@ -215,12 +264,15 @@ export function carrierProgress(order: CarrierOrder, now: Date) {
       receipts: lot.returnReceipts.map((r) => ({
         id: r.id,
         delivery_attempt_id: r.deliveryAttemptId,
+        pre_handover_recall: r.preHandoverRecall,
         confirmed_at: r.confirmedAt.toISOString(),
         lines: r.lines.map((l) => ({
           allocation_item_id: l.allocationItemId,
           eligible_quantity: l.quantity,
           not_eligible_quantity: l.notEligibleQuantity,
           condition_reason: l.conditionReason,
+          missing_quantity: l.missingQuantity,
+          evidence: l.evidence,
         })),
       })),
     })),

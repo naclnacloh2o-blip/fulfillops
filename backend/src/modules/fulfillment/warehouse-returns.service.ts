@@ -23,6 +23,8 @@ type ReturnInputLine = {
   quantity: number;
   notEligibleQuantity?: number;
   conditionReason?: string;
+  missingQuantity?: number;
+  evidence?: string;
 };
 
 const RECEIPT_INCLUDE = {
@@ -58,7 +60,10 @@ export class WarehouseReturnsService {
         ...(carrier
           ? {
               order: { closedShortAt: null },
-              shipments: { some: { status: "RESULT_RECORDED" } },
+              OR: [
+                { shipments: { some: { status: "RESULT_RECORDED" } } },
+                { recallRequestedAt: { not: null }, recallCompletedAt: null },
+              ],
             }
           : {
               tripMemberships: {
@@ -98,6 +103,9 @@ export class WarehouseReturnsService {
         trip_code: allocation.tripMemberships[0]?.trip.tripCode ?? null,
         ...(carrier
           ? {
+              ...(allocation.recallRequestedAt
+                ? { pre_handover_recall: true }
+                : {}),
               tracking_code: allocation.shipments[0]?.trackingCode,
               carrier_shipment_id: allocation.shipments[0]?.id,
               delivery_attempt_id: allocation.shipments[0]?.deliveryAttempt?.id,
@@ -116,6 +124,10 @@ export class WarehouseReturnsService {
             (sum, row) => sum + row.notEligibleQuantity,
             0,
           );
+          const missing = item.returnReceiptLines.reduce(
+            (sum, row) => sum + row.missingQuantity,
+            0,
+          );
           return {
             allocation_item_id: item.id,
             product_code: item.orderItem.productCodeSnapshot,
@@ -124,19 +136,24 @@ export class WarehouseReturnsService {
             delivered_quantity: delivered,
             returned_quantity: returned,
             returnable_quantity:
-              item.quantity - delivered - returned - excluded,
+              item.quantity - delivered - returned - excluded - missing,
+            ...(carrier && allocation.recallRequestedAt
+              ? { missing_quantity: missing }
+              : {}),
             ...(carrier
               ? { eligible_quantity: returned, not_eligible_quantity: excluded }
               : {}),
-            has_result: item.deliveryResultLines.length > 0,
+            can_reconcile:
+              item.deliveryResultLines.length > 0 ||
+              (carrier && allocation.recallRequestedAt !== null),
           };
         }),
       }))
       .map((allocation) => ({
         ...allocation,
         lines: allocation.lines
-          .filter((line) => line.has_result && line.returnable_quantity > 0)
-          .map(({ has_result: _hasResult, ...line }) => line),
+          .filter((line) => line.can_reconcile && line.returnable_quantity > 0)
+          .map(({ can_reconcile: _canReconcile, ...line }) => line),
       }))
       .filter((allocation) => allocation.lines.length > 0);
     return { items };
@@ -153,6 +170,7 @@ export class WarehouseReturnsService {
       : {
           ...validateReturnBody(raw),
           deliveryAttemptId: undefined,
+          preHandoverRecall: undefined,
         };
     const key = validateReturnKey(rawKey);
     if (carrier && (key !== rawKey || !/^[\x21-\x7e]{8,100}$/.test(key)))
@@ -245,7 +263,34 @@ export class WarehouseReturnsService {
           "FULFILLMENT_ALREADY_CLOSED",
           "Đơn đã kết thúc xử lý.",
         );
+      if (
+        input.preHandoverRecall &&
+        (!allocation.recallRequestedAt || allocation.recallCompletedAt)
+      )
+        throw apiError(
+          409,
+          "RECALL_NOT_PENDING",
+          "Lô không chờ kho đối soát thu hồi.",
+        );
       const itemMap = new Map(allocation.items.map((item) => [item.id, item]));
+      const remaining = new Map(
+        allocation.items.map((item) => [
+          item.id,
+          item.quantity -
+            item.deliveryResultLines.reduce(
+              (sum, row) => sum + row.deliveredQuantity,
+              0,
+            ) -
+            item.returnReceiptLines.reduce(
+              (sum, row) =>
+                sum +
+                row.quantity +
+                row.notEligibleQuantity +
+                row.missingQuantity,
+              0,
+            ),
+        ]),
+      );
       for (const itemId of input.lines
         .map((line) => line.allocation_item_id)
         .sort())
@@ -257,29 +302,27 @@ export class WarehouseReturnsService {
       }> = [];
       for (const line of input.lines as ReturnInputLine[]) {
         const item = itemMap.get(line.allocation_item_id);
-        if (!item || item.deliveryResultLines.length === 0)
+        if (
+          !item ||
+          (!input.preHandoverRecall && item.deliveryResultLines.length === 0)
+        )
           throw apiError(
             400,
             "INVALID_RETURN_QUANTITY",
             "Dòng return không thuộc lô hoặc chưa có kết quả giao.",
           );
-        const delivered = item.deliveryResultLines.reduce(
-          (sum, row) => sum + row.deliveredQuantity,
-          0,
-        );
-        const returned = item.returnReceiptLines.reduce(
-          (sum, row) => sum + row.quantity + row.notEligibleQuantity,
-          0,
-        );
-        if (
-          line.quantity + (line.notEligibleQuantity ?? 0) >
-          item.quantity - delivered - returned
-        )
+        const accounted =
+          line.quantity +
+          (line.notEligibleQuantity ?? 0) +
+          (line.missingQuantity ?? 0);
+        const outstanding = remaining.get(item.id)!;
+        if (accounted > outstanding)
           throw apiError(
             409,
             "RETURN_EXCEEDS_OUTSTANDING",
-            "Số lượng trả vượt phần còn trong custody.",
+            "Số lượng đối soát vượt phần còn lại của lô.",
           );
+        remaining.set(item.id, outstanding - accounted);
         if (line.quantity > 0)
           inventoryKeys.push({
             productId: item.orderItem.productId,
@@ -295,6 +338,7 @@ export class WarehouseReturnsService {
         data: {
           allocationId: input.allocation_id,
           deliveryAttemptId: input.deliveryAttemptId,
+          preHandoverRecall: input.preHandoverRecall,
           warehouseId: preliminary.warehouseId,
           idempotencyKey: key,
           payloadHash: hash,
@@ -306,6 +350,8 @@ export class WarehouseReturnsService {
               quantity: line.quantity,
               notEligibleQuantity: line.notEligibleQuantity,
               conditionReason: line.conditionReason,
+              missingQuantity: line.missingQuantity,
+              evidence: line.evidence,
             })),
           },
         },
@@ -318,18 +364,39 @@ export class WarehouseReturnsService {
           quantity: line.quantity,
           receiptId: saved.id,
           actorId,
-          reason: input.reason ?? "Xác nhận hàng trả về kho",
+          reason:
+            input.reason ??
+            (input.preHandoverRecall
+              ? "Thực nhận thu hồi trước bàn giao"
+              : "Xác nhận hàng trả về kho"),
+        });
+      }
+      const recallCompleted =
+        input.preHandoverRecall &&
+        [...remaining.values()].every((quantity) => quantity === 0);
+      if (recallCompleted) {
+        const completedAt = new Date(
+          Math.max(Date.now(), allocation.recallRequestedAt!.getTime()),
+        );
+        await tx.allocation.update({
+          where: { id: allocation.id },
+          data: { recallCompletedAt: completedAt },
         });
       }
       await writeAuditLog(tx, {
         actorId,
-        action: "RETURN_RECEIPT_CONFIRMED",
+        action: input.preHandoverRecall
+          ? "PRE_HANDOVER_RECALL_RECEIPT_CONFIRMED"
+          : "RETURN_RECEIPT_CONFIRMED",
         entityType: "ALLOCATION",
         entityId: allocation.id,
         afterState: {
           return_receipt_id: saved.id,
           warehouse_id: preliminary.warehouseId,
           lines: input.lines,
+          ...(input.preHandoverRecall
+            ? { recall_completed: recallCompleted ?? false }
+            : {}),
         },
         reason: input.reason,
       });
@@ -339,24 +406,44 @@ export class WarehouseReturnsService {
   }
 
   private async parseCarrierReturn(raw: unknown) {
-    const body = commandBody(raw, ["delivery_attempt_id", "lines"]);
-    const deliveryAttemptId = commandId(body.delivery_attempt_id);
-    const attempt = await this.db.deliveryAttempt.findUnique({
-      where: { id: deliveryAttemptId },
-      select: { allocationId: true, carrierShipmentId: true },
-    });
-    if (!attempt?.carrierShipmentId)
+    const body = commandBody(raw, [
+      "delivery_attempt_id",
+      "recall_allocation_id",
+      "lines",
+    ]);
+    const recall = Object.hasOwn(body, "recall_allocation_id");
+    if (recall && Object.hasOwn(body, "delivery_attempt_id"))
       throw apiError(
-        404,
-        "TARGET_NOT_FOUND",
-        "Không tìm thấy kết quả vận đơn.",
+        422,
+        "VALIDATION_FAILED",
+        "Chỉ chọn một nguồn hàng trả hoặc thu hồi.",
       );
+    const deliveryAttemptId = recall
+      ? undefined
+      : commandId(body.delivery_attempt_id);
+    let allocationId: string;
+    if (deliveryAttemptId) {
+      const attempt = await this.db.deliveryAttempt.findUnique({
+        where: { id: deliveryAttemptId },
+        select: { allocationId: true, carrierShipmentId: true },
+      });
+      if (!attempt?.carrierShipmentId)
+        throw apiError(
+          404,
+          "TARGET_NOT_FOUND",
+          "Không tìm thấy kết quả vận đơn.",
+        );
+      allocationId = attempt.allocationId;
+    } else {
+      allocationId = commandId(body.recall_allocation_id);
+    }
     const lines = commandLines(body.lines, (rawLine) => {
       const line = commandBody(rawLine, [
         "allocation_item_id",
         "eligible_quantity",
         "not_eligible_quantity",
         "condition_reason",
+        ...(recall ? ["missing_quantity", "evidence"] : []),
       ]);
       const id = commandId(line.allocation_item_id);
       const quantity = commandQuantity(line.eligible_quantity, 0);
@@ -364,11 +451,18 @@ export class WarehouseReturnsService {
         line.not_eligible_quantity,
         0,
       );
-      if (!quantity && !notEligibleQuantity)
-        throw apiError(422, "VALIDATION_FAILED", "Cần số lượng thực nhận.");
-      const conditionReason =
-        notEligibleQuantity > 0
-          ? commandText(line.condition_reason, "Lý do")
+      const missingQuantity = recall
+        ? commandQuantity(line.missing_quantity, 0)
+        : undefined;
+      if (!quantity && !notEligibleQuantity && !missingQuantity)
+        throw apiError(422, "VALIDATION_FAILED", "Cần số lượng đối soát.");
+      const discrepant = notEligibleQuantity > 0 || (missingQuantity ?? 0) > 0;
+      const conditionReason = discrepant
+        ? commandText(line.condition_reason, "Lý do")
+        : undefined;
+      const evidence =
+        recall && discrepant
+          ? commandText(line.evidence, "Chứng cứ")
           : undefined;
       return {
         id,
@@ -376,11 +470,14 @@ export class WarehouseReturnsService {
         quantity,
         notEligibleQuantity,
         conditionReason,
+        missingQuantity,
+        evidence,
       };
     });
     return {
       deliveryAttemptId,
-      allocation_id: attempt.allocationId,
+      allocation_id: allocationId,
+      preHandoverRecall: recall ? true : undefined,
       lines,
       reason: undefined,
     };
@@ -395,15 +492,22 @@ export class WarehouseReturnsService {
       ...(receipt.deliveryAttemptId
         ? { delivery_attempt_id: receipt.deliveryAttemptId }
         : {}),
+      ...(receipt.preHandoverRecall ? { pre_handover_recall: true } : {}),
       lines: receipt.lines.map((line) => ({
         id: line.id,
         allocation_item_id: line.allocationItemId,
         quantity: line.quantity,
-        ...(receipt.deliveryAttemptId
+        ...(receipt.deliveryAttemptId || receipt.preHandoverRecall
           ? {
               eligible_quantity: line.quantity,
               not_eligible_quantity: line.notEligibleQuantity,
               condition_reason: line.conditionReason,
+            }
+          : {}),
+        ...(receipt.preHandoverRecall
+          ? {
+              missing_quantity: line.missingQuantity,
+              evidence: line.evidence,
             }
           : {}),
         product_code: line.allocationItem.orderItem.productCodeSnapshot,

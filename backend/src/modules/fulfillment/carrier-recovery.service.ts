@@ -86,7 +86,7 @@ export class CarrierRecoveryService {
               ({ lot, lines }) =>
                 lot.status === "HELD" ||
                 lines.some(
-                  (line) => line.waiting || line.delivering || line.failed,
+                  (line) => line.waiting || line.delivering || line.failed || line.recalling,
                 ),
             )
           )
@@ -128,7 +128,7 @@ export class CarrierRecoveryService {
                         total +
                         (lot.status === "HELD"
                           ? line.item.quantity
-                          : line.waiting + line.delivering + line.failed),
+                          : line.waiting + line.delivering + line.failed + line.recalling),
                       0,
                     ),
                 0,

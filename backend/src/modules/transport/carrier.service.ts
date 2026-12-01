@@ -4,7 +4,12 @@ import type { Prisma } from "../../generated/prisma/client";
 import { DatabaseService } from "../../database/database.service";
 import { apiError } from "../auth/api-error";
 import { writeAuditLog } from "../orders/order-write";
-import { commandActor } from "../shared/carrier-command";
+import {
+  commandActor,
+  commandBody,
+  commandText,
+  replayCommand,
+} from "../shared/carrier-command";
 import { requireCarrierMode } from "../shared/carrier-mode";
 import {
   validateCancelShipment,
@@ -501,6 +506,7 @@ export class CarrierService {
       throw apiError(400, "VALIDATION_ERROR", "Phân trang không hợp lệ.");
     const where: Prisma.AllocationWhereInput = {
       status: "ISSUED",
+      recallRequestedAt: null,
       order: { closedShortAt: null },
       deliveryAttempts: { none: { tripId: { not: null } } },
       shipments: { none: { status: { not: "CANCELLED" } } },
@@ -646,6 +652,12 @@ export class CarrierService {
             404,
             "RESOURCE_NOT_FOUND",
             "Không tìm thấy lô phân bổ.",
+          );
+        if (allocation.recallRequestedAt)
+          throw apiError(
+            409,
+            "ALLOCATION_RECALLED",
+            "Lô đang hoặc đã được thu hồi.",
           );
         if (allocation.order.closedShortAt)
           throw apiError(
@@ -889,21 +901,127 @@ export class CarrierService {
       await this.lockCarrier(tx, before.carrierId);
       if (before.version !== input.expected_version) throw this.concurrent();
       if (before.status !== "DRAFT") throw this.state();
-      const updated = await tx.carrierShipment.update({
+      return this.cancelDraft(tx, before, actorId, input.reason);
+    });
+  }
+
+  private async cancelDraft(
+    tx: Tx,
+    before: Shipment,
+    actorId: string,
+    reason: string,
+  ) {
+    const updated = await tx.carrierShipment.update({
+      where: { id: before.id },
+      data: { status: "CANCELLED", version: { increment: 1 } },
+      include: SHIPMENT_INCLUDE,
+    });
+    await writeAuditLog(tx, {
+      actorId,
+      action: "CARRIER_SHIPMENT_CANCELLED",
+      entityType: "CARRIER_SHIPMENT",
+      entityId: before.id,
+      beforeState: shipmentView(before) as Prisma.InputJsonObject,
+      afterState: shipmentView(updated) as Prisma.InputJsonObject,
+      reason,
+    });
+    return shipmentView(updated);
+  }
+
+  async requestRecall(
+    rawId: string,
+    raw: unknown,
+    key: unknown,
+    actorId: string,
+  ) {
+    this.active();
+    const id = transportUuid(rawId);
+    const reason = commandText(
+      commandBody(raw, ["reason"]).reason,
+      "Lý do thu hồi",
+    );
+    return this.db.$transaction(async (tx) => {
+      const found = await tx.allocation.findUnique({
         where: { id },
-        data: { status: "CANCELLED", version: { increment: 1 } },
-        include: SHIPMENT_INCLUDE,
+        select: { orderId: true },
       });
-      await writeAuditLog(tx, {
+      if (!found)
+        throw apiError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy lô phân bổ.");
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${found.orderId}::uuid FOR UPDATE`;
+      await commandActor(tx, actorId, "COORDINATOR");
+      return replayCommand(
+        tx,
         actorId,
-        action: "CARRIER_SHIPMENT_CANCELLED",
-        entityType: "CARRIER_SHIPMENT",
-        entityId: id,
-        beforeState: shipmentView(before) as Prisma.InputJsonObject,
-        afterState: shipmentView(updated) as Prisma.InputJsonObject,
-        reason: input.reason,
-      });
-      return shipmentView(updated);
+        "RECALL_BEFORE_HANDOVER",
+        key,
+        { id, reason },
+        async () => {
+          await tx.$queryRaw`SELECT id FROM allocations WHERE id = ${id}::uuid FOR UPDATE`;
+          const allocation = await tx.allocation.findUniqueOrThrow({
+            where: { id },
+            include: {
+              order: { select: { status: true, closedShortAt: true } },
+              shipments: { where: { status: { not: "CANCELLED" } } },
+              deliveryAttempts: { select: { id: true } },
+              tripMemberships: {
+                include: { trip: { select: { startedAt: true } } },
+              },
+            },
+          });
+          const legacyDispatched = allocation.tripMemberships.some(
+            ({ trip, addedAt, removedAt }) => {
+              const start = trip.startedAt;
+              return (
+                start && addedAt <= start && (!removedAt || removedAt >= start)
+              );
+            },
+          );
+          if (
+            allocation.order.closedShortAt ||
+            allocation.order.status !== "CONFIRMED" ||
+            allocation.status !== "ISSUED" ||
+            allocation.recallRequestedAt ||
+            allocation.deliveryAttempts.length ||
+            legacyDispatched ||
+            allocation.shipments.some((shipment) => shipment.status !== "DRAFT")
+          ) {
+            throw apiError(
+              409,
+              "RECALL_NOT_ALLOWED",
+              "Chỉ thu hồi được lô đã xuất chưa bàn giao thuộc đơn đang xử lý.",
+            );
+          }
+          const draft = allocation.shipments[0];
+          if (draft) {
+            await this.lockCarrier(tx, draft.carrierId);
+            await this.cancelDraft(
+              tx,
+              await this.shipment(tx, draft.id),
+              actorId,
+              reason,
+            );
+          }
+          const requestedAt = new Date();
+          await tx.allocation.update({
+            where: { id },
+            data: { recallRequestedAt: requestedAt },
+          });
+          const response = {
+            allocation_id: id,
+            recall_requested_at: requestedAt.toISOString(),
+            cancelled_shipment_id: draft?.id ?? null,
+          };
+          await writeAuditLog(tx, {
+            actorId,
+            action: "PRE_HANDOVER_RECALL_REQUESTED",
+            entityType: "ALLOCATION",
+            entityId: id,
+            afterState: response,
+            reason,
+          });
+          return response;
+        },
+      );
     });
   }
 

@@ -55,6 +55,9 @@ export function CarrierDemoPage() {
     delivery_note: "",
   });
   const [reason, setReason] = useState("Điều chỉnh vận đơn giả lập");
+  const [recallReason, setRecallReason] = useState(
+    "Không thể tiếp tục bàn giao; yêu cầu kho thu hồi lô",
+  );
   const [scenario, setScenario] = useState<
     "FULL" | "PARTIAL" | "FAILED" | "DEMO_SPLIT_A"
   >("FULL");
@@ -257,6 +260,31 @@ export function CarrierDemoPage() {
           </label>
           <button className="primary-button compact" disabled={busy}>
             Tạo và giữ chỗ
+          </button>
+          <label>
+            Lý do thu hồi trước bàn giao
+            <input
+              maxLength={500}
+              value={recallReason}
+              onChange={(event) => setRecallReason(event.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="text-button danger"
+            disabled={busy || !form.allocation_id || !recallReason.trim()}
+            onClick={() =>
+              void run(
+                () =>
+                  carrierDemoApi.recallAllocation(
+                    form.allocation_id,
+                    recallReason.trim(),
+                  ),
+                "Đã yêu cầu kho thu hồi lô; tồn kho chưa thay đổi.",
+              )
+            }
+          >
+            Thu hồi lô chưa có vận đơn
           </button>
         </form>
       </section>
@@ -567,6 +595,23 @@ export function CarrierDemoPage() {
                   }
                 >
                   Hủy vận đơn
+                </button>
+                <button
+                  type="button"
+                  className="text-button danger"
+                  disabled={busy || !reason.trim()}
+                  onClick={() =>
+                    void run(
+                      () =>
+                        carrierDemoApi.recallAllocation(
+                          selected.allocation_id,
+                          reason.trim(),
+                        ),
+                      "Đã hủy vận đơn nháp và yêu cầu kho thu hồi lô; tồn kho chưa thay đổi.",
+                    )
+                  }
+                >
+                  Yêu cầu thu hồi lô
                 </button>
               </>
             )}

@@ -860,6 +860,7 @@ export function OrdersPage({
                       item.allocation_shortage === true ? "Thiếu tồn khả dụng" : item.allocation_shortage === null ? "Chưa rõ tồn" : "",
                       item.delivery_deadline_status === "UNSET" ? "Chưa đặt hạn" : item.delivery_overdue ? "Quá hạn giao" : "",
                       item.has_unresolved_failure ? "Lỗi chưa đối soát" : "",
+                      item.has_pending_recall ? "Chờ thu hồi" : "",
                     ].filter(Boolean).join(" · ") || "—"}</td></>}
                     {isCoordinator && (
                       <>
@@ -1088,7 +1089,7 @@ export function OrdersPage({
             )}</ul>
           </div>}
 
-          {carrierMode && isCoordinatorOrder(selectedOrder, role) && <div className="movement-list"><h3>Tiến độ theo dòng</h3>{selectedOrder.items.map((item) => { const value = item.delivery_progress; return <article key={item.id}><strong>{item.product_code_snapshot}</strong><span>Đặt {value?.ordered_quantity ?? item.quantity} · Phân bổ {value?.allocated_quantity ?? "—"} · Xuất {value?.issued_quantity ?? "—"} · Chờ bàn giao {value?.awaiting_handover_quantity ?? "—"} · Đang giao {value?.delivering_quantity ?? "—"} · Đã giao {value?.delivered_quantity ?? 0} · Còn thiếu {value?.missing_quantity ?? item.quantity}</span>{(value?.failed_quantity ?? 0) > 0 && <small>Lỗi giao chưa đối soát: {value?.failed_quantity} · Hoàn đủ điều kiện {value?.eligible_returned_quantity ?? 0} · Không đủ điều kiện {value?.ineligible_returned_quantity ?? 0}</small>}</article>; })}</div>}
+          {carrierMode && isCoordinatorOrder(selectedOrder, role) && <div className="movement-list"><h3>Tiến độ theo dòng</h3>{selectedOrder.items.map((item) => { const value = item.delivery_progress; return <article key={item.id}><strong>{item.product_code_snapshot}</strong><span>Đặt {value?.ordered_quantity ?? item.quantity} · Phân bổ {value?.allocated_quantity ?? "—"} · Xuất {value?.issued_quantity ?? "—"} · Chờ bàn giao {value?.awaiting_handover_quantity ?? "—"} · Đang giao {value?.delivering_quantity ?? "—"} · Đã giao {value?.delivered_quantity ?? 0} · Còn thiếu {value?.missing_quantity ?? item.quantity}</span>{((value?.failed_quantity ?? 0) > 0 || (value?.recall_pending_quantity ?? 0) > 0 || (value?.replacement_quantity ?? 0) > 0) && <small>Lỗi giao chưa đối soát: {value?.failed_quantity ?? 0} · Chờ thu hồi: {value?.recall_pending_quantity ?? 0} · Hoàn đủ điều kiện {value?.eligible_returned_quantity ?? 0} · Không đủ điều kiện {value?.ineligible_returned_quantity ?? 0} · Có thể phân bổ lại: {value?.replacement_quantity ?? 0}</small>}</article>; })}</div>}
           {carrierMode && isCoordinatorOrder(selectedOrder, role) && selectedOrder.allocations?.map((lot) => {
             const product = (allocationItemId: string) => {
               const itemId = lot.lines.find((line) => line.allocation_item_id === allocationItemId)?.order_item_id;
@@ -1096,14 +1097,16 @@ export function OrdersPage({
             };
             return <details key={lot.id} className="management-card">
               <summary>{lot.retry_no ? `Lô giao lại ${lot.retry_no}` : "Lô gốc"} · {lot.status} · {lot.id}</summary>
+              {lot.recall_requested_at && <p>Yêu cầu thu hồi: {formatVnDateTime(lot.recall_requested_at)} · {lot.recall_completed_at ? `Đã đối soát ${formatVnDateTime(lot.recall_completed_at)}` : "Đang chờ kho đối soát"}</p>}
+              {lot.lines.some((line) => (line.recall_pending_quantity ?? 0) > 0) && <p>Chờ thu hồi: {lot.lines.filter((line) => (line.recall_pending_quantity ?? 0) > 0).map((line) => `${product(line.allocation_item_id)} ${line.recall_pending_quantity}`).join(" · ")}</p>}
               {lot.shipments.map((shipment) => <p key={shipment.id}>{shipment.tracking_code} · {shipment.carrier_name} · {shipment.status}</p>)}
               {lot.attempts.map((attempt) => <div key={attempt.id}>
                 <strong>Kết quả {attempt.source === "DEMO_SERVICE" ? "giả lập" : "chuyến cũ"} · {attempt.id}</strong>
                 <ul>{attempt.lines.map((line) => <li key={line.allocation_item_id}>{product(line.allocation_item_id)} · {line.outcome} · Đã giao {line.delivered_quantity}{line.reason ? ` · ${line.reason}` : ""}</li>)}</ul>
               </div>)}
               {lot.receipts.map((receipt) => <div key={receipt.id}>
-                <strong>Phiếu trả · {receipt.id}</strong>
-                <ul>{receipt.lines.map((line) => <li key={line.allocation_item_id}>{product(line.allocation_item_id)} · Nhập lại {line.eligible_quantity} · Loại {line.not_eligible_quantity}{line.condition_reason ? ` · ${line.condition_reason}` : ""}</li>)}</ul>
+                <strong>{receipt.pre_handover_recall ? "Phiếu thu hồi" : "Phiếu trả"} · {receipt.id}</strong>
+                <ul>{receipt.lines.map((line) => <li key={line.allocation_item_id}>{product(line.allocation_item_id)} · Nhập lại {line.eligible_quantity} · Loại {line.not_eligible_quantity} · Thiếu/mất {line.missing_quantity ?? 0}{line.condition_reason ? ` · ${line.condition_reason}` : ""}{line.evidence ? ` · Chứng cứ: ${line.evidence}` : ""}</li>)}</ul>
               </div>)}
             </details>;
           })}

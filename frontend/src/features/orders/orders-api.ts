@@ -50,6 +50,8 @@ export interface DeliveryProgress {
   failed_quantity?: number;
   eligible_returned_quantity?: number;
   ineligible_returned_quantity?: number;
+  recall_pending_quantity?: number;
+  replacement_quantity?: number;
 }
 
 export interface MinimalOrderItem {
@@ -88,14 +90,17 @@ export interface CoordinatorOrderDetail {
     status: string;
     retry_no: number | null;
     warehouse_code: string;
+    recall_requested_at?: string | null;
+    recall_completed_at?: string | null;
     shipments: { id: string; tracking_code: string; carrier_name: string; status: string }[];
     attempts: { id: string; source: string | null; trip_id: string | null; lines: { allocation_item_id: string; delivered_quantity: number; outcome: string; reason: string | null }[] }[];
-    receipts: { id: string; lines: { allocation_item_id: string; eligible_quantity: number; not_eligible_quantity: number; condition_reason: string | null }[] }[];
-    lines: { allocation_item_id: string; order_item_id: string; unreconciled_quantity: number }[];
+    receipts: { id: string; pre_handover_recall?: boolean; lines: { allocation_item_id: string; eligible_quantity: number; not_eligible_quantity: number; missing_quantity?: number; condition_reason: string | null; evidence?: string | null }[] }[];
+    lines: { allocation_item_id: string; order_item_id: string; unreconciled_quantity: number; recall_pending_quantity?: number }[];
   }[];
   fulfillment_outcome?: string | null;
   delivery_overdue?: boolean;
   has_unresolved_failure?: boolean;
+  has_pending_recall?: boolean;
   allocation_shortage?: boolean | null;
 }
 
@@ -127,6 +132,7 @@ export interface OrderListItem {
   fulfillment_outcome?: string | null;
   delivery_overdue?: boolean;
   has_unresolved_failure?: boolean;
+  has_pending_recall?: boolean;
   allocation_shortage?: boolean | null;
   short_item_count?: number;
   delivery_deadline_status?: "UNSET" | "ON_TIME" | "OVERDUE" | "RESOLVED";

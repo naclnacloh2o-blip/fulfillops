@@ -1,3 +1,4 @@
+import { replacementQuantities } from "../orders/carrier-progress";
 import { commandActor } from "../shared/carrier-command";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "../../generated/prisma/client";
@@ -174,17 +175,17 @@ export class FulfillmentService {
           "Chỉ đơn CONFIRMED mới được duyệt phân bổ.",
         );
       }
-      if (
-        await tx.allocation.findFirst({
-          where: { orderId },
-          select: { id: true },
-        })
-      ) {
-        throw apiError(
-          409,
-          "ORDER_ALREADY_ALLOCATED",
-          "Đơn hàng đã có phương án phân bổ.",
-        );
+      let coverage = new Map(order.items.map((item) => [item.id, item.quantity]));
+      let generation = 1;
+      const existing = await tx.allocation.findFirst({ where: { orderId }, select: { id: true } });
+      if (existing) {
+        if (isCarrierMode()) {
+          const allocations = await tx.allocation.findMany({ where: { orderId }, include: { items: true } });
+          coverage = replacementQuantities(order.items, allocations);
+          generation = Math.max(...allocations.map((allocation) => allocation.generation)) + 1;
+        }
+        if (!isCarrierMode() || ![...coverage.values()].some((quantity) => quantity > 0))
+          throw apiError(409, "ORDER_ALREADY_ALLOCATED", "Đơn không có phần cần duyệt phân bổ lại.");
       }
 
       const seenPairs = new Set<string>();
@@ -214,11 +215,11 @@ export class FulfillmentService {
           (totals.get(line.order_item_id) ?? 0) + line.quantity,
         );
       }
-      if (order.items.some((item) => totals.get(item.id) !== item.quantity)) {
+      if (order.items.some((item) => (totals.get(item.id) ?? 0) !== coverage.get(item.id))) {
         throw apiError(
           409,
           "ALLOCATION_COVERAGE_MISMATCH",
-          "Phân bổ phải bao phủ đúng toàn bộ số lượng từng dòng đơn.",
+          "Phân bổ phải bao phủ đúng lượng cần phân bổ của từng dòng đơn.",
         );
       }
 
@@ -323,7 +324,7 @@ export class FulfillmentService {
           data: {
             orderId,
             warehouseId,
-            generation: 1,
+            generation,
             status: "HELD",
             approvedById: actorId,
             items: {

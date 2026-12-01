@@ -139,6 +139,16 @@ export const carrierDemoApi = {
       `/api/carrier-demo/shipments/${encodeURIComponent(id)}/cancel`,
       { method: "POST", body: JSON.stringify({ expected_version, reason }) },
     ),
+  recallAllocation: (id: string, reason: string) =>
+    request<{
+      allocation_id: string;
+      recall_requested_at: string;
+      cancelled_shipment_id: string | null;
+    }>(`/api/carrier-demo/allocations/${encodeURIComponent(id)}/recall`, {
+      method: "POST",
+      headers: { "Idempotency-Key": key() },
+      body: JSON.stringify({ reason }),
+    }),
   handover: (
     id: string,
     payload: {

@@ -38,9 +38,11 @@ function query(values: Record<string, string | number | boolean | undefined>) {
 }
 
 export const adminApi = {
-  listUsers: (q = "") =>
-    request<Page<AdminUser>>(
-      `/api/admin/users${query({ q, page: 1, page_size: 100 })}`,
+  listUsers: (
+    filters: { q?: string; page?: number; role?: string; active?: string } = {},
+  ) =>
+    request<{ items: AdminUser[]; pagination: { total_pages: number } }>(
+      `/api/admin/users${query({ page: 1, page_size: 20, ...filters })}`,
     ),
   createUser: (payload: {
     username: string;
@@ -66,9 +68,16 @@ export const adminApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
-  listCarriers: (q = "") =>
+  listCarriers: (
+    filters: {
+      q?: string;
+      page?: number;
+      active?: string;
+      capacity_configured?: string;
+    } = {},
+  ) =>
     request<Page<Carrier>>(
-      `/api/admin/carriers${query({ q, page: 1, page_size: 100 })}`,
+      `/api/admin/carriers${query({ page: 1, page_size: 20, ...filters })}`,
     ),
   createCarrier: (payload: {
     code: string;

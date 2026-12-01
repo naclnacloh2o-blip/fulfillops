@@ -23,6 +23,30 @@ function message(error: unknown) {
 export function AdminPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [carriers, setCarriers] = useState<Carrier[]>([]);
+  const [userFilter, setUserFilter] = useState({
+    q: "",
+    page: 1,
+    role: "",
+    active: "",
+  });
+  const [carrierFilter, setCarrierFilter] = useState({
+    q: "",
+    page: 1,
+    active: "",
+    capacity_configured: "",
+  });
+  const [userPages, setUserPages] = useState(0);
+  const [carrierPages, setCarrierPages] = useState(0);
+  const [userEdit, setUserEdit] = useState<{
+    user: AdminUser;
+    name: string;
+    password: string;
+  } | null>(null);
+  const [carrierEdit, setCarrierEdit] = useState<{
+    carrier: Carrier;
+    name: string;
+    limit: string;
+  } | null>(null);
   const [userForm, setUserForm] = useState({
     username: "",
     full_name: "",
@@ -41,12 +65,14 @@ export function AdminPage() {
   const [notice, setNotice] = useState("");
   const load = useCallback(async () => {
     const [userPage, carrierPage] = await Promise.all([
-      adminApi.listUsers(),
-      adminApi.listCarriers(),
+      adminApi.listUsers(userFilter),
+      adminApi.listCarriers(carrierFilter),
     ]);
     setUsers(userPage.items);
     setCarriers(carrierPage.items);
-  }, []);
+    setUserPages(userPage.pagination.total_pages);
+    setCarrierPages(Math.ceil(carrierPage.total / carrierPage.page_size));
+  }, [userFilter, carrierFilter]);
   useEffect(() => {
     void load().catch((err) => setError(message(err)));
   }, [load]);
@@ -100,7 +126,12 @@ export function AdminPage() {
   }
   async function patchUser(
     user: AdminUser,
-    values: { active?: boolean; role?: Exclude<Role, "DRIVER"> },
+    values: {
+      active?: boolean;
+      role?: Exclude<Role, "DRIVER">;
+      full_name?: string | null;
+      new_password?: string;
+    },
   ) {
     setBusy(true);
     setError("");
@@ -110,7 +141,8 @@ export function AdminPage() {
         ...values,
       });
       await load();
-      setNotice("Đã cập nhật tài khoản và thu hồi phiên liên quan.");
+      setUserEdit(null);
+      setNotice("Đã cập nhật tài khoản.");
     } catch (err) {
       setError(message(err));
     } finally {
@@ -119,7 +151,11 @@ export function AdminPage() {
   }
   async function patchCarrier(
     carrier: Carrier,
-    values: { active?: boolean; daily_lot_limit?: number | null },
+    values: {
+      active?: boolean;
+      daily_lot_limit?: number | null;
+      name?: string;
+    },
   ) {
     setBusy(true);
     setError("");
@@ -130,6 +166,7 @@ export function AdminPage() {
         reason,
       });
       await load();
+      setCarrierEdit(null);
       setNotice("Đã cập nhật đối tác.");
     } catch (err) {
       setError(message(err));
@@ -220,6 +257,108 @@ export function AdminPage() {
             Tạo tài khoản
           </button>
         </form>
+        <div className="management-form">
+          <label>
+            Tìm tài khoản
+            <input
+              type="search"
+              value={userFilter.q}
+              onChange={(event) =>
+                setUserFilter({ ...userFilter, q: event.target.value, page: 1 })
+              }
+            />
+          </label>
+          <label>
+            Lọc vai trò
+            <select
+              value={userFilter.role}
+              onChange={(event) =>
+                setUserFilter({
+                  ...userFilter,
+                  role: event.target.value,
+                  page: 1,
+                })
+              }
+            >
+              <option value="">Tất cả</option>
+              {Object.entries(roleLabel).map(([role, label]) => (
+                <option key={role} value={role}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Trạng thái tài khoản
+            <select
+              value={userFilter.active}
+              onChange={(event) =>
+                setUserFilter({
+                  ...userFilter,
+                  active: event.target.value,
+                  page: 1,
+                })
+              }
+            >
+              <option value="">Tất cả</option>
+              <option value="true">Đang hoạt động</option>
+              <option value="false">Đã khóa</option>
+            </select>
+          </label>
+        </div>
+        {userEdit && (
+          <form
+            className="management-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const fullName = userEdit.name.trim() || null;
+              const changes = {
+                ...(fullName !== userEdit.user.full_name
+                  ? { full_name: fullName }
+                  : {}),
+                ...(userEdit.password
+                  ? { new_password: userEdit.password }
+                  : {}),
+              };
+              if (Object.keys(changes).length)
+                void patchUser(userEdit.user, changes);
+            }}
+          >
+            <label>
+              Tên hiển thị {userEdit.user.username}
+              <input
+                maxLength={200}
+                value={userEdit.name}
+                onChange={(event) =>
+                  setUserEdit({ ...userEdit, name: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              Mật khẩu mới
+              <input
+                autoComplete="new-password"
+                type="password"
+                minLength={12}
+                maxLength={128}
+                value={userEdit.password}
+                onChange={(event) =>
+                  setUserEdit({ ...userEdit, password: event.target.value })
+                }
+              />
+            </label>
+            <button className="primary-button compact" disabled={busy}>
+              Lưu tài khoản
+            </button>
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => setUserEdit(null)}
+            >
+              Hủy sửa
+            </button>
+          </form>
+        )}
         <div className="table-scroll">
           <table className="management-table">
             <thead>
@@ -275,12 +414,52 @@ export function AdminPage() {
                     >
                       {user.active ? "Khóa" : "Mở khóa"}
                     </button>
+                    {user.role !== "DRIVER" && (
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() =>
+                          setUserEdit({
+                            user,
+                            name: user.full_name ?? "",
+                            password: "",
+                          })
+                        }
+                      >
+                        Sửa
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {userPages > 1 && (
+          <div className="management-toolbar">
+            <button
+              type="button"
+              disabled={userFilter.page <= 1}
+              onClick={() =>
+                setUserFilter({ ...userFilter, page: userFilter.page - 1 })
+              }
+            >
+              Trang trước
+            </button>
+            <span>
+              Trang {userFilter.page}/{userPages}
+            </span>
+            <button
+              type="button"
+              disabled={userFilter.page >= userPages}
+              onClick={() =>
+                setUserFilter({ ...userFilter, page: userFilter.page + 1 })
+              }
+            >
+              Trang sau
+            </button>
+          </div>
+        )}
       </section>
       <section className="management-card">
         <h2>Đối tác giao hàng</h2>
@@ -322,7 +501,8 @@ export function AdminPage() {
             Giới hạn lô/ngày
             <input
               type="number"
-              min="0"
+              min="1"
+              max="10000"
               value={carrierForm.limit}
               onChange={(e) =>
                 setCarrierForm({ ...carrierForm, limit: e.target.value })
@@ -333,6 +513,103 @@ export function AdminPage() {
             Tạo đối tác
           </button>
         </form>
+        <div className="management-form">
+          <label>
+            Tìm đối tác
+            <input
+              type="search"
+              value={carrierFilter.q}
+              onChange={(event) =>
+                setCarrierFilter({
+                  ...carrierFilter,
+                  q: event.target.value,
+                  page: 1,
+                })
+              }
+            />
+          </label>
+          <label>
+            Hoạt động
+            <select
+              value={carrierFilter.active}
+              onChange={(event) =>
+                setCarrierFilter({
+                  ...carrierFilter,
+                  active: event.target.value,
+                  page: 1,
+                })
+              }
+            >
+              <option value="">Tất cả</option>
+              <option value="true">Đang hoạt động</option>
+              <option value="false">Đã tắt</option>
+            </select>
+          </label>
+          <label>
+            Giới hạn đã cấu hình
+            <select
+              value={carrierFilter.capacity_configured}
+              onChange={(event) =>
+                setCarrierFilter({
+                  ...carrierFilter,
+                  capacity_configured: event.target.value,
+                  page: 1,
+                })
+              }
+            >
+              <option value="">Tất cả</option>
+              <option value="true">Đã đặt</option>
+              <option value="false">Chưa đặt</option>
+            </select>
+          </label>
+        </div>
+        {carrierEdit && (
+          <form
+            className="management-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void patchCarrier(carrierEdit.carrier, {
+                name: carrierEdit.name,
+                daily_lot_limit:
+                  carrierEdit.limit === "" ? null : Number(carrierEdit.limit),
+              });
+            }}
+          >
+            <label>
+              Tên đối tác
+              <input
+                required
+                maxLength={200}
+                value={carrierEdit.name}
+                onChange={(event) =>
+                  setCarrierEdit({ ...carrierEdit, name: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              Giới hạn lô/ngày
+              <input
+                type="number"
+                min="1"
+                max="10000"
+                value={carrierEdit.limit}
+                onChange={(event) =>
+                  setCarrierEdit({ ...carrierEdit, limit: event.target.value })
+                }
+              />
+            </label>
+            <button className="primary-button compact" disabled={busy}>
+              Lưu đối tác
+            </button>
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => setCarrierEdit(null)}
+            >
+              Hủy sửa
+            </button>
+          </form>
+        )}
         <div className="table-scroll">
           <table className="management-table">
             <thead>
@@ -351,22 +628,7 @@ export function AdminPage() {
                       {carrier.name}
                     </small>
                   </td>
-                  <td>
-                    <input
-                      aria-label={`Giới hạn ${carrier.code}`}
-                      type="number"
-                      min="0"
-                      value={carrier.daily_lot_limit ?? ""}
-                      onChange={(e) =>
-                        void patchCarrier(carrier, {
-                          daily_lot_limit:
-                            e.target.value === ""
-                              ? null
-                              : Number(e.target.value),
-                        })
-                      }
-                    />
-                  </td>
+                  <td>{carrier.daily_lot_limit ?? "Chưa cấu hình"}</td>
                   <td>
                     <button
                       type="button"
@@ -378,12 +640,56 @@ export function AdminPage() {
                     >
                       {carrier.active ? "Đang hoạt động · Tắt" : "Đã tắt · Mở"}
                     </button>
+                    <button
+                      className="text-button"
+                      type="button"
+                      onClick={() =>
+                        setCarrierEdit({
+                          carrier,
+                          name: carrier.name,
+                          limit: String(carrier.daily_lot_limit ?? ""),
+                        })
+                      }
+                    >
+                      Sửa
+                    </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {carrierPages > 1 && (
+          <div className="management-toolbar">
+            <button
+              type="button"
+              disabled={carrierFilter.page <= 1}
+              onClick={() =>
+                setCarrierFilter({
+                  ...carrierFilter,
+                  page: carrierFilter.page - 1,
+                })
+              }
+            >
+              Trang trước
+            </button>
+            <span>
+              Trang {carrierFilter.page}/{carrierPages}
+            </span>
+            <button
+              type="button"
+              disabled={carrierFilter.page >= carrierPages}
+              onClick={() =>
+                setCarrierFilter({
+                  ...carrierFilter,
+                  page: carrierFilter.page + 1,
+                })
+              }
+            >
+              Trang sau
+            </button>
+          </div>
+        )}
       </section>
     </section>
   );

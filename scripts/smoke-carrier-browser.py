@@ -1,6 +1,7 @@
 """Verify the carrier demo in Chromium while blocking every non-loopback request."""
 import os
 from datetime import datetime
+from uuid import uuid4
 from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
@@ -117,8 +118,32 @@ def verify(playwright):
         api(staff_context, "PATCH", task, {"action": state})
     order = api(context, "GET", "/orders/" + lot["order_id"])
     assert any(child["retry_no"] == 1 and child["status"] == "ISSUED" for child in order["allocations"]), order
+    admin_context = browser.new_context(service_workers="block")
+    admin_context.route("**/*", local_only)
+    admin = sign_in(admin_context, "admin01")
+    admin.goto(BASE + "/admin")
+    expect(admin.get_by_role("heading", name="Tài khoản và đối tác")).to_be_visible()
+    admin.get_by_role("searchbox", name="Tìm tài khoản").fill("coordinator01")
+    account = admin.get_by_role("row").filter(has_text="coordinator01")
+    account.get_by_role("button", name="Sửa", exact=True).click()
+    expect(admin.get_by_label("Mật khẩu mới")).to_be_visible()
+    admin.get_by_role("button", name="Hủy sửa").click()
+    code = "UI-" + uuid4().hex[:7].upper()
+    creator = admin.locator("form").filter(has=admin.get_by_role("button", name="Tạo đối tác"))
+    creator.get_by_label("Mã đối tác").fill(code)
+    creator.get_by_label("Tên đối tác").fill("Đối tác Chromium")
+    creator.get_by_label("Giới hạn lô/ngày").fill("1")
+    creator.get_by_role("button", name="Tạo đối tác").click()
+    expect(admin.get_by_role("status").filter(has_text="Đã tạo đối tác")).to_be_visible()
+    admin.get_by_role("searchbox", name="Tìm đối tác").fill(code)
+    carrier_row = admin.get_by_role("row").filter(has_text=code)
+    carrier_row.get_by_role("button", name="Sửa", exact=True).click()
+    editor = admin.locator("form").filter(has=admin.get_by_role("button", name="Lưu đối tác"))
+    editor.get_by_label("Giới hạn lô/ngày").fill("2")
+    editor.get_by_role("button", name="Lưu đối tác").click()
+    expect(carrier_row.get_by_text("2", exact=True)).to_be_visible()
     assert not external, external
-    print("PASS Chromium loopback only, recipient progress X10/Y4, failure/receipt/retry issue", draft["tracking_code"])
+    print("PASS Chromium loopback only, recipient progress X10/Y4, failure/receipt/retry issue and Admin capacity", draft["tracking_code"])
     browser.close()
 
 

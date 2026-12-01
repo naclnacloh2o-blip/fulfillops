@@ -1,11 +1,11 @@
 # SPEC-007 · Hợp đồng API đối tác giao hàng giả lập
 
-- **Version:** `0.2` · Bước 1.1
+- **Version:** `0.3` · Phạm vi thu gọn
 - **Status:** `Specified`, chờ duyệt. Chưa triển khai và chưa kiểm thử.
 - **Nghiệp vụ SSOT:** [SPEC-007](SPEC-007-carrier-demo.md)
 - **Hợp đồng phụ thuộc:** [SPEC-001](SPEC-001-authentication-rbac.md), [SPEC-004](SPEC-004-warehouse-fulfillment.md), [SPEC-005](SPEC-005-transport.md), [SPEC-006](SPEC-006-exceptions-control.md)
 
-Hợp đồng này dành cho Bước 2. [Năng lực, thời hạn và bộ lọc](carrier-demo-capacity-deadlines.md) và [tiến độ, hàng hoàn, giao lại và kết thúc giao thiếu](carrier-demo-quantities-recovery.md) bổ sung payload, công thức và mã lỗi ở các đường được dẫn trong từng mục. Mọi route, type và mã lỗi mới chưa tồn tại ở baseline. Route Trip lịch sử giữ hợp đồng cũ cho transition được nêu tại mục 10.
+Hợp đồng này dành cho Bước 2. [Năng lực, thời hạn và bộ lọc](carrier-demo-capacity-deadlines.md) và [tiến độ, hàng hoàn, giao lại và kết thúc giao thiếu](carrier-demo-quantities-recovery.md) bổ sung payload, công thức và mã lỗi ở các đường được dẫn trong từng mục. Mọi route, type và mã lỗi mới chưa tồn tại ở baseline. Bản sau chuyển đổi chỉ đọc lịch sử Trip bằng quyền Coordinator.
 
 ## 1. Quy ước chung
 
@@ -14,8 +14,8 @@ Hợp đồng này dành cho Bước 2. [Năng lực, thời hạn và bộ lọ
 - ID là UUID. Quantity là integer an toàn không âm. Version là integer dương.
 - Command nhận JSON, yêu cầu session cookie, Origin và CSRF theo `SPEC-001`.
 - Create command có thể retry nhận header `Idempotency-Key`, từ 8 đến 100 ký tự ASCII. Canonical payload gồm body đã chuẩn hóa và target ID. Cùng scope, key và payload trả response cũ. Key cũ với payload khác trả `409 IDEMPOTENCY_CONFLICT`.
-- Update và state command nhận `expected_version`. Version cũ trả `409 CONCURRENT_UPDATE` và response không tự retry.
-- List response là `{items,page,page_size,total}`. `page >= 1`, `1 <= page_size <= 100`, trừ lookup năng lực có cận riêng trong BR-056. Kết quả rỗng trả `200` với `items=[]` và `total=0`.
+- Update và state command của một bản ghi nhận `expected_version`. Receipt/giao lại kiểm lại số lượng dưới khóa nghiệp vụ. Version cũ trả `409 CONCURRENT_UPDATE` và response không tự retry.
+- List response là `{items,page,page_size,total}`. `page >= 1`, `1 <= page_size <= 100`, mặc định page 1 và page_size 20. Kết quả rỗng trả `200` với `items=[]` và `total=0`.
 - Search trim khoảng trắng và match substring không phân biệt hoa thường. Nhiều filter kết hợp bằng AND.
 - Default sort của list mới là `created_at desc, id asc`. Chỉ các trường sort được liệt kê mới hợp lệ.
 - Error không lộ SQL, stack, password hash, token, session metadata, số điện thoại hoặc địa chỉ ngoài projection được cấp.
@@ -25,11 +25,11 @@ Hợp đồng này dành cho Bước 2. [Năng lực, thời hạn và bộ lọ
 
 | Route group | ADMIN | COORDINATOR | WAREHOUSE_STAFF | DRIVER lịch sử |
 | --- | --- | --- | --- | --- |
-| `/api/admin/users`, `/api/admin/carriers`, `/api/admin/fulfillment-policy` | Đọc và ghi | `403` | `403` | `403` |
+| `/api/admin/users`, `/api/admin/carriers` | Đọc và ghi | `403` | `403` | `403` |
 | `/api/carrier-demo/*` | `403` mặc định | Đọc và ghi | `403` | `403` |
 | `/api/control/returns` và `/api/control/returns/eligible` | `403` | `403` | Đọc eligible và ghi đúng kho | `403` |
-| Giao lại, định đoạt lượng còn ngoài kho và đóng thiếu theo BR-060 | `403` mặc định | Ghi | `403` | `403` |
-| Legacy Trip transition | `403` | Đọc, cancel DRAFT/READY và exception command | `403` | Chỉ đọc, report và complete active assigned IN_TRANSIT Trip |
+| Giao lại và đóng thiếu theo BR-060 | `403` mặc định | Ghi | `403` | `403` |
+| Lịch sử Trip | `403` | Chỉ đọc | `403` | Không có phiên vận hành |
 
 Admin role không bao hàm quyền vận hành Coordinator hoặc Warehouse Staff. Nếu một người cần hai trách nhiệm, bản đầu yêu cầu hai tài khoản demo riêng để audit không mơ hồ.
 
@@ -38,7 +38,7 @@ Admin role không bao hàm quyền vận hành Coordinator hoặc Warehouse Staf
 ### 2.1 Role và session
 
 ```ts
-type UserRole = "ADMIN" | "COORDINATOR" | "WAREHOUSE_STAFF" | "DRIVER";
+type UserRole = "ADMIN" | "COORDINATOR" | "WAREHOUSE_STAFF";
 
 interface AuthResponse {
   user: {
@@ -50,7 +50,7 @@ interface AuthResponse {
 }
 ```
 
-`GET /api/auth/me` và login giữ shape hiện hành, chỉ mở enum role thêm `ADMIN`. User inactive, session revoked hoặc role đã đổi phải đăng nhập lại. Guard đọc User active hiện hành trên mỗi request, không tin role cache từ frontend. Thiếu phiên tiếp tục trả `401 AUTHENTICATION_REQUIRED`, sai role trả `403 FORBIDDEN`, không tạo tên lỗi Auth mới.
+`GET /api/auth/me` và login giữ shape hiện hành. Sau chuyển đổi, DRIVER không đăng nhập và phiên DRIVER cũ không dùng được. User inactive, session revoked hoặc role đã đổi phải đăng nhập lại. Guard đọc User active hiện hành trên mỗi request, không tin role cache từ frontend. Thiếu phiên tiếp tục trả `401 AUTHENTICATION_REQUIRED`, sai role trả `403 FORBIDDEN`, không tạo tên lỗi Auth mới.
 
 ### 2.2 User resource
 
@@ -59,7 +59,7 @@ interface AdminUser {
   id: string;
   username: string;
   full_name: string | null;
-  role: UserRole;
+  role: UserRole | "DRIVER"; // giá trị DRIVER chỉ đọc từ tài khoản lịch sử
   warehouse_id: string | null;
   warehouse_code: string | null;
   active: boolean;
@@ -76,13 +76,13 @@ Password hash, session ID, token hash, IP và User-Agent không được trả.
 | Endpoint | Request | Response và quy tắc |
 | --- | --- | --- |
 | `GET /api/admin/users` | Query `q,role,active,warehouse_id,page,page_size,sort`. `sort` nhận `created_at_desc`, `username_asc`, `updated_at_desc`. `q` match username hoặc full_name. | `200 Paginated<AdminUser>`. Filter role, active và warehouse dùng AND. |
-| `POST /api/admin/users` | `{username,full_name?,password,role}` | `201 AdminUser`. Username trim/lowercase, 3..50 ký tự. Password 12..128 ký tự cho account do Admin tạo. Warehouse Staff mới có `warehouse_id=null` và chờ Coordinator gán qua Fulfillment. Sau cutover, role DRIVER bị `409 LEGACY_DRIVER_GRANT_DISABLED`. Username unique không phân biệt hoa thường. Có audit, không trả password. |
+| `POST /api/admin/users` | `{username,full_name?,password,role}` | `201 AdminUser`. Username trim/lowercase, 3..50 ký tự. Password 12..128 ký tự cho account do Admin tạo. Warehouse Staff mới có `warehouse_id=null` và chờ Coordinator gán qua Fulfillment. Cấp role DRIVER bị `409 LEGACY_DRIVER_GRANT_DISABLED`. Username unique không phân biệt hoa thường. Có audit, không trả password. |
 | `GET /api/admin/users/:id` | Không có body | `200 AdminUser`, gồm số task chưa kết thúc để Admin biết precondition đổi role. |
 | `PATCH /api/admin/users/:id` | `{expected_version,full_name?,active?,role?,new_password?}` | `200 AdminUser`. Field vắng giữ nguyên. `full_name` cho phép null. Không đổi username hoặc warehouse scope. Password change revoke mọi session. Active hoặc role change cũng revoke mọi session. |
 
 `PATCH` khóa target User. Nếu target là Admin cuối cùng active, `active=false` hoặc đổi role trả `409 LAST_ACTIVE_ADMIN_REQUIRED`. Nếu đổi ra khỏi Warehouse Staff khi còn task `ASSIGNED`, `IN_PROGRESS`, `READY` hoặc `BLOCKED`, trả `409 ACTIVE_TASK_HANDOFF_REQUIRED` kèm task IDs tối đa 100 phần tử và total. Admin có thể khóa ngay User đang có task. Lock không xóa `assigned_user_id` để giữ lịch sử.
 
-Sau cutover, PATCH đổi bất kỳ account sang DRIVER trả `409 LEGACY_DRIVER_GRANT_DISABLED`. Driver lịch sử giữ role để drain. Đổi role hoặc khóa assigned Driver của Trip IN_TRANSIT thu hồi phiên trong cùng transaction, nhưng các attempt/complete còn lại phải đi Coordinator exception có evidence.
+PATCH không cấp role DRIVER. Full name/tình trạng tài khoản lịch sử vẫn truy được, nhưng không được mở khóa DRIVER để đăng nhập. Admin không thể xóa lịch sử của tài khoản.
 
 Sau khi Coordinator bàn giao hết task, role change khỏi Warehouse Staff xóa `warehouse_id`, revoke session và ghi audit trong cùng transaction. Role change vào Warehouse Staff để warehouse null cho đến khi Coordinator gán bằng quyền Fulfillment hiện hành. Warehouse Staff chưa được gán kho có thể đọc projection vốn không cần warehouse scope, nhưng nhận `403 WAREHOUSE_SCOPE_REQUIRED` cho mọi operational write. Hai update cùng version chỉ một request commit.
 
@@ -119,450 +119,42 @@ interface WarehouseTaskHandoff {
 
 Chỉ Coordinator. Assignee mới phải active, role Warehouse Staff và có `warehouse_id` bằng warehouse của task. Task phải ở `ASSIGNED`, `IN_PROGRESS`, `READY` hoặc `BLOCKED`. Command đặt task về `ASSIGNED`, cập nhật `assigned_at`, giữ Allocation và reservation, tăng version, ghi actor, previous/new assignee, previous status và reason. Reason trim, 1..500 ký tự. Stale version trả `409 CONCURRENT_UPDATE`. Task ISSUED/CANCELLED trả `409 TASK_TERMINAL`.
 
-## 4. Carrier directory
+## 4. Carrier và vận đơn
 
-```ts
-interface Carrier {
-  id: string;
-  code: string;
-  name: string;
-  active: boolean;
-  accepting_new_shipments: boolean;
-  daily_lot_limit: number | null;
-  demo: true;
-  version: number;
-  created_at: string;
-  updated_at: string;
-}
-```
+BR-056/057 là nguồn cho [năng lực, hạn, payload danh mục và lookup](carrier-demo-capacity-deadlines.md). Carrier đọc trả `id,code,name,active,daily_lot_limit,version,created_at,updated_at`. Code bất biến, 2–30 ký tự `[A-Z0-9_-]` sau trim/uppercase. Name 1–200 ký tự. Admin tìm code/name, lọc `active,capacity_configured`, sort `code_asc,name_asc,updated_at_desc` và phân trang. Mặc định code rồi ID. Lookup nghiệp vụ chỉ Coordinator, trả số chỗ và lý do loại theo ngày suy từ hạn bàn giao. Count toàn tập để xác định nếu không có lựa chọn, độc lập trang đang xem.
 
-| Endpoint | Request | Response và quy tắc |
-| --- | --- | --- |
-| `GET /api/admin/carriers` | Query `q,active,accepting_new_shipments,capacity_configured,page,page_size,sort`. Sort và validation theo [hợp đồng năng lực](carrier-demo-capacity-deadlines.md). | `200 Paginated<Carrier>`. `q` match code hoặc name. Carrier ngừng nhận vẫn tìm được. |
-| `POST /api/admin/carriers` | `{code,name,active?,accepting_new_shipments?,daily_lot_limit?,reason?}` | `201 Carrier`. Không suy mặc định cho `daily_lot_limit`. Xem hợp đồng năng lực về cờ, giá trị chưa cấu hình và reason. Code trim/uppercase, 2..30 ký tự `[A-Z0-9_-]`, unique không phân biệt hoa thường. Name trim, 1..200 ký tự. |
-| `GET /api/admin/carriers/:id` | Không có body | `200 Carrier`. |
-| `PATCH /api/admin/carriers/:id` | `{expected_version,name?,active?,accepting_new_shipments?,daily_lot_limit?,reason?}` | `200 Carrier`. Không đổi code, không xóa cứng. Có audit before/after. |
-
-Coordinator dùng projection theo ngày tại `GET /api/carrier-demo/carriers/eligible`. Tắt hoạt động hoặc tạm ngừng nhận việc giữ lịch sử, các slot đã ghi và trách nhiệm đối với lô đã nhận. Lệnh giữ slot và bàn giao kiểm lại cờ dưới khóa.
-
-## 5. Eligible Allocation và CarrierShipment
-
-### 5.1 Types
-
-```ts
-type CarrierShipmentStatus =
-  | "DRAFT"
-  | "HANDED_OVER"
-  | "IN_TRANSIT"
-  | "RESULT_RECORDED"
-  | "CANCELLED";
-
-type CarrierEventType =
-  | "CREATED"
-  | "UPDATED"
-  | "CANCELLED"
-  | "HANDOVER_REJECTED"
-  | "HANDOVER_PLAN_CONFIRMED"
-  | "HANDOVER_PLAN_CHANGED"
-  | "HANDOVER_DEADLINE_CHANGED"
-  | "HANDED_OVER"
-  | "IN_TRANSIT"
-  | "RESULT_RECORDED"
-  | "RETURN_EXPECTED";
-
-type DeliveryEventSource =
-  | "LEGACY_DRIVER"
-  | "LEGACY_COORDINATOR"
-  | "DEMO_SERVICE";
-
-interface ShipmentLine {
-  allocation_item_id: string;
-  order_item_id: string;
-  product_code: string;
-  product_name: string;
-  unit: string;
-  issued_quantity: number;
-  delivered_quantity: number;
-  returned_quantity: number;
-  remaining_quantity: number;
-  last_outcome: "FULL" | "PARTIAL" | "FAILED" | null;
-  last_reason: string | null;
-}
-
-interface CarrierShipmentEvent {
-  id: string;
-  sequence: number;
-  type: CarrierEventType;
-  source: "INTERNAL_USER" | "DEMO_SERVICE";
-  requested_by: string | null;
-  occurred_at: string;
-  reason: string | null;
-  demo: true;
-}
-
-interface CarrierShipment {
-  id: string;
-  tracking_code: string;
-  allocation_id: string;
-  order_id: string;
-  order_code: string;
-  warehouse_id: string;
-  warehouse_code: string;
-  carrier_id: string;
-  carrier_code: string;
-  carrier_name: string;
-  status: CarrierShipmentStatus;
-  planned_handover_date: string;
-  handover_due_at: string;
-  handover_overdue: boolean;
-  order_expected_delivery_at: string | null;
-  capacity_reservation: {business_date: string; status: "RESERVED" | "CONSUMED"} | null;
-  delivery_note: string | null;
-  created_by: string;
-  created_at: string;
-  handed_over_by: string | null;
-  handed_over_at: string | null;
-  cancelled_by: string | null;
-  cancelled_at: string | null;
-  cancel_reason: string | null;
-  lines: ShipmentLine[];
-  events: CarrierShipmentEvent[];
-  source_mode: "CARRIER_DEMO";
-  version: number;
-  demo: true;
-}
-```
-
-List projection có thể bỏ `events` và chỉ trả `last_event`. Detail luôn trả event theo sequence tăng. Shipment response không trả giá, password, session metadata hoặc audit payload nội bộ.
-
-### 5.2 Eligible lookup
-
-`GET /api/carrier-demo/eligible-allocations` chỉ Coordinator. Query:
-
-- `warehouse_id` tùy chọn UUID.
-- `q` tùy chọn, match `order_code`, warehouse code, product code hoặc product name.
-- `page`, `page_size`.
-- `sort` là `issued_at_asc` hoặc `issued_at_desc`, default asc rồi Allocation ID asc.
-
-Response `200 {items,page,page_size,total}`. Mỗi item có `allocation_id,order_id,order_code,warehouse_id,warehouse_code,issued_at,items`. Chỉ Allocation `ISSUED` chưa có shipment không CANCELLED, không có active TripAllocation và chưa có bằng chứng đã dispatch legacy. Dispatch được chứng minh khi có DeliveryAttempt hoặc membership đã có hiệu lực lúc Trip start. Membership DRAFT/READY đã release trước departure và không có attempt vẫn eligible. Chọn Carrier qua danh sách theo ngày riêng trong [hợp đồng năng lực](carrier-demo-capacity-deadlines.md). Eligible lô và đối tác chỉ là snapshot đọc, kiểm lại từng hợp đồng khi ghi.
-
-### 5.3 Create, list và detail
-
-Lệnh confirm/replan và chi tiết giữ slot theo [hợp đồng BR-056](carrier-demo-capacity-deadlines.md#7-hợp-đồng-api-năng-lực). Tất cả bộ lọc shipment áp dụng cùng nhau; trường sort ngày/hạn ở phần đó bổ sung cho các lựa chọn dưới đây.
-
-| Endpoint | Request | Response và quy tắc |
-| --- | --- | --- |
-| `POST /api/carrier-demo/shipments` | Header Idempotency-Key. Body `{allocation_id,carrier_id,planned_handover_date,handover_due_at,delivery_note?}` | `201 CarrierShipment`. Tracking code server sinh dạng `DEMO-<UTC date>-<sequence>`. Retry cùng payload trả lại `201` và cùng ID. Create DRAFT không giữ slot. |
-| `GET /api/carrier-demo/shipments` | Query `q,status,carrier_id,warehouse_id,order_id,created_from,created_to,page,page_size,sort`. `sort` nhận `created_at_desc`, `created_at_asc`, `tracking_code_asc`, ngày/hạn bàn giao theo [bộ lọc BR-057](carrier-demo-capacity-deadlines.md#11-hợp-đồng-api-deadline-tìm-kiếm-và-thống-kê). | `200 Paginated<CarrierShipmentListItem>`. `q` match tracking code, order code, carrier code/name. Window `created_at` là `[from,to)`, hai đầu phải cùng có và không quá 366 ngày. |
-| `GET /api/carrier-demo/shipments/:id` | Không có body | `200 CarrierShipment`. Không tìm thấy trả `404 SHIPMENT_NOT_FOUND`. |
-| `PATCH /api/carrier-demo/shipments/:id` | `{expected_version,delivery_note?} hoặc {expected_version,handover_due_at,reason}` | `200 CarrierShipment`. Chỉ DRAFT. Note có thể null. Hạn chỉ sửa cùng ngày, có lý do và event riêng. Đổi Carrier/ngày qua replan. Hạn giao Order chỉ đọc tại đây. |
-| `POST /api/carrier-demo/shipments/:id/cancel` | `{expected_version,reason}` | `200 CarrierShipment`. Chỉ DRAFT. Reason 1..500. Giải phóng slot RESERVED trong cùng transaction với event CANCELLED và audit. Không ghi Inventory. |
-
-Create khóa Allocation, đọc lại đối tác/ngày hợp lệ theo BR-056 và kiểm state ISSUED, lịch sử Trip và unique non-cancelled shipment. Active TripAllocation trả `409 ALLOCATION_CLAIMED_BY_LEGACY_TRIP`. DeliveryAttempt legacy hoặc membership đã có hiệu lực lúc Trip start trả `409 ALLOCATION_DISPATCHED_BY_LEGACY_TRIP`. Điều kiện membership là `added_at <= started_at` và `removed_at` null hoặc `removed_at >= started_at`. Equality hoặc dữ liệu thời gian thiếu/mơ hồ fail closed. Membership DRAFT/READY đã release trước departure và không có attempt được phép tiếp tục. Phần chưa giao sau dispatch phải qua receipt và recovery Allocation mới. Hai request đồng thời cho cùng Allocation chỉ một request thành công, kể cả khác idempotency key. Shipment CANCELLED cho phép create shipment thay thế. Shipment đã từng bàn giao không thể thay thế.
-
-## 6. Handover nguyên lô
-
-```ts
-interface HandoverLineInput {
-  allocation_item_id: string;
-  actual_quantity: number;
-}
-
-interface HandoverEvidence {
-  handed_over_at: string;
-  handed_over_by_name: string;
-  received_by_demo_name: string;
-  note: string | null;
-}
-```
-
-### 6.1 Thành công
-
-`POST /api/carrier-demo/shipments/:id/handover` nhận:
-
-```json
-{
-  "expected_version": 2,
-  "handed_over_at": "2026-12-01T03:00:00Z",
-  "handed_over_by_name": "Nhân viên kho A",
-  "received_by_demo_name": "DEMO Carrier Receiver",
-  "note": "Kiểm đủ nguyên lô",
-  "lines": [
-    {"allocation_item_id": "uuid", "actual_quantity": 6}
-  ]
-}
-```
-
-Response `200 CarrierShipment` ở trạng thái HANDED_OVER. Body phải có đúng một line cho mọi AllocationItem, không thiếu, thừa hoặc trùng, và actual quantity bằng issued quantity. Hệ thống dùng server time cho `event.occurred_at`, còn `handed_over_at` là business timestamp, không được ở tương lai quá 5 phút và không trước `issued_at`.
-
-Carrier phải còn active và đang nhận việc tại thời điểm khóa. Trễ hạn bàn giao trong cùng ngày không tự chặn ghi nhận sự kiện đã xảy ra, nếu slot và chứng cứ hợp lệ. Allocation vẫn ISSUED. BR-056 yêu cầu reservation RESERVED đúng Carrier và ngày nghiệp vụ. Handover ghi evidence, actor, event, audit và chuyển slot CONSUMED cùng transaction. Không tạo InventoryMovement.
-
-### 6.2 Từ chối bàn giao
-
-`POST /api/carrier-demo/shipments/:id/handover-rejections` nhận `{expected_version,reason,lines}`. Reason 1..500. `lines` có thể chỉ gồm các dòng sai lệch, mỗi dòng có `allocation_item_id,actual_quantity`. actual quantity không âm. Response `200 CarrierShipment` vẫn DRAFT, tăng version và có event HANDOVER_REJECTED.
-
-Route rejection được dùng khi kiểm đếm lệch hoặc Carrier từ chối. Nó không thay đổi Allocation, shipment carrier, custody hoặc Inventory. Sau khi xử lý vật lý, Coordinator dùng version mới để thử handover. Nếu `accepting_new_shipments=false` được phát hiện trong handover, API trả `409 CARRIER_NOT_ACCEPTING` và không tự tạo rejection event, vì transaction cạnh tranh không được diễn giải thành xác nhận nghiệp vụ của Coordinator.
-
-## 7. Demo scenario và terminal result
-
-### 7.1 Scenario catalog
-
-```ts
-interface DemoScenario {
-  code: "FULL" | "DEMO_SPLIT_A" | "DEMO_SPLIT_B";
-  version: "v1";
-  label: string;
-  demo: true;
-}
-```
-
-`GET /api/carrier-demo/shipments/:id/scenarios` trả `200 {items:DemoScenario[]}`. Chỉ shipment HANDED_OVER hoặc IN_TRANSIT chưa có terminal batch. Catalog là dữ liệu nội bộ cố định, có version và không gọi network. Danh sách chỉ gồm fixture áp dụng được với snapshot của shipment.
-
-- `FULL/v1` áp dụng cho mọi shipment và sinh FULL bằng toàn bộ remaining của từng line.
-- `DEMO_SPLIT_A/v1` chỉ áp dụng cho Allocation A của fixture X6,Y4. Nó sinh X FULL6 và Y PARTIAL2 với reason cố định.
-- `DEMO_SPLIT_B/v1` chỉ áp dụng cho Allocation B của fixture X4. Nó sinh X FAILED0 với reason cố định.
-
-### 7.2 Start và execute
-
-`POST /api/carrier-demo/shipments/:id/simulator/start` chỉ COORDINATOR, nhận Idempotency-Key và `{expected_version}`. Chỉ dùng từ HANDED_OVER, không thực hiện handover thay người dùng. Trả `200 CarrierShipment` ở IN_TRANSIT. Owner Transport khóa nguồn, commit một event IN_TRANSIT với source DEMO_SERVICE, server timestamp, Coordinator kích hoạt, version và audit. Replay đúng key/payload trả lần start đã lưu. Key khác trên shipment đã start không tạo event thứ hai và trả `409 SHIPMENT_STATE_CONFLICT`.
-
-Lệnh execute dưới đây chỉ dùng từ IN_TRANSIT. Hai bước cách nhau bằng một lần đọc được để theo dõi số đang giao.
-
-`POST /api/carrier-demo/shipments/:id/scenarios/:scenario/execute` nhận Idempotency-Key và body:
-
-```json
-{
-  "expected_version": 3,
-  "fixture_version": "v1"
-}
-```
-
-Browser không gửi outcome, quantity hoặc reason. Provider chọn output từ `scenario + fixture_version + shipment snapshot`. Fixture không khớp snapshot trả `409 DEMO_FIXTURE_NOT_APPLICABLE`. Version không được hỗ trợ trả `400 DEMO_FIXTURE_VERSION_UNSUPPORTED`.
-
-Response lần đầu và replay là `201 {attempt,shipment,order_progress}`. Owner Transport xác thực output provider, khóa dữ liệu cần thiết theo thiết kế và ghi attempt, các dòng, event RESULT_RECORDED, version và audit nguyên tử. Attempt có `carrier_shipment_id`, `trip_id=null`, source DEMO_SERVICE, fixture/version và Coordinator yêu cầu. Thiếu/trùng dòng, vượt lượng, terminal batch đã có hoặc version cũ rollback lệnh execute. Start đã commit vẫn ở timeline, shipment còn IN_TRANSIT để thử lại. Public API chỉ nhận lựa chọn fixture. Test owner có thể inject kết quả provider thiếu/sai để chứng minh rollback.
-
-`POST /api/carrier-demo/shipments/:id/simulator/return-expected` là điều khiển độc lập sau kết quả không đủ. Xem [hợp đồng FR-060](carrier-demo-quantities-recovery.md). Tín hiệu này không làm thay đổi tồn và không thay phiếu kho.
-
-```ts
-interface CarrierDeliveryAttempt {
-  id: string;
-  carrier_shipment_id: string;
-  trip_id: null;
-  source: "DEMO_SERVICE";
-  source_mode: "CARRIER_DEMO";
-  scenario_code: "FULL" | "DEMO_SPLIT_A" | "DEMO_SPLIT_B";
-  fixture_version: "v1";
-  reported_by_id: string;
-  reported_at: string;
-  idempotency_key: string;
-  sequence: 1;
-  aggregate_outcome: "FULL" | "PARTIAL" | "FAILED";
-  lines: Array<{
-    allocation_item_id: string;
-    outcome: "FULL" | "PARTIAL" | "FAILED";
-    delivered_quantity: number;
-    reason: string | null;
-  }>;
-}
-```
-
-`aggregate_outcome` là FULL khi mọi line FULL, FAILED khi tổng delivered của batch bằng 0, và PARTIAL cho mọi batch hợp lệ còn lại. Đây là field tính từ lines và không phải nguồn số lượng riêng.
-
-## 8. Tiến độ đơn dành cho mô hình Carrier
-
-[FR-059 và hợp đồng projection/trace](carrier-demo-quantities-recovery.md) là định nghĩa duy nhất cho công thức, quyền và DTO tiến độ ở Bước 1.1. Coordinator theo dõi theo Order/OrderItem, Allocation, Shipment và Attempt. User và service đọc cùng projector; API không ghi `Order.status`. Projection lịch sử Order vẫn giữ hợp đồng đọc trước cutover, không ép nguồn thiếu thành giá trị 0. Sau cutover outcome đóng thiếu là kết thúc riêng, không suy thành DELIVERED, CANCELLED hoặc một lần giao thành công.
-
-## 9. Return và recovery
-
-### 9.1 Eligible return và xác nhận thực nhận
-
-`GET /api/control/returns/eligible` và `POST /api/control/returns` chỉ WAREHOUSE_STAFF trong phạm vi kho. [FR-060](carrier-demo-quantities-recovery.md) đặc tả projection và payload Carrier, gồm lượng đủ điều kiện và lượng thực nhận không đủ điều kiện. Part chưa về kho được báo theo chứng cứ, giữ lượng cần đối soát; không ghi như hàng đã về. Transport chỉ cung cấp kết quả/tín hiệu. Vận hành kho ghi receipt, Inventory ghi RETURN chỉ cho lượng đủ điều kiện.
-
-Payload legacy v1 giữ `allocation_id`, `lines[{allocation_item_id,quantity}]`, `reason` và Idempotency-Key. Eligible legacy dùng lô ISSUED có membership hiệu lực tới Trip COMPLETED và kết quả cho dòng, cap theo tổng kết quả và phiếu của lô; không bắt buộc `delivery_attempt_id` vì dữ liệu cũ có thể có nhiều attempt. Kho và Inventory dùng owner command chung có nhánh kiểm luật nguồn. Không sửa phiếu đã ghi.
-
-### 9.3 Create recovery Allocation
-
-`POST /api/control/carrier-retries` chỉ Coordinator, nhận Idempotency-Key:
-
-```json
-{
-  "order_id": "uuid",
-  "lines": [
-    {
-      "order_item_id": "uuid",
-      "warehouse_id": "uuid",
-      "quantity": 2,
-      "receipt_sources": [
-        {"return_receipt_line_id": "uuid", "quantity": 2}
-      ]
-    }
-  ],
-  "reason": "Duyệt giao lại phần đã nhận về"
-}
-```
-
-Response `201 {recovery_allocation_ids,consumptions,audit_id}`. Mỗi receipt source phải thuộc đúng OrderItem, warehouse và Order. Tổng source của line bằng quantity. Tổng consumption trước và trong command không vượt receipt line quantity. Command khóa receipt lines theo ID tăng dần và fail closed khi state/version thay đổi.
-
-Fulfillment tạo Allocation mới có `origin_allocation_id` và lineage consumption. Allocation bắt đầu `HELD`, tạo reservation và task theo `SPEC-004`. Nó phải thỏa BR-060 về giới hạn theo lineage và đi qua assign, pick, READY và issue trước khi eligible cho shipment mới. Route không tự tạo shipment và không mở lại shipment cũ.
-
-## 10. Control, legacy transition và cutover
-
-### 10.1 Control ownership
-
-```ts
-type CarrierRecommendationType = "CARRIER_CHANGE" | "DELIVERY_RECOVERY";
-type CarrierRecommendationStatus =
-  | "READY"
-  | "NO_FEASIBLE_OPTION"
-  | "APPROVED"
-  | "REJECTED"
-  | "STALE";
-
-interface CarrierRecommendation {
-  id: string;
-  type: CarrierRecommendationType;
-  target_id: string;
-  status: CarrierRecommendationStatus;
-  input_versions: Array<{
-    entity_type: string;
-    entity_id: string;
-    version: number;
-  }>;
-  candidates: Array<{
-    id: string;
-    rank: number;
-    canonical_signature: string;
-    proposed_changes: Record<string, unknown>;
-  }>;
-  no_feasible_reasons: Array<{code: string; entity_id?: string}>;
-  generated_at: string;
-  decided_by: string | null;
-  decided_at: string | null;
-  decision_reason: string | null;
-  version: number;
-}
-```
-
-| Endpoint | Request | Response và quy tắc |
-| --- | --- | --- |
-| `POST /api/control/carrier-recommendations` | `{type:"CARRIER_CHANGE",target_id:shipment_id}` hoặc `{type:"DELIVERY_RECOVERY",target_id:delivery_attempt_id}` | `201 CarrierRecommendation`. Không ghi entity nghiệp vụ. `NO_FEASIBLE_OPTION` vẫn là thành công có reason. |
-| `GET /api/control/carrier-recommendations` | Query `type,status,target_id,page,page_size`. | `200 Paginated<CarrierRecommendation>`, sort `generated_at desc,id asc`. |
-| `GET /api/control/carrier-recommendations/:id` | Không có body. | `200 CarrierRecommendation`. |
-| `POST /api/control/carrier-recommendations/:id/approve` | `{expected_version,candidate_id,reason}` | `200 {recommendation,result}`. `result` là projection từ owner service. Reason 1..500. |
-| `POST /api/control/carrier-recommendations/:id/reject` | `{expected_version,reason}` | `200 CarrierRecommendation` ở REJECTED. Reason 1..500. Không gọi owner service. |
-
-`CARRIER_CHANGE` chỉ sinh cho shipment DRAFT. Candidate gồm Carrier khác thỏa BR-056 theo ngày kế hoạch, sort xác định theo `carrier.code asc, carrier.id asc`, rank từ 1. Input versions gồm shipment, Allocation, Carrier hiện tại và từng Carrier candidate. Approval khóa Recommendation, revalidate version và committed count thực tế rồi gọi Transport replan. Nếu đang có slot, đổi reservation nguyên tử; khi chưa confirm thì vẫn là plan chưa giữ.
-
-`DELIVERY_RECOVERY` chỉ sinh cho terminal Carrier DeliveryAttempt đã có receipt-line balance đủ điều kiện chưa tiêu thụ và chưa hết cap BR-060. Candidate gom đúng số dư đã confirmed theo `warehouse_code asc, allocation_item_id asc, confirmed_at asc, return_receipt_line_id asc`. Proposed changes chứa mọi receipt source và quantity. Approval revalidate attempt, receipts, consumption và Inventory rồi gọi Fulfillment recovery command. Nó không tự tạo shipment.
-
-Recommendation READY chỉ approve một lần. Mismatch source version đặt Recommendation thành STALE và trả `409 RECOMMENDATION_STALE`, không gọi owner command. APPROVED, REJECTED và STALE là terminal. Control không viết trực tiếp CarrierShipment, Allocation, InventoryMovement, DeliveryAttempt hoặc ReturnReceipt.
-
-Các rule Alert mới dùng evaluator hiện hành và partial unique active alert theo `(rule_code,entity_type,entity_id)`:
-
-| Rule | Điều kiện tại `evaluation_instant` | Severity | Evidence tối thiểu |
-| --- | --- | --- | --- |
-| `CARRIER_HANDOVER_REJECTED` | Shipment còn DRAFT và handover decision event mới nhất là HANDOVER_REJECTED. | HIGH | `source_mode,shipment_id,tracking_code,allocation_id,carrier_id,status,version,rejection_event_id,rejection_reason,rejected_at`. |
-| `CARRIER_DELIVERY_EXCEPTION` | Shipment RESULT_RECORDED có aggregate PARTIAL/FAILED và còn undelivered quantity. | HIGH | Các ID trên, `attempt_id,aggregate_outcome,undelivered_quantity_by_line`. |
-| `CARRIER_RETURN_OUTSTANDING` | Terminal attempt còn lượng ngoài kho theo BR-059. Lấy lượng chưa giao trừ lượng đã thực nhận hai loại và lượng đã định đoạt có chứng cứ. | MEDIUM | Các ID trên, `attempt_id,outstanding_quantity_by_line,last_receipt_at`. |
-
-[BR-057](carrier-demo-capacity-deadlines.md) thêm `CARRIER_HANDOVER_OVERDUE`. `ORDER_DELIVERY_OVERDUE` tiếp tục dùng `Order.expected_delivery_at` và shared progress, dừng khi CANCELLED/DELIVERED/CLOSED_SHORT. Thiếu hạn là chưa thiết lập, không mở Alert. Evaluator sort candidate alert theo `rule_code asc, entity_id asc` trước khi upsert để lần chạy cùng snapshot có thứ tự xác định. Evidence không chứa recipient phone/address. Rule không còn đúng được auto-resolve theo hợp đồng SPEC-006, trừ delivery exception hoặc return outstanding đã được acknowledge nhưng còn quantity thì giữ active. List Alert giữ route SPEC-006. Filter tùy chọn `source_mode=LEGACY_TRIP|CARRIER_DEMO` chỉ áp dụng cho alert có transport parent. Không truyền filter giữ toàn bộ alert source-neutral hiện hành.
-
-Dashboard giữ mọi metric và công thức SPEC-006. Query bổ sung `source_mode=ALL|LEGACY_TRIP|CARRIER_DEMO`, default ALL. Filter chỉ đổi tập nguồn của hai delivery metric và drill-down, các metric Order/Allocation/Task/Alert vẫn giữ tập hiện hành:
-
-- `first_attempt_full_delivery_rate` lấy Allocation có first attempt trong `[from,to)`. Numerator là Allocation mà first attempt giao hết remaining trên mọi line. Denominator là mọi Allocation có first attempt trong tập source. CarrierShipment có một terminal attempt. Legacy dùng attempt sequence nhỏ nhất.
-- `delivery_line_fill_rate` lấy AllocationItem có ít nhất một attempt trong `[from,to)`, tính `cumulative_delivered / issued_quantity` theo line rồi average. Mỗi attempt thuộc đúng một parent nên không cộng đôi.
-- Metric mới `carrier_handover_first_acceptance_rate` chỉ dùng CARRIER_DEMO. Tập là shipment có handover decision event đầu tiên trong `[from,to)`. Numerator là first decision `HANDED_OVER`, denominator gồm first decision `HANDED_OVER` hoặc `HANDOVER_REJECTED`.
-- Metric mới `carrier_terminal_full_delivery_rate` chỉ dùng CARRIER_DEMO. Tập là terminal attempt có `reported_at` trong `[from,to)`. Numerator có aggregate FULL, denominator là mọi terminal attempt trong tập.
-
-`GET /api/control/dashboard` và `GET /api/control/dashboard/:code/records` phải echo `source_mode`. Denominator 0 trả value null như SPEC-006. Drill-down delivery trả `attempt_id`, `allocation_id`, `parent_type` và `parent_id`, không trả đồng thời Trip và Shipment cho cùng attempt.
-
-### 10.2 Cutover marker
-
-Migration expand tạo đúng một row trong bảng `transport_cutover`, PK `id` với CHECK `id=1`, mode `LEGACY_INTERNAL`. Khi mode legacy, `activated_at`, `activated_by_operator` và `baseline_sha` là null. Restricted local operator chuyển một chiều sang `CARRIER_DEMO`, đồng thời bắt buộc ba trường này. DB trigger hoặc equivalent transition guard cấm quay lại legacy. Grant chỉ cho operator update và application role chỉ SELECT. Không có Admin UI hoặc API nghiệp vụ để đổi mode.
-
-Mọi writer Trip/Shipment và command cấp role DRIVER dùng một advisory lock key cố định do Transport sở hữu. Writer thường giữ transaction-scoped shared advisory lock, sau đó đọc singleton trước khi ghi. Operator activation giữ transaction-scoped exclusive advisory lock, update singleton và commit. Cách này serialize cutover với writer dù application chỉ có quyền SELECT marker. PK và transition checks vẫn bảo vệ singleton.
-
-Sau marker:
-
-- `POST /api/transport/trips` trả `409 LEGACY_TRIP_CREATION_DISABLED`.
-- Trước marker CarrierShipment create trả `409 CARRIER_MODE_NOT_ACTIVE`.
-- Shipment create từ chối Allocation có active TripAllocation hoặc bằng chứng đã dispatch legacy. Dispatch được chứng minh khi có DeliveryAttempt, hoặc Trip có `started_at` và membership đã có hiệu lực lúc start, nghĩa là `added_at <= started_at` và `removed_at` null hoặc `removed_at >= started_at`. Equality rõ ràng nghĩa là membership có hiệu lực và bị chặn. Chỉ dữ liệu thiếu hoặc quan hệ thời gian mơ hồ mới fail closed. Membership DRAFT/READY đã release trước departure và không có evidence trên được eligible.
-- Legacy Trip DRAFT/READY chỉ được cancel qua route hiện hành sau xác nhận physical custody. Body là `{expected_version,reason,custody_confirmed:true,evidence}`. Reason/evidence 1..500. Cancellation release membership, giữ history và không ghi Inventory.
-- Create, update resource/schedule/membership, ready, start và approve Trip reassignment bị chặn. Request bắt đầu trước marker phải revalidate mode trước commit.
-- Assigned Driver active chỉ còn quyền list/detail, report và complete đúng Trip IN_TRANSIT lịch sử được gán. Driver không còn quyền `GET /api/orders` và `GET /api/orders/:id`.
-- Driver bị khóa hoặc đổi role không được impersonate. Coordinator dùng endpoint ngoại lệ bên dưới.
-
-### 10.3 Legacy Coordinator exception
-
-`POST /api/transport/legacy-trips/:id/delivery-attempts` chỉ Coordinator, nhận Idempotency-Key:
-
-```json
-{
-  "expected_version": 7,
-  "driver_unavailable_reason_code": "ACCOUNT_INACTIVE",
-  "reason": "Tài khoản tài xế đã bị khóa trong thời gian drain",
-  "evidence": "Biên bản bàn giao nội bộ DEMO-LEGACY-01",
-  "allocation_id": "uuid",
-  "lines": [
-    {
-      "allocation_item_id": "uuid",
-      "outcome": "FAILED",
-      "delivered_quantity": 0,
-      "reason": "Không giao được"
-    }
-  ]
-}
-```
-
-Chỉ Trip IN_TRANSIT thuộc tập tồn tại tại cutover. `driver_unavailable_reason_code` nhận `ACCOUNT_INACTIVE`, `ROLE_CHANGED` hoặc `OPERATIONALLY_UNAVAILABLE`. Service kiểm trực tiếp User cho hai code đầu. Code cuối yêu cầu evidence nêu căn cứ vận hành. Source là `LEGACY_COORDINATOR`, `reported_by_id` là Coordinator. reason và evidence mỗi trường 1..500 ký tự. Hệ thống không ghi Driver làm actor. Quantity, idempotency và completion rule dùng SPEC-005. Endpoint bị vô hiệu khi không có record cutover hoặc Trip được tạo sau marker.
-
-`POST /api/transport/legacy-trips/:id/complete` chỉ Coordinator, nhận `{expected_version,driver_unavailable_reason_code,reason,evidence}` và trả `200 Trip`. Nó dùng cùng validation Driver unavailable như exception attempt. Trip phải IN_TRANSIT, tồn tại trước marker và mỗi Allocation phải có result hợp lệ theo SPEC-005. Source actor của audit là Coordinator. Command giữ driver assignment lịch sử, không đổi `driver_user_id`, không tạo session hoặc hành động dưới danh tính Driver. Thiếu result trả `409 DELIVERY_RESULT_REQUIRED`.
-
-## 11. Migration và tương thích response
-
-- Thêm enum ADMIN không đổi giá trị role cũ.
-- Thêm Carrier, CarrierShipment, CarrierShipmentEvent, singleton `transport_cutover` và recovery consumption theo migration mới.
-- DeliveryAttempt mở `trip_id` nullable và thêm `carrier_shipment_id` nullable, `source`. Constraint yêu cầu đúng một parent FK. Mọi row pre-expand giữ `trip_id`, `carrier_shipment_id=null` và raw `source=null`. Không rewrite append-only row để gán source giả. Read projection suy `source_mode=LEGACY_TRIP` chỉ từ `trip_id`. API event source trả null khi không được lưu rõ.
-- Write legacy mới sau expand gán `LEGACY_DRIVER` hoặc `LEGACY_COORDINATOR`. Write Carrier mới gán `DEMO_SERVICE` và carrier parent. Không tạo CarrierShipment giả.
-- ReturnReceipt thêm delivery_attempt_id nullable. Row và command legacy giữ null theo v1. Command Carrier bắt buộc terminal attempt.
-- Thêm capacity reservation, deadline bàn giao và policy/disposition theo hai hợp đồng bổ sung. Options legacy thiếu hạn hoặc lineage không được bù bằng giá trị suy đoán. Các FK lịch sử dùng RESTRICT. Không xóa User, Carrier, Shipment, Trip, Attempt, Receipt hoặc Audit.
-- Order API cũ giữ shape và enum hiện hành. UI Carrier dùng dedicated progress tại mục 8.
-- Database trống phải migrate và seed demo. Database cũ phải giữ count, ID, FK, quantity, Inventory balance và audit trước/sau.
-
-## 12. Error contract
-
-| HTTP | Code | Trường hợp |
-| --- | --- | --- |
-| 400 | `VALIDATION_ERROR`, `INVALID_TIME_WINDOW`, `INVALID_QUANTITY`, `INVALID_HANDOVER_LINES`, `DEMO_FIXTURE_VERSION_UNSUPPORTED` | Shape, time, quantity, full-lot line hoặc fixture version sai. |
-| 401 | `AUTHENTICATION_REQUIRED` | Thiếu, hết hạn, inactive hoặc session đã revoke. |
-| 403 | `FORBIDDEN`, `WAREHOUSE_SCOPE_FORBIDDEN`, `WAREHOUSE_SCOPE_REQUIRED` | Sai role, sai kho hoặc Warehouse Staff chưa được Coordinator gán kho. |
-| 404 | `USER_NOT_FOUND`, `CARRIER_NOT_FOUND`, `SHIPMENT_NOT_FOUND`, `TARGET_NOT_FOUND` | Không tồn tại hoặc ngoài scope. |
-| 409 | `CONCURRENT_UPDATE`, `IDEMPOTENCY_CONFLICT` | Version cũ hoặc key cũ khác payload. |
-| 409 | `LAST_ACTIVE_ADMIN_REQUIRED`, `ACTIVE_TASK_HANDOFF_REQUIRED`, `LEGACY_DRIVER_GRANT_DISABLED` | Vi phạm account lifecycle hoặc cố cấp mới role lịch sử. |
-| 409 | `CARRIER_NOT_ACCEPTING` | Carrier không nhận create/change/handover mới. |
-| 409 | `CARRIER_MODE_NOT_ACTIVE`, `ALLOCATION_NOT_ISSUED`, `SHIPMENT_ALREADY_EXISTS`, `ALLOCATION_CLAIMED_BY_LEGACY_TRIP`, `ALLOCATION_DISPATCHED_BY_LEGACY_TRIP` | Mode hoặc Allocation không eligible. |
-| 409 | `SHIPMENT_STATE_CONFLICT`, `SHIPMENT_TERMINAL_RESULT_EXISTS` | State hoặc terminal batch sai. |
-| 409 | `DEMO_FIXTURE_NOT_APPLICABLE`, `DELIVERY_RESULT_INVALID`, `DELIVERY_EXCEEDS_REMAINING` | Fixture không khớp hoặc output provider sai/vượt lượng. |
-| 409 | `DELIVERY_TOTAL_INCONSISTENT` | Tổng lịch sử vượt nhu cầu dòng đơn, cần đối soát. |
-| 409 | `RETURN_EXCEEDS_OUTSTANDING`, `RETURN_WAREHOUSE_MISMATCH` | Return vi phạm custody hoặc quantity. |
-| 409 | `RECOVERY_SOURCE_STALE`, `RECOVERY_SOURCE_EXHAUSTED` | Receipt-line consumption không còn hợp lệ. |
-| 409 | `RECOMMENDATION_STALE`, `RECOMMENDATION_ALREADY_DECIDED` | Recommendation stale hoặc terminal. |
-| 409 | `LEGACY_TRIP_CREATION_DISABLED`, `LEGACY_TRANSITION_NOT_ALLOWED`, `DRIVER_UNAVAILABLE_EVIDENCE_REQUIRED` | Command legacy vượt cutover contract hoặc thiếu căn cứ ngoại lệ. |
-| 409 | `TASK_TERMINAL`, `TASK_ASSIGNEE_INVALID` | Task handoff không hợp lệ. |
-
-Lỗi command rollback dữ liệu nguồn. Trường hợp `RECOMMENDATION_STALE` có thể commit trạng thái STALE và audit của chính đề xuất sau kiểm tra version, theo mục 10.1. Response giữ format hiện hành `{code,message,details}`. Details là array và chỉ chứa field/reason, current version hoặc bounded target IDs cần xử lý, không chứa dữ liệu nhạy cảm.
-
-Mã lỗi cho các lệnh bổ sung tra theo [BR-056/057](carrier-demo-capacity-deadlines.md) và [BR-058–060](carrier-demo-quantities-recovery.md). Input mới sai trả 422 khi hợp đồng cụ thể nêu như vậy. Giữ mã cũ trên đường tương thích.
-
-## 13. Contract test tối thiểu
-
-| Nhóm | Chứng minh bắt buộc |
+| Endpoint | Input và hậu điều kiện |
 | --- | --- |
-| Admin | Role backend/frontend đồng bộ, bootstrap một lần, last Admin, lock immediate, session revoke, task handoff, stale version và audit. |
-| Carrier | Quyền, tìm/lọc, no-option, giữ slot/ngày, cuộc đua slot cuối, replan/cancel nguyên tử và giảm limit khi còn cam kết. TC-133–136. |
-| Hạn và quá hạn | Kiểm trước/bằng/sau, gia hạn có audit, độc lập Order/Shipment và đóng thiếu có điều kiện. TC-137–140. |
-| Shipment | Eligibility, idempotent create, concurrent uniqueness, DRAFT update/cancel, full-lot handover, rejection và no Inventory movement. |
-| Demo result | Fixture server-side có version, source/requester, one terminal batch, typed output validation, replay và aggregate đa kho. |
-| Tiến độ và giao lại | Drill-down nhiều cấp, source legacy/cũ, receipt hai loại, lineage/limiting, kết thúc thiếu riêng và race. TC-141–152. |
-| Legacy | Upgrade old database, cutover marker, no new Trip, DRAFT/READY release, Driver scoped drain, Coordinator evidence route và no impersonation. |
-| Offline | Browser flow với outbound Internet bị chặn, không provider credential/token/request và nhãn demo tại mọi surface. |
+| `GET /api/carrier-demo/eligible-allocations` | Coordinator, query `q,warehouse_id,page,page_size`. Tìm order code, warehouse code hoặc mã/tên hàng. Sort `issued_at asc,id asc`. Chỉ lô ISSUED chưa có vận đơn chưa hủy, chưa dispatch legacy và chưa kết thúc thiếu. Response có allocation/order/warehouse IDs, mã, issued_at và dòng hàng. |
+| `POST /api/carrier-demo/shipments` | Idempotency-Key, `{allocation_id,carrier_id,handover_due_at,delivery_note?}`. 201 DRAFT, tạo mã DEMO duy nhất và giữ một chỗ. BR-056 khóa Carrier và kiểm lại count, hàng ISSUED, claim và deadline. |
+| `GET /api/carrier-demo/shipments` | `q,status,carrier_id,warehouse_id,order_id,handover_due_from,handover_due_to,handover_overdue,page,page_size,sort`. Search tracking/order/carrier code hoặc name. Sort `created_at_desc,tracking_code_asc,handover_due_at_asc,handover_due_at_desc`, kèm ID. Filter AND, thời gian `[from,to)` có đủ hai đầu và tối đa 366 ngày. |
+| `GET /api/carrier-demo/shipments/:id` | 200 chi tiết hoặc 404. |
+| `PATCH /api/carrier-demo/shipments/:id` | `{expected_version,carrier_id?,handover_due_at?,delivery_note?,reason?}`. DRAFT. Đổi Carrier/ngày chuyển chỗ trong cùng giao dịch. Đổi hạn/Carrier cần lý do. |
+| `POST /api/carrier-demo/shipments/:id/cancel` | `{expected_version,reason}`. DRAFT → CANCELLED, giải phóng chỗ. Trả 200 và giữ audit. |
+
+List/detail trả ID, `tracking_code,allocation_id,order_id,order_code,warehouse_id,carrier_id,carrier_code,carrier_name,status,version,created_at,handover_due_at,handover_overdue,evaluation_instant,order_expected_delivery_at,handed_over_at,demo:true`. Detail thêm `lines` theo AllocationItem, kết quả nếu có và audit nghiệp vụ của vận đơn đã lọc trường nhạy cảm. Không có phí hoặc session metadata. Chỉ deadline vận đơn ghi ở Transport, deadline Order chỉ đọc. [Lọc và gia hạn](carrier-demo-capacity-deadlines.md#10-filter-tối-thiểu).
+
+### Bàn giao
+
+`POST /api/carrier-demo/shipments/:id/handover` nhận `{expected_version,lines:[{allocation_item_id,actual_quantity}],evidence}`. Coordinator phải xác nhận đủ tất cả dòng (không dòng lạ hoặc trùng), ngày nghiệp vụ hiện tại khớp hạn bàn giao và Carrier còn active. Server ghi thời điểm cùng người xác nhận, đối tác và lượng nhận. Mô phỏng nhận dùng chứng cứ ghi rõ giả lập. Trả 200 HANDED_OVER. Trễ cùng ngày có thể cập nhật thực tế, ngày đã qua phải đổi hạn trước khi bàn giao. Handover và thay trạng thái Carrier/capacity được serialize. Mọi thay đổi giữ tồn nguyên vẹn.
+
+`POST /api/carrier-demo/shipments/:id/handover-rejections` nhận `{expected_version,reason,lines:[{allocation_item_id,actual_quantity}]}`, chỉ DRAFT. Cho phép chỉ gửi dòng sai lệch, không dòng lạ/trùng. Với từ chối nhận toàn lô có thể không có dòng. Trả 200 DRAFT và audit lý do/bằng chứng. Nếu Carrier ngừng hoạt động trong khi đang thao tác, lệnh thành công bị từ chối và không tự tạo audit giả rằng người dùng đã kiểm hàng.
+
+## 5. Simulator và kết quả
+
+`POST /api/carrier-demo/shipments/:id/simulator/result` nhận Idempotency-Key và `{expected_version,scenario}` từ Coordinator. Chỉ từ HANDED_OVER. Các mã cố định gồm FULL (đủ mọi dòng), FAILED (không giao mọi dòng, có lý do), PARTIAL (chọn hợp lệ một dòng có lượng từ 2 để giao thiếu, các dòng khác giao đủ), DEMO_SPLIT_A (fixture A X6/Y4 nhận X6/Y2). Với PARTIAL, chọn dòng đầu theo mã sản phẩm snapshot rồi ID trong tập có lượng từ 2, giao phần nguyên của một nửa lượng dòng đó. Không có dòng phù hợp thì trả 409 và giữ nguyên. Thiếu fixture phù hợp trả 409. Caller chọn kịch bản, service sinh số và lý do. Chứng cứ được ghi cùng kết quả, dùng nguồn DEMO_SERVICE, Coordinator kích hoạt, timestamp server và dây liên kết Order/Allocation/CarrierShipment.
+
+Kiểm đúng một dòng kết quả cho mỗi AllocationItem, số nguyên trong lượng đã nhận, FULL đủ, PARTIAL lớn hơn 0 và nhỏ hơn lượng đã nhận, FAILED bằng 0. PARTIAL/FAILED bắt buộc có lý do. Không vượt số đặt khi cộng các lô. Trả `201 {shipment,attempt}` gồm các line/outcome/quantity/source/actor. Kết quả bất biến. Chỉ một attempt cho shipment. Lỗi bất kỳ đâu rollback attempt/lines/trạng thái/audit, giữ HANDED_OVER. Một request đã commit có thể retry an toàn. Không có command start hoặc queue.
+
+`POST /api/carrier-demo/shipments/:id/simulator/return-expected` ghi tín hiệu riêng. Kho vẫn phải xác nhận vật lý theo [hợp đồng hoàn](carrier-demo-quantities-recovery.md#3-hợp-đồng-api-bổ-sung).
+
+## 6. Đơn, kho và ngoại lệ
+
+- Giữ HTTP list/detail Orders hiện hành, thêm progress theo dòng cho Coordinator và filter `created_from,created_to` cùng state/time khi cần tra đơn. Hai đầu là timestamps có offset, `[from,to)`, tối đa 366 ngày. Giữ q/sort/pagination baseline; dùng tùy chọn hạn ở BR-057. Route `PATCH /api/orders/:id/delivery-deadline` ghi hạn, version và audit. Lượng/shipments/custody/receipt đọc theo công thức duy nhất tại [FR-059](carrier-demo-quantities-recovery.md).
+- Dùng danh sách đơn và vận đơn để hiển thị cờ thiếu hàng, quá hạn và phần lỗi chưa xử lý, tính từ nguồn dữ liệu tại lúc đọc. Thiếu hàng trước phân bổ dùng quy tắc thiếu trên tổng tồn khả dụng của các kho active cho từng dòng như `ORDER_ALLOCATION_SHORTAGE` ở SPEC-006. Thiếu dữ liệu tồn hiển thị chưa biết khi chưa đủ căn cứ. Thiếu giao lấy số chưa giao của từng dòng. Computed flags không đòi tạo bản ghi cảnh báo. Giữ cảnh báo nền đang có, scope cho luồng hiện hành; không thêm scheduler, KPI hoặc recommendation Carrier.
+- Giữ route nhận trả; giao lại và đóng thiếu gọi Fulfillment/Orders qua Control. Tham chiếu [payload, quyền, kết quả và lỗi](carrier-demo-quantities-recovery.md#3-hợp-đồng-api-bổ-sung). Control không ghi trực tiếp Order, Inventory, Allocation hoặc Shipment.
+- `GET /api/transport/trips` và `GET /api/transport/trips/:id` chỉ đọc bởi Coordinator sau chuyển đổi, giữ projection/filter lịch sử. API ghi Trip/Vehicle/Driver và đề xuất điều phối Trip bị chặn. Trước chuyển đổi, đối soát bằng bản cũ đang chạy; không tạo endpoint ngoại lệ mới. [Preflight](carrier-demo-design.md#nâng-cấp-và-chuyển-tiếp).
+
+## 7. Lỗi và tính nguyên tử
+
+Giữ format `{code,message,details}`. Lỗi input/format 400 hoặc 422 theo validator của route, thiếu phiên 401, thiếu quyền/sai kho 403, ID không tìm thấy 404. Lỗi điều kiện dùng 409 với mã rõ như `CONCURRENT_UPDATE`, `IDEMPOTENCY_CONFLICT`, `SHIPMENT_ALREADY_EXISTS`, `ALLOCATION_NOT_ISSUED`, `ALLOCATION_DISPATCHED_BY_LEGACY_TRIP`, `SHIPMENT_STATE_CONFLICT`, `DELIVERY_TOTAL_INCONSISTENT`, `RETURN_EXCEEDS_OUTSTANDING`, `REISSUE_LIMIT_EXCEEDED`, `CLOSE_SHORT_BLOCKED` và `FULFILLMENT_ALREADY_CLOSED`. Mã năng lực thuộc BR-056. Chi tiết lỗi chỉ chứa lý do và ID/tình trạng cần đối soát. Release, thay đổi trạng thái, kết quả, tồn và audit ở cùng giao dịch nghiệp vụ tương ứng. Mọi ca ở [RTM](carrier-demo-traceability.md) vẫn Planned.

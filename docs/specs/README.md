@@ -4,22 +4,17 @@ Mở [danh mục User Story](user-stories.md) để tìm nhu cầu theo vai trò
 
 ## Đề xuất sau nghiệm thu · đối tác giao hàng giả lập
 
-CR-001 v0.2 ở **Bước 1.1 · Specified**. Bốn quyết định nghiệp vụ đã được chủ dự án xác nhận. Các phương án chi tiết và SHA triển khai đang chờ duyệt. [Bàn giao rà soát cuối](carrier-demo-final-review.md).
+CR-001 v0.3 thu gọn còn năm nhóm nghiệp vụ. [Phạm vi, quyết định chờ duyệt và đề cương báo cáo](carrier-demo-final-review.md).
 
-| Nội dung review | Tài liệu |
+| Cần tra | Nguồn |
 | --- | --- |
-| Gate A · hệ thống, chức năng, quyền và tìm kiếm | [Rà soát toàn hệ thống](../business/carrier-demo-system-review.md), [audit và bản đồ tác động](../business/carrier-demo-impact-audit.md) |
-| Gate B · mục tiêu, actor, quy tắc, sơ đồ và fixture hai kho | [Nghiệp vụ đối tác giả lập](../business/carrier-demo.md) |
-| Gate C · Use Case, Story, FR, AC và hợp đồng | [SPEC-007](SPEC-007-carrier-demo.md), [API/response](SPEC-007-api-contract.md), [OpenSpec CR-001](../../openspec/changes/doi-tac-giao-hang-gia-lap/proposal.md) |
-| Gate C · ERD, quyết định, dependency, nâng cấp và chuyển tiếp | [Thiết kế và Decision Log](carrier-demo-design.md), [WBS TV1–TV8](../carrier-demo-wbs.md) |
-| Gate C · truy vết và kiểm thử | [RTM và crosswalk](carrier-demo-traceability.md), [Test Case và Gate D–F](../testing/test-cases-carrier-demo.md) |
-| Bước 1.1 · năng lực, hai thời hạn, số lượng, hoàn và giới hạn giao lại | [UC-038–039 / FR-057–058](carrier-demo-capacity-deadlines.md), [UC-040–042 / FR-059–061](carrier-demo-quantities-recovery.md) |
-| Bước 1.1 · ownership, overlap, dependency, interface và contract test | [Ma trận ranh giới](carrier-demo-boundaries.md) |
-| Bước 1.1 · nghiệm thu và trình bày | [10 tiêu chí, kịch bản và phản biện](carrier-demo-final-review.md), [TC-133–140](../testing/carrier-demo-capacity-deadlines-cases.md), [TC-141–152](../testing/carrier-demo-quantities-recovery-cases.md) |
+| Bối cảnh, tác nhân, luồng hai kho | [Nghiệp vụ](../business/carrier-demo.md), [SPEC-007](SPEC-007-carrier-demo.md) |
+| API, năng lực và hai hạn, tiến độ và giao lại | [API](SPEC-007-api-contract.md), [FR-057/058](carrier-demo-capacity-deadlines.md), [FR-059–061](carrier-demo-quantities-recovery.md) |
+| Ranh giới, dữ liệu và chuyển đổi | [Thiết kế và Decision Log](carrier-demo-design.md), [Overlap và Dependency](carrier-demo-boundaries.md), [WBS TV1–TV8](../carrier-demo-wbs.md) |
+| Truy vết và Test Case | [RTM 37 AC / 50 TC](carrier-demo-traceability.md), [ca và Gate D–F](../testing/test-cases-carrier-demo.md), [TC-133–140](../testing/carrier-demo-capacity-deadlines-cases.md), [TC-141–152](../testing/carrier-demo-quantities-recovery-cases.md) |
+| Bằng chứng rà soát nền | [Audit](../business/carrier-demo-impact-audit.md), [review v0.2](../business/carrier-demo-system-review.md) |
 
-## Kiểm tra và revision
-
-Bước 1 tại `721380e` đã đối chiếu baseline và remote main tại `61b78a7455f938f8364987db683753fc153aad23`. OpenSpec 1.15.0 strict đạt 9/9 change. Kiểm tra liên kết nội bộ và truy vết hai chiều giữa SPEC, RTM và danh mục 17 AC / 30 Test Case đã đạt. Bước 1.1 mở rộng đến 37 AC và 50 TC. Code, migration, seed và các ca chạy của CR-001 có trạng thái Planned. SHA bàn giao là commit tài liệu trên nhánh `refactor/carrier-demo`.
+Nền so sánh của v0.3 là `d1d7d72`. Kiểm tài liệu gồm OpenSpec strict, liên kết nội bộ và truy vết AC/TC. Code, migration và kết quả CR-001 vẫn Planned. Triển khai chờ xác nhận phạm vi và SHA.
 
 ## Đặc tả của các phiên bản đã nghiệm thu
 

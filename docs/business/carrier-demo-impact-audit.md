@@ -1,5 +1,7 @@
 # Audit hiện trạng và bản đồ tác động · mô hình đối tác giao hàng giả lập
 
+> Tài liệu này giữ bằng chứng rà soát runtime của CR-001 trước khi thu gọn. Các phương án triển khai v0.2 trong phần dưới dùng để truy lịch sử. Phạm vi hiện hành tại [CR-001 v0.3](../specs/carrier-demo-final-review.md).
+
 ## 1. Phạm vi, baseline và cách đọc bằng chứng
 
 Tài liệu này là kết quả **Gate A của Bước 1**. Nó mô tả cây nguồn tại revision `61b78a7455f938f8364987db683753fc153aad23` trên nhánh đặc tả `refactor/carrier-demo`. Không có kết luận nào trong tài liệu này xác nhận mô hình đối tác đã được triển khai hoặc kiểm thử.

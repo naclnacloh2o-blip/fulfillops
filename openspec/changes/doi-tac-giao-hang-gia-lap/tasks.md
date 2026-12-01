@@ -1,15 +1,10 @@
-## 1. Phê duyệt
+## 1. Duyệt
 
-- [ ] 1.1 Chủ dự án duyệt SPEC-007 v0.2, các đề xuất còn mở và Decision Log và chỉ rõ SHA được dùng cho Bước 2. Kiểm diff, crosswalk, TC và đường dẫn trong mục lục.
+- [ ] 1.1 Xác nhận SPEC-007 v0.3, điểm giữ chỗ, cap và điều kiện chuyển. Ghi SHA.
 
 ## 2. Triển khai sau duyệt
 
-- [ ] 2.1 Mở rộng Prisma, migration và seed demo. Kiểm DB trống, DB nâng cấp, bảo toàn ID/tồn và lần chuyển tiếp.
-- [ ] 2.2 Mở quyền Admin/Auth và giao diện quản trị. Kiểm role, CSRF, bootstrap, last-admin, thu hồi phiên và tài khoản còn task.
-- [ ] 2.3 Nối lô ISSUED với vận đơn, handover và provider. Kiểm create/replay đồng thời, sai lệch nhận, trạng thái và audit.
-- [ ] 2.4 Nối Orders projection, Control, Fulfillment và Inventory. Kiểm lượng giao/nhận trả, cạnh tranh duyệt giao lại, rollback và drill-down.
-- [ ] 2.5 Nối Carrier/day reservation, hai deadline và Alert. Kiểm TC-133–140 bằng hai kết nối PostgreSQL và đồng hồ test.
-- [ ] 2.6 Nối trace Order/lô/vận đơn/attempt, phiếu hai loại, policy, lineage và outcome đóng thiếu. Kiểm TC-141–152, hợp đồng đọc, rollback và bảo toàn tồn.
-- [ ] 2.7 Kiểm tra Gate D/E, chạy Chromium offline, cập nhật hướng dẫn demo, bằng chứng và RTM theo SHA. Bàn giao Gate F cho nhóm review.
-
-[WBS, hợp đồng và người review đề xuất](../../../docs/carrier-demo-wbs.md) · [Kế hoạch kiểm thử](../../../docs/testing/test-cases-carrier-demo.md).
+- [ ] 2.1 Preflight, migration, Admin/Auth và Carrier. Đối soát DB sạch/nâng cấp, khóa phiên, lịch sử.
+- [ ] 2.2 Vận đơn kiêm giữ chỗ, bàn giao và một kết quả local. Kiểm race TC-135, custody và rollback.
+- [ ] 2.3 Orders đọc tiến độ/quá hạn, kho nhận trả, Fulfillment giao lại, Orders đóng thiếu. Control gọi owner; kiểm hậu điều kiện tồn theo TC-145–152.
+- [ ] 2.4 Hồi quy, PostgreSQL/API, Chromium offline và báo cáo nghiệm thu theo SHA. [WBS](../../../docs/carrier-demo-wbs.md) · [RTM/Gate](../../../docs/specs/carrier-demo-traceability.md).

@@ -78,8 +78,8 @@ Nguồn chi tiết: [SPEC-006 — exceptions control](SPEC-006-exceptions-contro
 | US-039 | Điều phối viên ghi bàn giao thực nhận nguyên lô để truy được thời điểm và bên giữ. | FEAT-017 / UC-034 / FR-053 |
 | US-040 | Điều phối viên chạy kịch bản và xem số giao từng dòng để theo dõi đơn đa kho. | FEAT-018 / UC-035 / FR-054 |
 | US-041 | Nhân viên kho xác nhận thực trả, điều phối viên duyệt giao lại và xem KPI để bảo toàn tồn và đối soát. | FEAT-018 / UC-036 / FR-055 |
-| US-042 | Điều phối viên tiếp tục chuyến cũ có chứng cứ và chạy demo nội bộ để bảo toàn lịch sử khi chuyển đổi. | FEAT-019 / UC-037 / FR-056 |
-| US-043 | Admin cấu hình và điều phối viên xác nhận kế hoạch theo năng lực nhận lô mỗi ngày để không cam kết vượt chỗ. | FEAT-020 / UC-038 / FR-057 |
+| US-042 | Nhóm vận hành đối soát chuyến cũ trước khi chuyển và lưu lịch sử chỉ đọc để chạy demo với một luồng vận chuyển. | FEAT-019 / UC-037 / FR-056 |
+| US-043 | Admin cấu hình và điều phối viên tạo vận đơn theo năng lực nhận lô mỗi ngày để không cam kết vượt chỗ. | FEAT-020 / UC-038 / FR-057 |
 | US-044 | Điều phối viên thiết lập, gia hạn và lọc hai loại thời hạn để theo dõi đúng lý do chậm. | FEAT-020 / UC-039 / FR-058 |
 | US-045 | Điều phối viên truy số lượng đến từng dòng, lô, mã và lần giao để đối soát giao thiếu mà không tính trùng. | FEAT-021 / UC-040 / FR-059 |
 | US-046 | Nhân viên kho xác nhận thực nhận và loại đủ điều kiện để tồn phản ánh đúng hàng có thể dùng. | FEAT-021 / UC-041 / FR-060 |

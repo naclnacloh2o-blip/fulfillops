@@ -1,5 +1,7 @@
 # Rà soát nghiệp vụ toàn hệ thống cho CR-001
 
+> Tài liệu này giữ bằng chứng rà soát runtime của CR-001 trước khi thu gọn. Các phương án triển khai v0.2 trong phần dưới dùng để truy lịch sử. Phạm vi hiện hành tại [CR-001 v0.3](../specs/carrier-demo-final-review.md).
+
 - **Document ID:** `BIZ-REVIEW-CR001`
 - **Baseline:** `721380eb66d00cf91a5d8cbe2f1df5d47af4cd03`
 - **Trạng thái:** Final Specification Review, chưa triển khai

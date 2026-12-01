@@ -705,13 +705,24 @@ test("TC-112, 119–120: tranh ghi cùng lô, replay đổi payload và rollback
     "IDEMPOTENCY_CONFLICT",
   );
   await result(c, draft, "FULL", 409);
-  const handed = await handover(c, draft);
+  const rejectedDraft = await post(
+    prefix + "/" + draft.id + "/cancel",
+    c.co,
+    {
+      expected_version: draft.version,
+      reason: "Kiểm trạng thái hủy trước kết quả",
+    },
+    200,
+  );
+  await result(c, rejectedDraft, "FULL", 409);
+  const newDraft = await cmd(prefix, c.co, payload);
+  const handed = await handover(c, newDraft);
 
   const guard = "qa_simulator_" + id().replaceAll("-", "");
   await rows(`
     CREATE FUNCTION ${guard}() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
-      IF NEW.entity_id = '${draft.id}'::uuid AND NEW.action = 'CARRIER_SIMULATOR_RESULT_RECORDED' THEN
+      IF NEW.entity_id = '${newDraft.id}'::uuid AND NEW.action = 'CARRIER_SIMULATOR_RESULT_RECORDED' THEN
         RAISE EXCEPTION 'Audit failure fixture';
       END IF;
       RETURN NEW;
@@ -722,13 +733,13 @@ test("TC-112, 119–120: tranh ghi cùng lô, replay đổi payload và rollback
   const simulatorKey = randomUUID();
   try {
     await result(c, handed, "FULL", 500, simulatorKey);
-    const afterError = await get(prefix + "/" + draft.id, c.co);
+    const afterError = await get(prefix + "/" + newDraft.id, c.co);
     assert.equal(afterError.status, "HANDED_OVER");
     assert.equal(afterError.result, null);
     assert.deepEqual(
       await rows(
         "SELECT id FROM delivery_attempts WHERE carrier_shipment_id=$1",
-        [draft.id],
+        [newDraft.id],
       ),
       [],
     );
@@ -737,10 +748,25 @@ test("TC-112, 119–120: tranh ghi cùng lô, replay đổi payload và rollback
       `DROP TRIGGER ${guard} ON audit_logs; DROP FUNCTION ${guard}();`,
     );
   }
-  const success = await result(c, handed, "FULL", 201, simulatorKey);
-  assert.deepEqual(await result(c, handed, "FULL", 201, simulatorKey), success);
+  const simulatePath = prefix + "/" + handed.id + "/simulator/result";
+  const resultKeys = [simulatorKey, randomUUID()];
+  const race = await Promise.all(
+    resultKeys.map((key) =>
+      send(simulatePath, {
+        method: "POST",
+        session: c.co,
+        body: { expected_version: handed.version, scenario: "FULL" },
+        headers: { "idempotency-key": key },
+      }),
+    ),
+  );
+  assert.deepEqual(race.map((reply) => reply.status).sort(), [201, 409]);
+  const winner = race.findIndex((reply) => reply.status === 201);
+  const replayKey = resultKeys[winner];
+  const success = race[winner].data;
+  assert.deepEqual(await result(c, handed, "FULL", 201, replayKey), success);
   assert.equal(
-    (await result(c, handed, "FAILED", 409, simulatorKey)).code,
+    (await result(c, handed, "FAILED", 409, replayKey)).code,
     "IDEMPOTENCY_CONFLICT",
   );
   assert.equal(success.attempt.lines.length, 1);
@@ -749,7 +775,7 @@ test("TC-112, 119–120: tranh ghi cùng lô, replay đổi payload và rollback
     (
       await rows(
         "SELECT count(*)::int AS total FROM delivery_attempts WHERE carrier_shipment_id=$1",
-        [draft.id],
+        [newDraft.id],
       )
     )[0].total,
     1,

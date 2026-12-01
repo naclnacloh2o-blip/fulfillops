@@ -1,7 +1,7 @@
 # SPEC-007 · Hợp đồng API đối tác giao hàng giả lập
 
 - **Version:** `0.3` · Phạm vi thu gọn
-- **Status:** `Specified`, chờ duyệt. Chưa triển khai và chưa kiểm thử.
+- **Status:** v0.3 đã triển khai. Kết quả từng AC và giới hạn kiểm thử ghi trong RTM.
 - **Nghiệp vụ SSOT:** [SPEC-007](SPEC-007-carrier-demo.md)
 - **Hợp đồng phụ thuộc:** [SPEC-001](SPEC-001-authentication-rbac.md), [SPEC-004](SPEC-004-warehouse-fulfillment.md), [SPEC-005](SPEC-005-transport.md), [SPEC-006](SPEC-006-exceptions-control.md)
 
@@ -125,7 +125,7 @@ BR-056/057 là nguồn cho [năng lực, hạn, payload danh mục và lookup](c
 
 | Endpoint | Input và hậu điều kiện |
 | --- | --- |
-| `GET /api/carrier-demo/eligible-allocations` | Coordinator, query `q,warehouse_id,page,page_size`. Tìm order code, warehouse code hoặc mã/tên hàng. Sort `issued_at asc,id asc`. Chỉ lô ISSUED chưa có vận đơn chưa hủy, chưa dispatch legacy và chưa kết thúc thiếu. Response có allocation/order/warehouse IDs, mã, issued_at và dòng hàng. |
+| `GET /api/carrier-demo/eligible-allocations` | Coordinator, query `q,warehouse_id,page,page_size`. Tìm order code, warehouse code hoặc mã/tên hàng. Sort `issued_at asc,id asc`. Chỉ lô ISSUED chưa có vận đơn chưa hủy, chưa dispatch legacy, chưa có yêu cầu thu hồi và chưa kết thúc thiếu. Response có allocation/order/warehouse IDs, mã, issued_at và dòng hàng. |
 | `POST /api/carrier-demo/shipments` | Idempotency-Key, `{allocation_id,carrier_id,handover_due_at,delivery_note?}`. 201 DRAFT, tạo mã DEMO duy nhất và giữ một chỗ. BR-056 khóa Carrier và kiểm lại count, hàng ISSUED, claim và deadline. |
 | `GET /api/carrier-demo/shipments` | `q,status,carrier_id,warehouse_id,order_id,handover_due_from,handover_due_to,handover_overdue,page,page_size,sort`. Search tracking/order/carrier code hoặc name. Sort `created_at_desc,tracking_code_asc,handover_due_at_asc,handover_due_at_desc`, kèm ID. Filter AND, thời gian `[from,to)` có đủ hai đầu và tối đa 366 ngày. |
 | `GET /api/carrier-demo/shipments/:id` | 200 chi tiết hoặc 404. |
@@ -168,4 +168,4 @@ Kiểm đúng một dòng kết quả cho mỗi AllocationItem, số nguyên tro
 
 ## 7. Lỗi và tính nguyên tử
 
-Giữ format `{code,message,details}`. Lỗi input/format 400 hoặc 422 theo validator của route, thiếu phiên 401, thiếu quyền/sai kho 403, ID không tìm thấy 404. Lỗi điều kiện dùng 409 với mã rõ như `CONCURRENT_UPDATE`, `IDEMPOTENCY_CONFLICT`, `SHIPMENT_ALREADY_EXISTS`, `ALLOCATION_NOT_ISSUED`, `ALLOCATION_DISPATCHED_BY_LEGACY_TRIP`, `SHIPMENT_STATE_CONFLICT`, `DELIVERY_TOTAL_INCONSISTENT`, `RETURN_EXCEEDS_OUTSTANDING`, `REISSUE_LIMIT_EXCEEDED`, `CLOSE_SHORT_BLOCKED` và `FULFILLMENT_ALREADY_CLOSED`. Mã năng lực thuộc BR-056. Chi tiết lỗi chỉ chứa lý do và ID/tình trạng cần đối soát. Release, thay đổi trạng thái, kết quả, tồn và audit ở cùng giao dịch nghiệp vụ tương ứng. Mọi ca ở [RTM](carrier-demo-traceability.md) vẫn Planned.
+Giữ format `{code,message,details}`. Lỗi input/format 400 hoặc 422 theo validator của route, thiếu phiên 401, thiếu quyền/sai kho 403, ID không tìm thấy 404. Lỗi điều kiện dùng 409 với mã rõ như `CONCURRENT_UPDATE`, `IDEMPOTENCY_CONFLICT`, `SHIPMENT_ALREADY_EXISTS`, `ALLOCATION_NOT_ISSUED`, `ALLOCATION_DISPATCHED_BY_LEGACY_TRIP`, `SHIPMENT_STATE_CONFLICT`, `DELIVERY_TOTAL_INCONSISTENT`, `RETURN_EXCEEDS_OUTSTANDING`, `REISSUE_LIMIT_EXCEEDED`, `CLOSE_SHORT_BLOCKED` và `FULFILLMENT_ALREADY_CLOSED`. Mã năng lực thuộc BR-056. Chi tiết lỗi chỉ chứa lý do và ID/tình trạng cần đối soát. Release, thay đổi trạng thái, kết quả, tồn và audit ở cùng giao dịch nghiệp vụ tương ứng. Tra kết quả từng ca tại [RTM](carrier-demo-traceability.md).

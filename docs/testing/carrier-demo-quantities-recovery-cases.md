@@ -1,6 +1,6 @@
 # Test Case · Tiến độ, hoàn và giao lại
 
-**CR-001 v0.3 · Planned.** Giữ ID/ánh xạ tại d1d7d72. [RTM và Gate](../specs/carrier-demo-traceability.md) · [Fixture hai kho](../business/carrier-demo.md#fixture-dùng-chung).
+**CR-001 v0.3.** Giữ ID gốc. BR-062 thêm TC-153–155; trạng thái thực thi tra trong RTM. [RTM và Gate](../specs/carrier-demo-traceability.md) · [Fixture hai kho](../business/carrier-demo.md#fixture-dùng-chung).
 
 ### `TC-141` — Tiến độ hai kho
 

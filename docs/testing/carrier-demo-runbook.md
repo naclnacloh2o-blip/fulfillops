@@ -4,6 +4,8 @@
 
 ## Chuẩn bị database demo riêng
 
+**Chạy nhanh:** chuẩn bị một DB demo trống, áp dụng hai migration Carrier bằng lệnh bên dưới, seed tài khoản rồi mở backend/frontend. Dùng hai phiên trình duyệt riêng cho điều phối viên và nhân viên kho. Chrome và Playwright chỉ cần cho smoke tự động.
+
 Dùng Node theo yêu cầu trong `package.json` và PostgreSQL đang chạy cục bộ. Nếu dùng Compose, tạo database demo trong một project hoặc cụm PostgreSQL dành riêng cho demo. Các lệnh chạy từ thư mục gốc repository. Thay URI bên dưới bằng URI của database demo trước khi chạy.
 
 ```bash
@@ -13,6 +15,7 @@ npm run build
 
 export DATABASE_URL='postgresql://fulfillops:YOUR_DEMO_PASSWORD@127.0.0.1:5432/fulfillops_test_carrier'
 export FULFILLOPS_CARRIER_MODE=1
+export FULFILLOPS_DEMO_PASSWORD='FulfillOps-Demo-2026!'
 export MAX_DELIVERY_RETRIES=2
 export AUTH_CSRF_SECRET="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
 export AUTH_ALLOWED_ORIGINS='http://localhost:5173'
@@ -34,7 +37,8 @@ npm run carrier:bootstrap-admin --workspace=@fulfillops/backend
 3. Kho nhận việc, soạn, đánh dấu sẵn sàng và xuất. Điều phối tạo vận đơn nháp cho hai lô, kiểm tra chỗ còn lại, rồi bàn giao đủ mỗi lô.
 4. Chọn `DEMO_SPLIT_A` cho A khi mã X đứng trước Y. Tra chi tiết đơn trước khi ghi kết quả B để thấy X6/Y2 đã giao, thiếu X4/Y2. Chọn FULL cho B, phát tín hiệu dự kiến hoàn cho A, sau đó kho A xác nhận thực nhận Y2 đủ điều kiện.
 5. Vào **Giao lại hoặc đóng thiếu**, tìm mã đơn, chọn lô gốc A và duyệt Y2. Xuất lô con qua quy trình kho, tạo vận đơn và chọn FULL. Chi tiết đơn hiện X10/Y4, phần thiếu bằng 0. Thử nhánh FAILED trên đơn riêng để xem kết quả lỗi, hoàn đủ hoặc không đủ điều kiện, rồi đóng thiếu khi đã đủ chứng cứ.
-6. Xem thông tin vận đơn, kết quả giả lập, phiếu hoàn, lịch sử thay đổi và các chuyến cũ trong giao diện đọc. Trình duyệt chỉ cần frontend, API và PostgreSQL cục bộ sau khi đã cài dependency.
+6. Với lô riêng đã xuất, thử đổi đối tác/hạn nếu tiếp tục giao. Nếu dừng, chọn **Yêu cầu thu hồi lô** trong chi tiết nháp hoặc **Thu hồi lô chưa có vận đơn**. Kho gốc nhập đủ điều kiện, hỏng hoặc thiếu/mất, ghi chứng cứ cho ngoại lệ rồi xác nhận. Xem lô từ **Chờ thu hồi** sang **Đã đối soát**, lượng nhập lại và lịch sử xuất. Với lô gốc có thể duyệt phân bổ lại đúng phần thiếu hoặc đóng thiếu. Lô con đã xuất vẫn tính lượt đã dùng.
+7. Xem vận đơn, nguồn kết quả giả lập, phiếu, audit và chuyến cũ qua giao diện đọc. Trình duyệt chỉ cần frontend, API và PostgreSQL local sau khi đã cài dependency.
 
 ## Chạy lại bằng chứng
 
@@ -58,6 +62,12 @@ CARRIER_UI_BASE=http://localhost:5173 CARRIER_UI_ORDER=MA_DON_DA_GIAO \
 
 1. Trên bản đang chạy, xác nhận URI database đích và sao lưu. Trỏ `DATABASE_URL` đến đúng DB, rồi chạy `npm run carrier:preflight --workspace=@fulfillops/backend`. Lệnh đọc trong transaction read-only, trả ID/trạng thái chuyến mở và lượng chưa đối soát theo dòng, cùng số lô giao lại legacy chưa khép. Exit 0 là đủ các điều kiện dữ liệu được kiểm, exit 2 có vướng mắc, exit 1 là lỗi truy cập hoặc schema.
 2. Xử lý các vướng mắc bằng quy trình legacy trước khi triển khai. Chuyến chưa đi kiểm và hủy theo quyền hiện có. Chuyến đã đi hoàn tất và đối soát kết quả/hoàn thực tế. Vướng custody thiếu chứng cứ cần quyết định nghiệp vụ. Chạy lại preflight sau khi dừng writer legacy.
-3. Áp dụng migration `20261201160000_carrier_demo` khi điều kiện đã đủ, rồi triển khai với `FULFILLOPS_CARRIER_MODE=1`. Bản Carrier chạy lại preflight trước khi mở cổng API. Chỉ chạy một writer cho database đã chuyển. Từ lần ghi Carrier đầu tiên, sửa tiến hoặc phục hồi theo quy trình có giữ lịch sử bàn giao, kết quả và số dư.
+3. Áp dụng các migration `20261201160000_carrier_demo` và `20261201214000_pre_handover_recall` còn thiếu khi điều kiện đã đủ, rồi triển khai với `FULFILLOPS_CARRIER_MODE=1`. Bản Carrier chạy lại preflight trước khi mở cổng API. Chỉ chạy một writer cho database đã chuyển. Từ lần ghi Carrier đầu tiên, sửa tiến hoặc phục hồi theo quy trình có giữ lịch sử bàn giao, kết quả và số dư.
 
-**Trạng thái đích trong lượt này.** PostgreSQL tại `127.0.0.1:5432` và socket cục bộ không phản hồi. Docker Desktop được cài nhưng daemon `desktop-linux` chưa có socket. Checkout chưa có cấu hình chỉ định DB đích. Số chuyến mở và lượng chưa đối soát trên DB đích còn chưa xác minh. Các thử nghiệm chạy trên cụm PostgreSQL 16.14 cô lập, cổng 55439. Kết quả preflight của demo chỉ dùng cho demo.
+### PostgreSQL local trên máy đã kiểm tra
+
+Docker Desktop đang chạy. Nguyên nhân cổng 5432 không phản hồi là container `fulfillops-postgres-1` đã dừng, còn Homebrew PostgreSQL 16 chưa đăng ký chạy dịch vụ. Có thể khởi động lại đúng container hiện có bằng `docker start fulfillops-postgres-1` và đợi `pg_isready -h 127.0.0.1 -p 5432` báo accepting connections. Cơ sở dữ liệu `fulfillops` ở cổng đó chưa có bảng nghiệp vụ.
+
+Bản local-view dùng container `fulfillops-local-view-postgres-1`, cổng 55527 và DB `fulfillops_demo`. Khởi động riêng PostgreSQL bằng `docker start fulfillops-local-view-postgres-1`. Truy vấn read-only tìm thấy schema legacy và 0 đơn, 0 chuyến mở, 0 dòng chưa đối soát, 0 lô giao lại cũ chưa khép. Checkout chưa có cấu hình xác nhận DB nào là đích chuyển đổi. Giữ hai volume hiện có, không áp dụng migration lên chúng. Các test dùng database riêng trên cổng 55439.
+
+Cho máy thành viên mới, ưu tiên dùng một Compose project riêng cho demo và khởi động riêng DB trước, ví dụ `docker compose -p fulfillops-carrier-v03 up -d postgres`. Đặt `POSTGRES_PORT` và URI đúng với project đã tạo. Nếu cổng 5432 đang được project khác dùng, đặt cổng riêng cho demo. Chạy preflight cùng đúng URI ngay trước khi bật Carrier.

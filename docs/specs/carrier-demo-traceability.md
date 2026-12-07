@@ -92,4 +92,4 @@
 | SPEC-001–004, các TC Sprint liên quan | KEEP vòng đời nhận đơn, CSV, phân bổ, giữ/soạn/xuất và quyền theo baseline. Hồi quy đạt trên DB riêng với cùng migration ở chế độ legacy. |
 | SPEC-005; SPEC-006 và nhãn Sprint 4 lịch sử | Xe/tài xế/chuyến là LEGACY, dữ liệu không xóa. Giữ chứng cứ nghiệm thu; đề xuất điều phối nâng cao và KPI Carrier là DEFER. Chỉ thay điểm ghi cần cho luồng mới. |
 
-Chi tiết [KEEP/SIMPLIFY/DEFER/LEGACY](carrier-demo-final-review.md). Kết quả của ba Sprint và phần mở rộng được giữ theo revision cũ. SHA và kết quả thực thi ghi ở mục 3. WBS phản ánh phân công dự kiến. Chưa có review độc lập của thành viên nhóm được xác nhận.
+Kết quả của ba Sprint và phần mở rộng được giữ theo revision cũ. SHA và kết quả thực thi ghi ở mục 3. WBS phản ánh phân công dự kiến. Chưa có review độc lập của thành viên nhóm được xác nhận.

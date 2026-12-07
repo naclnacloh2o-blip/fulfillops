@@ -1,6 +1,6 @@
 # CR-001 · Thiết kế, quyết định và nâng cấp
 
-**v0.3, chờ duyệt phạm vi thu gọn.** Điểm so sánh `d1d7d729517d9263739ffba112427f3b483dcc04`, runtime nền `61b78a7`. [SPEC-007](SPEC-007-carrier-demo.md) · [Bản đồ thay đổi](carrier-demo-final-review.md).
+**Thiết kế bản tham khảo v0.3.** Điểm so sánh `d1d7d729517d9263739ffba112427f3b483dcc04`, runtime nền `61b78a7`. [SPEC-007](SPEC-007-carrier-demo.md) · [Đối chiếu yêu cầu](carrier-demo-traceability.md#4-crosswalk-và-hồi-quy).
 
 ## Decision Log
 
@@ -15,8 +15,6 @@ Các ID DEC-CD-01–09 kế thừa nghĩa ở `d1d7d72`. Bảng dưới cập nh
 | DEC-CD-06 | Dùng kết quả có sẵn làm nguồn. Control gọi command sở hữu cho xử lý mới. Hoãn đề xuất/xếp hạng/KPI Carrier. | Tái sử dụng cùng bất biến và giảm API/luồng phê duyệt. |
 | DEC-CD-07 | Một cờ active, giới hạn khai báo rõ, DRAFT tự giữ chỗ. Ngày lấy từ hạn bàn giao theo giờ Việt Nam. | Dùng chính vận đơn và khóa Carrier để tránh ghi hai nguồn giữ chỗ. |
 | DEC-CD-08 | Hạn bàn giao thuộc vận đơn, hạn giao đủ thuộc Order; quá hạn tính khi đọc và thay đổi có audit. | Đủ theo dõi chậm và giải thích lịch sử. |
-
-Các chi tiết cần xác nhận nằm tại [bàn giao và đề cương](carrier-demo-final-review.md#quyết-định-cần-xác-nhận).
 
 ## Mô hình dữ liệu và quyền ghi
 

@@ -19,7 +19,7 @@
 
 | Bằng chứng ở baseline | Quyết định v0.3 |
 | --- | --- |
-| Control từng trực tiếp ghi Allocation, Task, Inventory và movement khi thay phân bổ/giao lại. ReturnService trực tiếp tạo phiếu và cập nhật tồn. [Audit chi tiết](../business/carrier-demo-impact-audit.md). | Chỉ tách command cần dùng cho giao lại và nhận trả trong CR-001. Giữ invariant tại Fulfillment và Warehouse/Inventory. Các đường thay phân bổ nâng cao và đề xuất legacy nằm trong phạm vi hồi quy của bản cũ, không mở thêm hệ thống đề xuất cho Carrier. |
+| Control từng trực tiếp ghi Allocation, Task, Inventory và movement khi thay phân bổ/giao lại. ReturnService trực tiếp tạo phiếu và cập nhật tồn. | Chỉ tách command cần dùng cho giao lại và nhận trả trong CR-001. Giữ invariant tại Fulfillment và Warehouse/Inventory. Các đường thay phân bổ nâng cao và đề xuất legacy nằm trong phạm vi hồi quy của bản cũ, không mở thêm hệ thống đề xuất cho Carrier. |
 | Điều phối Trip cũ gọi TransportService tại `recommendations.service.ts:241–260`. | Đây là phụ thuộc hợp lệ. Dùng bản cũ để hoàn tất nếu preflight phát hiện chuyến mở. Writer bị chặn sau chuyển. |
 | Nhiều màn hình cùng cần số giao, còn thiếu và cờ quá hạn. | Dùng một công thức Orders và một phép đọc hạn tại owner. Control không lưu số tính lại hoặc sinh scheduler mới. |
 

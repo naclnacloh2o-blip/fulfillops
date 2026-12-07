@@ -4,17 +4,14 @@ Mở [danh mục User Story](user-stories.md) để tìm nhu cầu theo vai trò
 
 ## Đề xuất sau nghiệm thu · đối tác giao hàng giả lập
 
-CR-001 v0.3 thu gọn còn năm nhóm nghiệp vụ. [Phạm vi, quyết định chờ duyệt và đề cương báo cáo](carrier-demo-final-review.md).
+CR-001 v0.3 gồm năm nhóm nghiệp vụ. [Phạm vi](SPEC-007-carrier-demo.md) · [Kết quả chạy bản tham khảo](../testing/carrier-demo-acceptance.md).
 
 | Cần tra | Nguồn |
 | --- | --- |
 | Bối cảnh, tác nhân, luồng hai kho | [Nghiệp vụ](../business/carrier-demo.md), [SPEC-007](SPEC-007-carrier-demo.md) |
 | API, năng lực và hai hạn, tiến độ và giao lại | [API](SPEC-007-api-contract.md), [FR-057/058](carrier-demo-capacity-deadlines.md), [FR-059–061](carrier-demo-quantities-recovery.md) |
 | Ranh giới, dữ liệu và chuyển đổi | [Thiết kế và Decision Log](carrier-demo-design.md), [Overlap và Dependency](carrier-demo-boundaries.md), [WBS TV1–TV8](../carrier-demo-wbs.md) |
-| Truy vết và Test Case | [RTM 37 AC / 50 TC](carrier-demo-traceability.md), [ca và Gate D–F](../testing/test-cases-carrier-demo.md), [TC-133–140](../testing/carrier-demo-capacity-deadlines-cases.md), [TC-141–152](../testing/carrier-demo-quantities-recovery-cases.md) |
-| Bằng chứng rà soát nền | [Audit](../business/carrier-demo-impact-audit.md), [review v0.2](../business/carrier-demo-system-review.md) |
-
-Nền so sánh của v0.3 là `d1d7d72`. Kiểm tài liệu gồm OpenSpec strict, liên kết nội bộ và truy vết AC/TC. Code, migration và kết quả CR-001 vẫn Planned. Triển khai chờ xác nhận phạm vi và SHA.
+| Truy vết và Test Case | [RTM](carrier-demo-traceability.md), [ca kiểm thử Carrier](../testing/test-cases-carrier-demo.md), [TC-133–140](../testing/carrier-demo-capacity-deadlines-cases.md), [TC-141–155](../testing/carrier-demo-quantities-recovery-cases.md) |
 
 ## Đặc tả của các phiên bản đã nghiệm thu
 

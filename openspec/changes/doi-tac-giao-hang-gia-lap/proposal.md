@@ -7,7 +7,7 @@ CR-001 hỗ trợ giao phần hàng đã xuất cho đối tác, truy mã và s�
 - Giữ ba role vận hành. Thêm quản trị tài khoản và danh mục Carrier.
 - Vận đơn DRAFT giữ chỗ theo ngày ngay khi tạo. Điều phối bàn giao nguyên lô và ghi kết quả bằng simulator nội bộ.
 - Giữ hai thời hạn và tính quá hạn khi đọc. Giữ chứng cứ nhận trả, giao lại hữu hạn và CLOSED_SHORT.
-- Chuyển đổi sau đối soát, giữ dữ liệu cũ chỉ đọc. [Bảng KEEP/SIMPLIFY/DEFER/LEGACY](../../../docs/specs/carrier-demo-final-review.md).
+- Chuyển đổi sau đối soát, giữ dữ liệu cũ chỉ đọc. [Đối chiếu yêu cầu và hồi quy](../../../docs/specs/carrier-demo-traceability.md#4-crosswalk-và-hồi-quy).
 
 ## Capabilities
 

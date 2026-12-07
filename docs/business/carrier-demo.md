@@ -1,6 +1,6 @@
 # Mô hình nghiệp vụ đối tác giao hàng giả lập
 
-**CR-001 v0.3.** [Phạm vi thu gọn](../specs/carrier-demo-final-review.md) · [SPEC-007](../specs/SPEC-007-carrier-demo.md) · [RTM](../specs/carrier-demo-traceability.md).
+**CR-001 v0.3.** [SPEC-007](../specs/SPEC-007-carrier-demo.md) · [RTM](../specs/carrier-demo-traceability.md).
 
 ## Bài toán, mục tiêu và nguồn yêu cầu
 

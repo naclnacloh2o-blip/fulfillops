@@ -52,7 +52,7 @@ def create_catalog_and_adjust_inventory(page):
     page.get_by_role("combobox", name=re.compile("Sản phẩm")).select_option(
         label=f"{SKU} · Sản phẩm kiểm thử UI"
     )
-    expect(page.get_by_text(re.compile("UNKNOWN"))).to_be_visible()
+    expect(page.get_by_text(re.compile("chưa ghi nhận tồn kho"))).to_be_visible()
     page.get_by_label("Số lượng tồn mới").fill("0")
     page.get_by_role("button", name="Cập nhật tồn kho").click()
     expect(page.get_by_text("Đã cập nhật tồn kho.")).to_be_visible()

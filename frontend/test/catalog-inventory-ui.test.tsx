@@ -197,7 +197,7 @@ test("TC-036 inventory: phân biệt 0/unknown và gửi optimistic version", as
   fireEvent.change(screen.getByLabelText("Sản phẩm cần cập nhật"), {
     target: { value: "p1" },
   });
-  assert.ok(await screen.findByText(/Tồn đã ghi nhận: 0; version 3/i));
+  assert.ok(await screen.findByText(/Tồn đã ghi nhận: 0 · Phiên bản #3/i));
   fireEvent.change(screen.getByLabelText("Số lượng tồn mới"), {
     target: { value: "4" },
   });

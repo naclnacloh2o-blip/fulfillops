@@ -9,23 +9,20 @@ import type { Role } from "../auth/auth-api";
 import { catalogApi, type Warehouse } from "../catalog/catalog-api";
 import { ApiError } from "../../shared/api/client";
 import {
+  EmptyState,
+  StatusBadge,
+  TRIP_STATUS_LABELS,
+} from "../../shared/ui/ops-ui";
+import {
   transportApi,
-  type DeliveryOutcome,
   type BusyInterval,
+  type DeliveryOutcome,
   type Driver,
   type EligibleAllocation,
   type Trip,
   type TripAllocation,
   type Vehicle,
 } from "./transport-api";
-
-const tripLabels: Record<string, string> = {
-  DRAFT: "Nháp",
-  READY: "Sẵn sàng",
-  IN_TRANSIT: "Đang giao",
-  COMPLETED: "Hoàn tất",
-  CANCELLED: "Đã hủy",
-};
 
 const emptyVehicle = {
   vehicle_code: "",
@@ -75,14 +72,15 @@ function grams(value: string) {
 }
 
 function BusyIntervals({ intervals }: { intervals: BusyInterval[] }) {
-  if (intervals.length === 0) return <>Rảnh</>;
+  if (intervals.length === 0)
+    return <StatusBadge tone="success" label="Sẵn sàng nhận chuyến" />;
   return (
     <ul className="transport-busy-list">
       {intervals.map((interval) => (
         <li key={interval.trip_id}>
           {displayTime(interval.scheduled_start_at)} →{" "}
           {displayTime(interval.scheduled_end_at)} (
-          {tripLabels[interval.status] ?? interval.status})
+          {TRIP_STATUS_LABELS[interval.status] ?? interval.status})
         </li>
       ))}
     </ul>
@@ -112,7 +110,10 @@ function TripSummary({
         </small>
       </span>
       <span>
-        <strong>{tripLabels[trip.status] ?? trip.status}</strong>
+        <StatusBadge
+          status={trip.status}
+          label={TRIP_STATUS_LABELS[trip.status] ?? trip.status}
+        />
         <small>{displayTime(trip.scheduled_start_at)}</small>
       </span>
     </button>
@@ -463,7 +464,9 @@ export function TransportPage({ role }: { role: Role }) {
       );
     });
     if (invalid) {
-      setError("Kết quả giao chưa hợp lệ; PARTIAL/FAILED phải có lý do.");
+      setError(
+        "Số lượng hoặc kết quả giao chưa hợp lệ; giao một phần hoặc thất bại cần ghi rõ lý do.",
+      );
       return;
     }
     const lines = items.map((item) => {
@@ -536,7 +539,7 @@ export function TransportPage({ role }: { role: Role }) {
 
   if (loading)
     return (
-      <section className="management-card" role="status">
+      <section className="ops-card" role="status">
         Đang tải điều phối vận chuyển…
       </section>
     );
@@ -545,12 +548,14 @@ export function TransportPage({ role }: { role: Role }) {
     <section className="management-page" aria-labelledby="transport-title">
       <div className="content-head">
         <div>
-          <span className="eyebrow pink">SPRINT 03 · VẬN CHUYỂN</span>
+          <span className="eyebrow">
+            <span className="dot" /> ĐIỀU PHỐI ĐỘI XE & LỘ TRÌNH
+          </span>
           <h1 id="transport-title">Điều phối chuyến giao</h1>
           <p>
             {coordinator
-              ? "Quản lý nguồn lực, lập chuyến và theo dõi giao hàng."
-              : "Thực hiện các chuyến được phân công và báo kết quả thực tế."}
+              ? "Quản lý đội xe, hồ sơ tài xế, ghép lô hàng xuất kho vào chuyến và theo dõi tiến độ giao."
+              : "Tiếp nhận lộ trình chuyến giao được phân công và ghi nhận kết quả thực tế tại điểm nhận."}
           </p>
         </div>
       </div>
@@ -567,151 +572,206 @@ export function TransportPage({ role }: { role: Role }) {
 
       {coordinator && (
         <>
-          <section className="management-card">
-            <h2>Phương tiện</h2>
-            <form className="management-form" onSubmit={saveVehicle}>
-              <label>
-                Mã xe
-                <input
-                  aria-label="Mã xe"
-                  required
-                  value={vehicleForm.vehicle_code}
-                  onChange={(event) =>
-                    setVehicleForm((form) => ({
-                      ...form,
-                      vehicle_code: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                Biển số
-                <input
-                  aria-label="Biển số"
-                  required
-                  value={vehicleForm.plate_number}
-                  onChange={(event) =>
-                    setVehicleForm((form) => ({
-                      ...form,
-                      plate_number: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                Tải trọng (gram)
-                <input
-                  aria-label="Tải trọng gram"
-                  required
-                  inputMode="numeric"
-                  value={vehicleForm.max_payload_grams}
-                  onChange={(event) =>
-                    setVehicleForm((form) => ({
-                      ...form,
-                      max_payload_grams: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              {vehicleEditId && (
-                <label className="checkbox-label">
+          <section className="ops-card">
+            <div className="ops-card__header">
+              <div>
+                <h2>Phương tiện vận tải</h2>
+                <p className="ops-card__desc">
+                  Khai báo biển số và tải trọng tối đa (gram) để hệ thống kiểm
+                  soát quá tải khi ghép chuyến.
+                </p>
+              </div>
+            </div>
+            <form onSubmit={saveVehicle}>
+              <div className="ops-grid">
+                <label>
+                  Mã xe
                   <input
-                    type="checkbox"
-                    checked={vehicleForm.active}
+                    aria-label="Mã xe"
+                    required
+                    placeholder="Ví dụ: XE-01"
+                    value={vehicleForm.vehicle_code}
                     onChange={(event) =>
                       setVehicleForm((form) => ({
                         ...form,
-                        active: event.target.checked,
+                        vehicle_code: event.target.value,
                       }))
                     }
-                  />{" "}
-                  Đang hoạt động
+                  />
                 </label>
-              )}
-              <button
-                className="primary-button compact"
-                disabled={busy}
-                type="submit"
-              >
-                {vehicleEditId ? "Lưu phương tiện" : "Thêm phương tiện"}
-              </button>
-              {vehicleEditId && (
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => {
-                    setVehicleEditId(null);
-                    setVehicleForm(emptyVehicle);
-                  }}
-                >
-                  Hủy sửa
-                </button>
-              )}
+                <label>
+                  Biển số
+                  <input
+                    aria-label="Biển số"
+                    required
+                    placeholder="Ví dụ: 29H-123.45"
+                    value={vehicleForm.plate_number}
+                    onChange={(event) =>
+                      setVehicleForm((form) => ({
+                        ...form,
+                        plate_number: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label>
+                  Tải trọng tối đa (gram)
+                  <input
+                    aria-label="Tải trọng gram"
+                    required
+                    inputMode="numeric"
+                    placeholder="Ví dụ: 1500000"
+                    value={vehicleForm.max_payload_grams}
+                    onChange={(event) =>
+                      setVehicleForm((form) => ({
+                        ...form,
+                        max_payload_grams: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                {vehicleEditId && (
+                  <label className="checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={vehicleForm.active}
+                      onChange={(event) =>
+                        setVehicleForm((form) => ({
+                          ...form,
+                          active: event.target.checked,
+                        }))
+                      }
+                    />{" "}
+                    Đang hoạt động
+                  </label>
+                )}
+              </div>
+              <div className="ops-card__footer">
+                {vehicleEditId ? (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => {
+                      setVehicleEditId(null);
+                      setVehicleForm(emptyVehicle);
+                    }}
+                  >
+                    Hủy sửa
+                  </button>
+                ) : (
+                  <span className="ops-card__desc">
+                    Phương tiện mới mặc định ở trạng thái sẵn sàng hoạt động.
+                  </span>
+                )}
+                <div className="ops-card__footer-end">
+                  <button
+                    className="primary-button compact"
+                    disabled={busy}
+                    type="submit"
+                  >
+                    {vehicleEditId ? "Lưu phương tiện" : "Thêm phương tiện"}
+                  </button>
+                </div>
+              </div>
             </form>
-            <div className="table-scroll">
-              <table className="management-table">
-                <thead>
-                  <tr>
-                    <th>Xe</th>
-                    <th>Biển số</th>
-                    <th>Tải trọng</th>
-                    <th>Trạng thái</th>
-                    <th>Lịch bận</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {vehicles.map((vehicle) => (
-                    <tr key={vehicle.id}>
-                      <td>{vehicle.vehicle_code}</td>
-                      <td>{vehicle.plate_number}</td>
-                      <td>{grams(vehicle.max_payload_grams)}</td>
-                      <td>{vehicle.active ? "Hoạt động" : "Ngừng"}</td>
-                      <td>
-                        <BusyIntervals intervals={vehicle.busy_intervals} />
-                      </td>
-                      <td>
-                        <button
-                          className="text-button"
-                          type="button"
-                          onClick={() => {
-                            setVehicleEditId(vehicle.id);
-                            setVehicleForm({
-                              vehicle_code: vehicle.vehicle_code,
-                              plate_number: vehicle.plate_number,
-                              max_payload_grams: vehicle.max_payload_grams,
-                              active: vehicle.active,
-                            });
-                          }}
-                        >
-                          Sửa xe {vehicle.vehicle_code}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+
+            <div style={{ marginTop: "16px" }}>
+              {vehicles.length === 0 ? (
+                <EmptyState
+                  compact
+                  title="Chưa có phương tiện nào được khai báo"
+                  description="Thêm xe tải hoặc xe van để bắt đầu lập chuyến giao hàng."
+                />
+              ) : (
+                <div className="table-scroll">
+                  <table className="management-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Mã xe</th>
+                        <th scope="col">Biển kiểm soát</th>
+                        <th scope="col" className="num-col">
+                          Tải trọng
+                        </th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Khung giờ đã xếp lịch</th>
+                        <th scope="col" className="num-col">
+                          Thao tác
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {vehicles.map((vehicle) => (
+                        <tr key={vehicle.id}>
+                          <td>
+                            <strong>{vehicle.vehicle_code}</strong>
+                          </td>
+                          <td>{vehicle.plate_number}</td>
+                          <td className="num-col">
+                            {grams(vehicle.max_payload_grams)}
+                          </td>
+                          <td>
+                            <StatusBadge
+                              tone={vehicle.active ? "success" : "danger"}
+                              label={vehicle.active ? "Hoạt động" : "Ngừng"}
+                            />
+                          </td>
+                          <td>
+                            <BusyIntervals intervals={vehicle.busy_intervals} />
+                          </td>
+                          <td className="num-col">
+                            <button
+                              className="text-button"
+                              type="button"
+                              onClick={() => {
+                                setVehicleEditId(vehicle.id);
+                                setVehicleForm({
+                                  vehicle_code: vehicle.vehicle_code,
+                                  plate_number: vehicle.plate_number,
+                                  max_payload_grams: vehicle.max_payload_grams,
+                                  active: vehicle.active,
+                                });
+                              }}
+                            >
+                              Sửa xe {vehicle.vehicle_code}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </section>
 
-          <section className="management-card">
-            <h2>Hồ sơ tài xế</h2>
+          <section className="ops-card">
+            <div className="ops-card__header">
+              <div>
+                <h2>Hồ sơ tài xế</h2>
+                <p className="ops-card__desc">
+                  Cập nhật số giấy phép lái xe và trạng thái sẵn sàng nhận
+                  chuyến.
+                </p>
+              </div>
+            </div>
             <div className="table-scroll">
               <table className="management-table">
                 <thead>
                   <tr>
-                    <th>Tài xế</th>
-                    <th>Giấy phép</th>
-                    <th>Hoạt động</th>
-                    <th>Lịch bận</th>
-                    <th></th>
+                    <th scope="col">Tài xế</th>
+                    <th scope="col">Số giấy phép lái xe</th>
+                    <th scope="col">Đang hoạt động</th>
+                    <th scope="col">Khung giờ đã xếp lịch</th>
+                    <th scope="col" className="num-col">
+                      Thao tác
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {drivers.map((driver) => (
                     <tr key={driver.id}>
                       <td>
-                        {driver.full_name}
+                        <strong>{driver.full_name}</strong>
                         <small className="transport-secondary">
                           {driver.username}
                         </small>
@@ -719,6 +779,7 @@ export function TransportPage({ role }: { role: Role }) {
                       <td>
                         <input
                           aria-label={`Giấy phép của ${driver.full_name}`}
+                          placeholder="Nhập số GPLX"
                           value={driverDraft[driver.id]?.license ?? ""}
                           onChange={(event) =>
                             setDriverDraft((drafts) => ({
@@ -756,9 +817,9 @@ export function TransportPage({ role }: { role: Role }) {
                       <td>
                         <BusyIntervals intervals={driver.busy_intervals} />
                       </td>
-                      <td>
+                      <td className="num-col">
                         <button
-                          className="text-button"
+                          className="secondary-button"
                           disabled={busy}
                           type="button"
                           onClick={() => void saveDriver(driver)}
@@ -773,175 +834,200 @@ export function TransportPage({ role }: { role: Role }) {
             </div>
           </section>
 
-          <section className="management-card">
-            <h2>{tripEditId ? "Sửa chuyến nháp" : "Lập chuyến mới"}</h2>
-            <form
-              className="management-form transport-trip-form"
-              onSubmit={saveTrip}
-            >
-              <label>
-                Kho xuất phát
-                <select
-                  aria-label="Kho xuất phát"
-                  required
-                  value={tripForm.warehouse_id}
-                  onChange={(event) =>
-                    setTripForm((form) => ({
-                      ...form,
-                      warehouse_id: event.target.value,
-                      allocation_ids: [],
-                    }))
-                  }
-                >
-                  <option value="">Chọn kho</option>
-                  {warehouses.map((warehouse) => (
-                    <option key={warehouse.id} value={warehouse.id}>
-                      {warehouse.warehouse_code} · {warehouse.name}
-                      {warehouse.active ? "" : " · Ngừng"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Tài xế
-                <select
-                  aria-label="Tài xế chuyến"
-                  required
-                  value={tripForm.driver_user_id}
-                  onChange={(event) =>
-                    setTripForm((form) => ({
-                      ...form,
-                      driver_user_id: event.target.value,
-                    }))
-                  }
-                >
-                  <option value="">Chọn tài xế</option>
-                  {drivers
-                    .filter((driver) => driver.active)
-                    .map((driver) => (
-                      <option key={driver.id} value={driver.id}>
-                        {driver.full_name}
+          <section className="ops-card">
+            <div className="ops-card__header">
+              <div>
+                <h2>{tripEditId ? "Sửa chuyến nháp" : "Lập chuyến mới"}</h2>
+                <p className="ops-card__desc">
+                  Chọn kho xuất phát, ghép các lô hàng đã xuất cùng kho và ấn
+                  định khung giờ vận chuyển.
+                </p>
+              </div>
+            </div>
+            <form onSubmit={saveTrip}>
+              <div className="ops-grid transport-trip-form">
+                <label>
+                  Kho xuất phát
+                  <select
+                    aria-label="Kho xuất phát"
+                    required
+                    value={tripForm.warehouse_id}
+                    onChange={(event) =>
+                      setTripForm((form) => ({
+                        ...form,
+                        warehouse_id: event.target.value,
+                        allocation_ids: [],
+                      }))
+                    }
+                  >
+                    <option value="">Chọn điểm kho</option>
+                    {warehouses.map((warehouse) => (
+                      <option key={warehouse.id} value={warehouse.id}>
+                        {warehouse.warehouse_code} · {warehouse.name}
+                        {warehouse.active ? "" : " · Ngừng"}
                       </option>
                     ))}
-                </select>
-              </label>
-              <label>
-                Phương tiện
-                <select
-                  aria-label="Phương tiện chuyến"
-                  required
-                  value={tripForm.vehicle_id}
-                  onChange={(event) =>
-                    setTripForm((form) => ({
-                      ...form,
-                      vehicle_id: event.target.value,
-                    }))
-                  }
-                >
-                  <option value="">Chọn xe</option>
-                  {vehicles
-                    .filter((vehicle) => vehicle.active)
-                    .map((vehicle) => (
-                      <option key={vehicle.id} value={vehicle.id}>
-                        {vehicle.vehicle_code} · {vehicle.plate_number}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                Bắt đầu
-                <input
-                  aria-label="Thời gian bắt đầu"
-                  required
-                  type="datetime-local"
-                  value={tripForm.scheduled_start_at}
-                  onChange={(event) =>
-                    setTripForm((form) => ({
-                      ...form,
-                      scheduled_start_at: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                Kết thúc
-                <input
-                  aria-label="Thời gian kết thúc"
-                  required
-                  type="datetime-local"
-                  value={tripForm.scheduled_end_at}
-                  onChange={(event) =>
-                    setTripForm((form) => ({
-                      ...form,
-                      scheduled_end_at: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <fieldset className="transport-allocations">
-                <legend>Lô đã xuất cùng kho</legend>
-                {eligible.length === 0 ? (
-                  <p>Chưa có lô đủ điều kiện.</p>
+                  </select>
+                </label>
+                <label>
+                  Tài xế phụ trách
+                  <select
+                    aria-label="Tài xế chuyến"
+                    required
+                    value={tripForm.driver_user_id}
+                    onChange={(event) =>
+                      setTripForm((form) => ({
+                        ...form,
+                        driver_user_id: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Chọn tài xế</option>
+                    {drivers
+                      .filter((driver) => driver.active)
+                      .map((driver) => (
+                        <option key={driver.id} value={driver.id}>
+                          {driver.full_name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  Phương tiện
+                  <select
+                    aria-label="Phương tiện chuyến"
+                    required
+                    value={tripForm.vehicle_id}
+                    onChange={(event) =>
+                      setTripForm((form) => ({
+                        ...form,
+                        vehicle_id: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Chọn xe tải / van</option>
+                    {vehicles
+                      .filter((vehicle) => vehicle.active)
+                      .map((vehicle) => (
+                        <option key={vehicle.id} value={vehicle.id}>
+                          {vehicle.vehicle_code} · {vehicle.plate_number}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  Giờ khởi hành dự kiến
+                  <input
+                    aria-label="Thời gian bắt đầu"
+                    required
+                    type="datetime-local"
+                    value={tripForm.scheduled_start_at}
+                    onChange={(event) =>
+                      setTripForm((form) => ({
+                        ...form,
+                        scheduled_start_at: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label>
+                  Giờ hoàn tất dự kiến
+                  <input
+                    aria-label="Thời gian kết thúc"
+                    required
+                    type="datetime-local"
+                    value={tripForm.scheduled_end_at}
+                    onChange={(event) =>
+                      setTripForm((form) => ({
+                        ...form,
+                        scheduled_end_at: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+
+                <fieldset className="transport-allocations">
+                  <legend>Lô hàng đã xuất kho đủ điều kiện ghép chuyến</legend>
+                  {eligible.length === 0 ? (
+                    <p className="field-hint">
+                      Chưa có lô hàng đã xuất kho nào chờ ghép chuyến tại kho
+                      này.
+                    </p>
+                  ) : (
+                    eligible.map((allocation) => (
+                      <label key={allocation.id} className="checkbox-label">
+                        <input
+                          type="checkbox"
+                          aria-label={`Chọn lô ${allocation.order_code}`}
+                          checked={tripForm.allocation_ids.includes(
+                            allocation.id,
+                          )}
+                          onChange={(event) =>
+                            setTripForm((form) => ({
+                              ...form,
+                              allocation_ids: event.target.checked
+                                ? [...form.allocation_ids, allocation.id]
+                                : form.allocation_ids.filter(
+                                    (id) => id !== allocation.id,
+                                  ),
+                            }))
+                          }
+                        />{" "}
+                        <strong>{allocation.order_code}</strong> ·{" "}
+                        {allocation.items
+                          .map(
+                            (item) =>
+                              `${item.product_code}: ${item.quantity} ${item.unit}`,
+                          )
+                          .join(", ")}
+                      </label>
+                    ))
+                  )}
+                </fieldset>
+              </div>
+
+              <div className="ops-card__footer">
+                {tripEditId ? (
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => {
+                      setTripEditId(null);
+                      setTripForm(emptyTrip);
+                    }}
+                  >
+                    Hủy sửa
+                  </button>
                 ) : (
-                  eligible.map((allocation) => (
-                    <label key={allocation.id} className="checkbox-label">
-                      <input
-                        type="checkbox"
-                        aria-label={`Chọn lô ${allocation.order_code}`}
-                        checked={tripForm.allocation_ids.includes(
-                          allocation.id,
-                        )}
-                        onChange={(event) =>
-                          setTripForm((form) => ({
-                            ...form,
-                            allocation_ids: event.target.checked
-                              ? [...form.allocation_ids, allocation.id]
-                              : form.allocation_ids.filter(
-                                  (id) => id !== allocation.id,
-                                ),
-                          }))
-                        }
-                      />{" "}
-                      {allocation.order_code} ·{" "}
-                      {allocation.items
-                        .map(
-                          (item) =>
-                            `${item.product_code}: ${item.quantity} ${item.unit}`,
-                        )
-                        .join(", ")}
-                    </label>
-                  ))
+                  <span className="ops-card__desc">
+                    Đã chọn {tripForm.allocation_ids.length} lô hàng đưa vào
+                    chuyến.
+                  </span>
                 )}
-              </fieldset>
-              <button
-                className="primary-button compact"
-                disabled={busy || tripForm.allocation_ids.length === 0}
-                type="submit"
-              >
-                {tripEditId ? "Lưu kế hoạch" : "Tạo chuyến nháp"}
-              </button>
-              {tripEditId && (
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => {
-                    setTripEditId(null);
-                    setTripForm(emptyTrip);
-                  }}
-                >
-                  Hủy sửa
-                </button>
-              )}
+                <div className="ops-card__footer-end">
+                  <button
+                    className="primary-button compact"
+                    disabled={busy || tripForm.allocation_ids.length === 0}
+                    type="submit"
+                  >
+                    {tripEditId ? "Lưu kế hoạch" : "Tạo chuyến nháp"}
+                  </button>
+                </div>
+              </div>
             </form>
           </section>
         </>
       )}
 
-      <section className="management-card transport-workspace">
+      <section className="ops-card transport-workspace">
         <div className="transport-trip-list">
           <h2>{coordinator ? "Danh sách chuyến" : "Chuyến của tôi"}</h2>
           {trips.length === 0 ? (
-            <p>Chưa có chuyến phù hợp.</p>
+            <EmptyState
+              compact
+              title="Chưa có chuyến phù hợp"
+              description="Các chuyến giao được tạo sẽ hiển thị tại cột này."
+            />
           ) : (
             trips.map((trip) => (
               <TripSummary
@@ -955,58 +1041,71 @@ export function TransportPage({ role }: { role: Role }) {
         </div>
         <div className="transport-trip-detail">
           {!selectedTrip ? (
-            <p>Chọn một chuyến để xem chi tiết.</p>
+            <EmptyState
+              title="Chọn một chuyến giao để xem chi tiết"
+              description="Thông tin phương tiện, tải trọng và từng điểm giao hàng sẽ hiển thị tại đây."
+            />
           ) : (
             <>
               <header>
                 <div>
-                  <span className="eyebrow pink">
-                    {tripLabels[selectedTrip.status] ?? selectedTrip.status}
-                  </span>
+                  <StatusBadge
+                    status={selectedTrip.status}
+                    label={
+                      TRIP_STATUS_LABELS[selectedTrip.status] ??
+                      selectedTrip.status
+                    }
+                  />
                   <h2>{selectedTrip.trip_code}</h2>
-                  <p>
-                    {selectedTrip.warehouse_code} · {selectedTrip.vehicle_code}{" "}
-                    ({selectedTrip.plate_number}) · {selectedTrip.driver_name}
+                  <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+                    Kho {selectedTrip.warehouse_code} · Xe{" "}
+                    {selectedTrip.vehicle_code} ({selectedTrip.plate_number}) ·
+                    Tài xế {selectedTrip.driver_name}
                   </p>
                 </div>
                 <span className="role-pill">
-                  {grams(selectedTrip.payload_grams)} /{" "}
-                  {grams(selectedTrip.max_payload_grams)} ·{" "}
-                  {selectedPayloadPercent}%
+                  Tải trọng: {grams(selectedTrip.payload_grams)} /{" "}
+                  {grams(selectedTrip.max_payload_grams)} (
+                  {selectedPayloadPercent}%)
                 </span>
               </header>
-              <p>
-                <strong>Lịch:</strong>{" "}
+              <p style={{ fontSize: "13px", margin: "12px 0" }}>
+                <strong>Khung giờ vận hành:</strong>{" "}
                 {displayTime(selectedTrip.scheduled_start_at)} →{" "}
                 {displayTime(selectedTrip.scheduled_end_at)}
               </p>
+
               {selectedTrip.allocations.map((allocation) => (
                 <article className="transport-delivery" key={allocation.id}>
                   <h3>
-                    {allocation.order_code} · {allocation.recipient_name}
+                    Đơn {allocation.order_code} · {allocation.recipient_name}
                   </h3>
                   <p>
                     {allocation.delivery_address}
                     {allocation.recipient_phone
-                      ? ` · ${allocation.recipient_phone}`
+                      ? ` · ĐT: ${allocation.recipient_phone}`
                       : ""}
                     {allocation.expected_delivery_at
-                      ? ` · Hẹn ${displayTime(allocation.expected_delivery_at)}`
+                      ? ` · Hạn giao ${displayTime(allocation.expected_delivery_at)}`
                       : ""}
                   </p>
                   <div className="table-scroll">
                     <table className="management-table">
                       <thead>
                         <tr>
-                          <th>Hàng hóa</th>
-                          <th>Đã giao</th>
-                          <th>Còn lại</th>
+                          <th scope="col">Hàng hóa</th>
+                          <th scope="col" className="num-col">
+                            Đã giao
+                          </th>
+                          <th scope="col" className="num-col">
+                            Còn lại
+                          </th>
                           {!coordinator &&
                             selectedTrip.status === "IN_TRANSIT" && (
                               <>
-                                <th>Kết quả</th>
-                                <th>Số giao</th>
-                                <th>Lý do</th>
+                                <th scope="col">Kết quả giao</th>
+                                <th scope="col">Số thực giao</th>
+                                <th scope="col">Lý do ngoại lệ</th>
                               </>
                             )}
                         </tr>
@@ -1017,11 +1116,16 @@ export function TransportPage({ role }: { role: Role }) {
                           return (
                             <tr key={item.id}>
                               <td>
-                                {item.product_code} · {item.product_name} (
-                                {item.quantity} {item.unit})
+                                <strong>{item.product_code}</strong> ·{" "}
+                                {item.product_name} ({item.quantity} {item.unit}
+                                )
                               </td>
-                              <td>{item.delivered_quantity}</td>
-                              <td>{item.remaining_quantity}</td>
+                              <td className="num-col">
+                                {item.delivered_quantity}
+                              </td>
+                              <td className="num-col">
+                                {item.remaining_quantity}
+                              </td>
                               {!coordinator &&
                                 selectedTrip.status === "IN_TRANSIT" &&
                                 item.remaining_quantity > 0 &&
@@ -1039,9 +1143,13 @@ export function TransportPage({ role }: { role: Role }) {
                                           )
                                         }
                                       >
-                                        <option value="FULL">FULL</option>
-                                        <option value="PARTIAL">PARTIAL</option>
-                                        <option value="FAILED">FAILED</option>
+                                        <option value="FULL">Giao đủ</option>
+                                        <option value="PARTIAL">
+                                          Giao một phần
+                                        </option>
+                                        <option value="FAILED">
+                                          Giao thất bại
+                                        </option>
                                       </select>
                                     </td>
                                     <td>
@@ -1065,6 +1173,7 @@ export function TransportPage({ role }: { role: Role }) {
                                       <input
                                         aria-label={`Lý do ${item.product_code}`}
                                         disabled={draft.outcome === "FULL"}
+                                        placeholder="Ghi rõ lý do giao thiếu/thất bại"
                                         value={draft.reason}
                                         onChange={(event) =>
                                           updateDelivery(
@@ -1088,86 +1197,115 @@ export function TransportPage({ role }: { role: Role }) {
                     allocation.items.some(
                       (item) => item.remaining_quantity > 0,
                     ) && (
-                      <button
-                        className="primary-button compact"
-                        disabled={busy}
-                        type="button"
-                        onClick={() => void report(allocation)}
-                      >
-                        Ghi kết quả {allocation.order_code}
-                      </button>
+                      <div className="ops-card__footer">
+                        <div className="ops-card__footer-end">
+                          <button
+                            className="primary-button compact"
+                            disabled={busy}
+                            type="button"
+                            onClick={() => void report(allocation)}
+                          >
+                            Ghi kết quả {allocation.order_code}
+                          </button>
+                        </div>
+                      </div>
                     )}
                 </article>
               ))}
 
               {coordinator ? (
-                <div className="management-form transport-actions">
+                <>
                   {selectedTrip.status === "DRAFT" && (
-                    <>
+                    <div className="ops-card__footer">
                       <button
-                        className="text-button"
+                        className="secondary-button"
                         type="button"
                         onClick={() => beginTripEdit(selectedTrip)}
                       >
                         Chỉnh kế hoạch
                       </button>
-                      <button
-                        className="primary-button compact"
-                        disabled={busy}
-                        type="button"
-                        onClick={() => void transition("ready")}
-                      >
-                        Đánh dấu sẵn sàng
-                      </button>
-                    </>
+                      <div className="ops-card__footer-end">
+                        <button
+                          className="primary-button compact"
+                          disabled={busy}
+                          type="button"
+                          onClick={() => void transition("ready")}
+                        >
+                          Đánh dấu sẵn sàng
+                        </button>
+                      </div>
+                    </div>
                   )}
+
                   {(selectedTrip.status === "DRAFT" ||
                     selectedTrip.status === "READY") && (
-                    <>
-                      <label>
-                        Lý do hủy
-                        <input
-                          aria-label="Lý do hủy chuyến"
-                          value={cancelReason}
-                          onChange={(event) =>
-                            setCancelReason(event.target.value)
-                          }
-                        />
-                      </label>
-                      <button
-                        className="text-button danger"
-                        disabled={busy}
-                        type="button"
-                        onClick={() => void transition("cancel")}
-                      >
-                        Hủy chuyến
-                      </button>
-                    </>
+                    <div className="exception-panel">
+                      <div className="exception-panel__head">
+                        <strong>Thao tác ngoại lệ · Hủy chuyến giao</strong>
+                        <p>
+                          Giải phóng phương tiện, tài xế và trả các lô hàng về
+                          trạng thái chờ lập chuyến mới.
+                        </p>
+                      </div>
+                      <div className="ops-grid ops-grid--2">
+                        <label>
+                          Lý do hủy chuyến
+                          <input
+                            aria-label="Lý do hủy chuyến"
+                            placeholder="Ghi rõ lý do điều chỉnh hoặc sự cố xe"
+                            value={cancelReason}
+                            onChange={(event) =>
+                              setCancelReason(event.target.value)
+                            }
+                          />
+                        </label>
+                        <div className="exception-panel__actions">
+                          <button
+                            className="danger-button"
+                            disabled={busy}
+                            type="button"
+                            onClick={() => void transition("cancel")}
+                          >
+                            Hủy chuyến
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   )}
-                </div>
+                </>
               ) : (
-                <div className="management-form transport-actions">
-                  {selectedTrip.status === "READY" && (
-                    <button
-                      className="primary-button compact"
-                      disabled={busy}
-                      type="button"
-                      onClick={() => void transition("start")}
-                    >
-                      Bắt đầu chuyến
-                    </button>
-                  )}
-                  {selectedTrip.status === "IN_TRANSIT" && (
-                    <button
-                      className="primary-button compact"
-                      disabled={busy || !canComplete}
-                      type="button"
-                      onClick={() => void transition("complete")}
-                    >
-                      Hoàn tất chuyến
-                    </button>
-                  )}
-                </div>
+                (selectedTrip.status === "READY" ||
+                  selectedTrip.status === "IN_TRANSIT") && (
+                  <div className="ops-card__footer">
+                    <span className="ops-card__desc">
+                      {selectedTrip.status === "READY"
+                        ? "Xác nhận đã nhận đủ kiện hàng lên xe để xuất phát."
+                        : "Hoàn tất chuyến sau khi đã ghi nhận kết quả cho mọi điểm giao."}
+                    </span>
+                    <div className="ops-card__footer-end">
+                      {selectedTrip.status === "READY" && (
+                        <button
+                          className="primary-button compact"
+                          disabled={busy}
+                          type="button"
+                          onClick={() => void transition("start")}
+                        >
+                          Bắt đầu chuyến
+                        </button>
+                      )}
+                      {selectedTrip.status === "IN_TRANSIT" && (
+                        <button
+                          className="primary-button compact"
+                          disabled={busy || !canComplete}
+                          type="button"
+                          onClick={() => void transition("complete")}
+                        >
+                          Hoàn tất chuyến
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
               )}
             </>
           )}

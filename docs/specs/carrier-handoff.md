@@ -11,9 +11,28 @@ Mục tiêu là theo dõi từng lô đã xuất từ lúc tạo vận đơn đ�
 | TV7 · Trần Ngọc Giao | UC-041 · Xác nhận thực nhận hàng hoàn | Kho gốc đối soát số đã nhận. Chỉ lượng đủ điều kiện cộng tồn, mỗi lượng được ghi đúng một lần. | Chụp màn hình phiếu nhận hàng hoàn kèm số tồn trước và sau. |
 | TV6 · Phan Trung Kiên | UC-042 · Giao lại hoặc đóng đơn thiếu | Duyệt lô giao lại từ lượng đủ điều kiện. Lượt chỉ tính khi xuất. Đóng thiếu cần đối soát và chứng cứ. | Bổ sung dòng truy vết UC-042 → tiêu chí nghiệm thu → ca kiểm thử. |
 
-TV1 chốt quy tắc, hợp đồng dữ liệu, vai trò, schema chung và thứ tự ghép. TV2 phụ trách giao diện dùng chung. TV4 bàn giao CSV và phối hợp phần tiến độ đơn. Các use case còn lại tiếp tục rà trong đặc tả.
+TV1 chốt quy tắc và tích hợp. Thành viên đề xuất các trường dữ liệu họ cần để TV1 gom thay đổi schema và migration chung. TV2 phụ trách giao diện dùng chung. TV4 bàn giao CSV và phối hợp phần tiến độ đơn.
 
 **Ranh giới UC-031/032.** Khôi phụ trách tài khoản, vai trò và phiên. Tùng dùng quyền Admin do UC-031 cung cấp để quản lý đối tác, trạng thái và hạn mức. Điều phối viên phụ trách gán kho và chuyển nhiệm vụ cho nhân viên cùng kho khi cần. [Tiêu chí UC-031](https://github.com/naclnacloh2o-blip/fulfillops/blob/76a3fa0d76eae70b0ed35e4d8af28c07f2bbcffb/docs/specs/SPEC-007-carrier-demo.md#L64-L69)
+
+## Làm song song
+
+- Tùng bắt đầu phần danh mục, form và test riêng với phiên Admin giả lập trong test. Khi ghép thật, backend chỉ cho phiên `ADMIN` gọi `/api/admin/carriers`. Có thể ghép vai trò và kiểm quyền trước khi màn quản lý tài khoản hoàn tất. [Ma trận quyền API](https://github.com/naclnacloh2o-blip/fulfillops/blob/76a3fa0d76eae70b0ed35e4d8af28c07f2bbcffb/docs/specs/SPEC-007-api-contract.md#L24-L34)
+- Tuấn thử với lô đã xuất và một đối tác còn chỗ. Tuấn Anh thử với một vận đơn đã bàn giao và các dòng hàng thực nhận.
+- Giao thử với kết quả giao thiếu hoặc thất bại và số lượng còn ngoài kho. Kiên thử với phiếu thực nhận đủ điều kiện và đơn còn thiếu. Quý dùng kết quả giao theo dòng để đối chiếu số đã giao và còn thiếu.
+
+## Các use case rà chung
+
+| Use case | Đầu mối rà và việc cần chốt |
+| --- | --- |
+| UC-036 · Ngoại lệ | Tuấn và Giao rà riêng nhánh **thu hồi trước bàn giao**. Tuấn phụ trách yêu cầu, Giao phụ trách xác nhận ở kho. Khôi chốt nhánh này có vào bản nộp hay không. |
+| UC-037 · Chuyển dữ liệu cũ | Khôi xác định có cần nâng cấp DB cũ. Buổi thử chung dùng DB demo riêng, tạo mới. |
+| UC-038 · Sức chứa đối tác | Tùng phụ trách cấu hình hạn mức, Tuấn phụ trách giữ và trả chỗ theo vận đơn. Cùng rà một ca tạo nháp, hủy nháp và tranh chỗ cuối theo quy tắc tham khảo. |
+| UC-039 · Hai thời hạn | Tuấn rà hạn bàn giao, Quý rà hạn giao đủ của đơn. Khôi xác nhận quy tắc cho ca trễ giờ trong cùng ngày. |
+| UC-040 · Tiến độ đơn | Quý rà cách tính đã giao và còn thiếu theo từng dòng. Tuấn Anh cung cấp dữ liệu kết quả cho ca đơn hai kho. |
+| UC-042 · Đóng thiếu | Kiên rà luồng, Quý phối hợp phần Orders ghi kết quả. Khôi chốt chứng cứ đủ để kết thúc đơn có hàng không thể thu hồi. |
+
+Các mục cần Khôi chốt vẫn mở. Người phụ trách rà tiêu chí và làm phần có quy tắc rõ từ bây giờ. [Ma trận Use Case và Test Case](https://github.com/naclnacloh2o-blip/fulfillops/blob/refactor/carrier-demo/docs/specs/carrier-demo-traceability.md#L7-L20)
 
 ## Trước khi code
 

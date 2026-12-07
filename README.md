@@ -2,7 +2,7 @@
 
 Hệ thống điều phối đơn hàng, kho và giao nhận của Nhóm 14. Tạo nhánh làm việc từ `main`. [Carrier giả lập chạy được](https://github.com/naclnacloh2o-blip/fulfillops/tree/refactor/carrier-demo) là bản để tham khảo luồng.
 
-## Nhóm 14 làm gì
+## Sprint 3 – Carrier giả lập
 
 | Người | Việc phụ trách | Bàn giao |
 | --- | --- | --- |

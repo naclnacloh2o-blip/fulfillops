@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../../shared/api/client";
+import { EmptyState, StatusBadge } from "../../shared/ui/ops-ui";
 import type { Role } from "../auth/auth-api";
 import { adminApi, type AdminUser, type Carrier } from "./admin-api";
 
@@ -14,6 +15,7 @@ const roleLabel: Record<Role, string> = {
   WAREHOUSE_STAFF: "Nhân viên kho",
   DRIVER: "Tài xế lịch sử",
 };
+
 function message(error: unknown) {
   return error instanceof ApiError || error instanceof Error
     ? error.message
@@ -59,10 +61,11 @@ export function AdminPage() {
     limit: "",
     active: true,
   });
-  const [reason, setReason] = useState("Cập nhật cấu hình demo");
+  const [reason, setReason] = useState("Cập nhật cấu hình vận hành đối tác");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
   const load = useCallback(async () => {
     const [userPage, carrierPage] = await Promise.all([
       adminApi.listUsers(userFilter),
@@ -73,6 +76,7 @@ export function AdminPage() {
     setUserPages(userPage.pagination.total_pages);
     setCarrierPages(Math.ceil(carrierPage.total / carrierPage.page_size));
   }, [userFilter, carrierFilter]);
+
   useEffect(() => {
     void load().catch((err) => setError(message(err)));
   }, [load]);
@@ -101,6 +105,7 @@ export function AdminPage() {
       setBusy(false);
     }
   }
+
   async function createCarrier(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -124,6 +129,7 @@ export function AdminPage() {
       setBusy(false);
     }
   }
+
   async function patchUser(
     user: AdminUser,
     values: {
@@ -149,6 +155,7 @@ export function AdminPage() {
       setBusy(false);
     }
   }
+
   async function patchCarrier(
     carrier: Carrier,
     values: {
@@ -179,9 +186,14 @@ export function AdminPage() {
     <section className="management-page" aria-labelledby="admin-title">
       <div className="content-head">
         <div>
-          <span className="eyebrow pink">VẬN CHUYỂN GIẢ LẬP · QUẢN TRỊ</span>
+          <span className="eyebrow">
+            <span className="dot" /> QUẢN TRỊ HỆ THỐNG & ĐỐI TÁC
+          </span>
           <h1 id="admin-title">Tài khoản và đối tác</h1>
-          <p>Quản lý đúng ba vai trò vận hành và giới hạn số lô theo ngày.</p>
+          <p>
+            Cấp quyền nhân sự theo ba vai trò vận hành chuẩn và thiết lập hạn
+            mức tiếp nhận lô hàng mỗi ngày của từng đối tác vận chuyển.
+          </p>
         </div>
       </div>
       {error && (
@@ -194,74 +206,103 @@ export function AdminPage() {
           {notice}
         </div>
       )}
-      <section className="management-card">
-        <h2>Tạo tài khoản</h2>
-        <form
-          className="management-form"
-          onSubmit={(event) => void createUser(event)}
-        >
-          <label>
-            Tên đăng nhập
-            <input
-              required
-              minLength={3}
-              maxLength={50}
-              value={userForm.username}
-              onChange={(e) =>
-                setUserForm({ ...userForm, username: e.target.value })
-              }
-            />
-          </label>
-          <label>
-            Họ tên
-            <input
-              maxLength={200}
-              value={userForm.full_name}
-              onChange={(e) =>
-                setUserForm({ ...userForm, full_name: e.target.value })
-              }
-            />
-          </label>
-          <label>
-            Mật khẩu
-            <input
-              required
-              type="password"
-              minLength={12}
-              maxLength={128}
-              value={userForm.password}
-              onChange={(e) =>
-                setUserForm({ ...userForm, password: e.target.value })
-              }
-            />
-          </label>
-          <label>
-            Vai trò
-            <select
-              value={userForm.role}
-              onChange={(e) =>
-                setUserForm({
-                  ...userForm,
-                  role: e.target.value as Exclude<Role, "DRIVER">,
-                })
-              }
-            >
-              {roles.map((role) => (
-                <option key={role} value={role}>
-                  {roleLabel[role]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="primary-button compact" disabled={busy}>
-            Tạo tài khoản
-          </button>
+
+      <section className="ops-card">
+        <div className="ops-card__header">
+          <div>
+            <h2>Quản lý tài khoản nhân sự</h2>
+            <p className="ops-card__desc">
+              Khởi tạo tài khoản mới, điều chỉnh vai trò hoặc tạm khóa quyền
+              truy cập khi đổi nhân sự.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={(event) => void createUser(event)}>
+          <div className="ops-grid ops-grid--4">
+            <label>
+              Tên đăng nhập
+              <input
+                required
+                minLength={3}
+                maxLength={50}
+                placeholder="Từ 3 đến 50 ký tự"
+                value={userForm.username}
+                onChange={(e) =>
+                  setUserForm({ ...userForm, username: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Họ tên
+              <input
+                maxLength={200}
+                placeholder="Họ và tên nhân sự"
+                value={userForm.full_name}
+                onChange={(e) =>
+                  setUserForm({ ...userForm, full_name: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Mật khẩu
+              <input
+                required
+                type="password"
+                minLength={12}
+                maxLength={128}
+                placeholder="Tối thiểu 12 ký tự"
+                value={userForm.password}
+                onChange={(e) =>
+                  setUserForm({ ...userForm, password: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Vai trò
+              <select
+                value={userForm.role}
+                onChange={(e) =>
+                  setUserForm({
+                    ...userForm,
+                    role: e.target.value as Exclude<Role, "DRIVER">,
+                  })
+                }
+              >
+                {roles.map((role) => (
+                  <option key={role} value={role}>
+                    {roleLabel[role]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="ops-card__footer">
+            <span className="ops-card__desc">
+              Mật khẩu khởi tạo cần đạt tối thiểu 12 ký tự để đảm bảo an toàn.
+            </span>
+            <div className="ops-card__footer-end">
+              <button className="primary-button compact" disabled={busy}>
+                Tạo tài khoản
+              </button>
+            </div>
+          </div>
         </form>
-        <div className="management-form">
+
+        <div
+          className="ops-grid"
+          style={{
+            marginTop: "18px",
+            paddingTop: "18px",
+            borderTop: "1px solid var(--line)",
+            marginBottom: "16px",
+          }}
+        >
           <label>
             Tìm tài khoản
             <input
               type="search"
+              placeholder="Tên đăng nhập hoặc họ tên…"
               value={userFilter.q}
               onChange={(event) =>
                 setUserFilter({ ...userFilter, q: event.target.value, page: 1 })
@@ -280,7 +321,7 @@ export function AdminPage() {
                 })
               }
             >
-              <option value="">Tất cả</option>
+              <option value="">Tất cả vai trò</option>
               {Object.entries(roleLabel).map(([role, label]) => (
                 <option key={role} value={role}>
                   {label}
@@ -300,15 +341,17 @@ export function AdminPage() {
                 })
               }
             >
-              <option value="">Tất cả</option>
+              <option value="">Tất cả trạng thái</option>
               <option value="true">Đang hoạt động</option>
               <option value="false">Đã khóa</option>
             </select>
           </label>
         </div>
+
         {userEdit && (
           <form
-            className="management-form"
+            className="fulfillment-task"
+            style={{ marginBottom: "16px" }}
             onSubmit={(event) => {
               event.preventDefault();
               const fullName = userEdit.name.trim() || null;
@@ -324,119 +367,154 @@ export function AdminPage() {
                 void patchUser(userEdit.user, changes);
             }}
           >
-            <label>
-              Tên hiển thị {userEdit.user.username}
-              <input
-                maxLength={200}
-                value={userEdit.name}
-                onChange={(event) =>
-                  setUserEdit({ ...userEdit, name: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              Mật khẩu mới
-              <input
-                autoComplete="new-password"
-                type="password"
-                minLength={12}
-                maxLength={128}
-                value={userEdit.password}
-                onChange={(event) =>
-                  setUserEdit({ ...userEdit, password: event.target.value })
-                }
-              />
-            </label>
-            <button className="primary-button compact" disabled={busy}>
-              Lưu tài khoản
-            </button>
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => setUserEdit(null)}
-            >
-              Hủy sửa
-            </button>
+            <div className="ops-grid ops-grid--2">
+              <label>
+                Tên hiển thị {userEdit.user.username}
+                <input
+                  maxLength={200}
+                  value={userEdit.name}
+                  onChange={(event) =>
+                    setUserEdit({ ...userEdit, name: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                Mật khẩu mới
+                <input
+                  autoComplete="new-password"
+                  type="password"
+                  minLength={12}
+                  maxLength={128}
+                  placeholder="Để trống nếu không đổi mật khẩu"
+                  value={userEdit.password}
+                  onChange={(event) =>
+                    setUserEdit({ ...userEdit, password: event.target.value })
+                  }
+                />
+              </label>
+            </div>
+            <div className="ops-card__footer">
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setUserEdit(null)}
+              >
+                Hủy sửa
+              </button>
+              <div className="ops-card__footer-end">
+                <button className="primary-button compact" disabled={busy}>
+                  Lưu tài khoản
+                </button>
+              </div>
+            </div>
           </form>
         )}
-        <div className="table-scroll">
-          <table className="management-table">
-            <thead>
-              <tr>
-                <th>Tài khoản</th>
-                <th>Vai trò</th>
-                <th>Kho</th>
-                <th>Task mở</th>
-                <th>Hoạt động</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user) => (
-                <tr key={user.id}>
-                  <td>
-                    <strong>{user.username}</strong>
-                    <small className="transport-secondary">
-                      {user.full_name ?? "—"}
-                    </small>
-                  </td>
-                  <td>
-                    {user.role === "DRIVER" ? (
-                      roleLabel.DRIVER
-                    ) : (
-                      <select
-                        aria-label={`Vai trò ${user.username}`}
-                        disabled={busy}
-                        value={user.role}
-                        onChange={(e) =>
-                          void patchUser(user, {
-                            role: e.target.value as Exclude<Role, "DRIVER">,
-                          })
-                        }
-                      >
-                        {roles.map((role) => (
-                          <option key={role} value={role}>
-                            {roleLabel[role]}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </td>
-                  <td>{user.warehouse_code ?? "—"}</td>
-                  <td>{user.active_nonterminal_task_count}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={busy || user.role === "DRIVER"}
-                      onClick={() =>
-                        void patchUser(user, { active: !user.active })
-                      }
-                    >
-                      {user.active ? "Khóa" : "Mở khóa"}
-                    </button>
-                    {user.role !== "DRIVER" && (
-                      <button
-                        className="text-button"
-                        type="button"
-                        onClick={() =>
-                          setUserEdit({
-                            user,
-                            name: user.full_name ?? "",
-                            password: "",
-                          })
-                        }
-                      >
-                        Sửa
-                      </button>
-                    )}
-                  </td>
+
+        {users.length === 0 ? (
+          <EmptyState
+            compact
+            title="Không tìm thấy tài khoản phù hợp"
+            description="Thử thay đổi bộ lọc vai trò hoặc từ khóa tìm kiếm."
+          />
+        ) : (
+          <div className="table-scroll">
+            <table className="management-table">
+              <thead>
+                <tr>
+                  <th scope="col">Tài khoản</th>
+                  <th scope="col">Vai trò</th>
+                  <th scope="col">Kho phụ trách</th>
+                  <th scope="col" className="num-col">
+                    Nhiệm vụ đang mở
+                  </th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col" className="num-col">
+                    Thao tác
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {users.map((user) => (
+                  <tr key={user.id}>
+                    <td>
+                      <strong>{user.username}</strong>
+                      <small className="transport-secondary">
+                        {user.full_name ?? "—"}
+                      </small>
+                    </td>
+                    <td>
+                      {user.role === "DRIVER" ? (
+                        <StatusBadge
+                          tone="neutral"
+                          label={roleLabel.DRIVER}
+                        />
+                      ) : (
+                        <select
+                          aria-label={`Vai trò ${user.username}`}
+                          disabled={busy}
+                          value={user.role}
+                          onChange={(e) =>
+                            void patchUser(user, {
+                              role: e.target.value as Exclude<Role, "DRIVER">,
+                            })
+                          }
+                        >
+                          {roles.map((role) => (
+                            <option key={role} value={role}>
+                              {roleLabel[role]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                    <td>{user.warehouse_code ?? "—"}</td>
+                    <td className="num-col">
+                      {user.active_nonterminal_task_count}
+                    </td>
+                    <td>
+                      <StatusBadge
+                        tone={user.active ? "success" : "danger"}
+                        label={user.active ? "Đang hoạt động" : "Đã khóa"}
+                      />
+                    </td>
+                    <td className="num-col">
+                      {user.role !== "DRIVER" && (
+                        <button
+                          className="text-button"
+                          type="button"
+                          onClick={() =>
+                            setUserEdit({
+                              user,
+                              name: user.full_name ?? "",
+                              password: "",
+                            })
+                          }
+                        >
+                          Sửa
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={
+                          user.active ? "text-button danger" : "text-button"
+                        }
+                        disabled={busy || user.role === "DRIVER"}
+                        onClick={() =>
+                          void patchUser(user, { active: !user.active })
+                        }
+                      >
+                        {user.active ? "Khóa" : "Mở khóa"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
         {userPages > 1 && (
-          <div className="management-toolbar">
+          <div className="pagination">
             <button
               type="button"
               disabled={userFilter.page <= 1}
@@ -461,8 +539,18 @@ export function AdminPage() {
           </div>
         )}
       </section>
-      <section className="management-card">
-        <h2>Đối tác giao hàng</h2>
+
+      <section className="ops-card">
+        <div className="ops-card__header">
+          <div>
+            <h2>Đối tác giao hàng</h2>
+            <p className="ops-card__desc">
+              Khai báo mã đối tác vận chuyển và cấu hình giới hạn số lô tiếp
+              nhận tối đa mỗi ngày.
+            </p>
+          </div>
+        </div>
+
         <label className="admin-reason">
           Lý do thay đổi cấu hình
           <input
@@ -471,53 +559,74 @@ export function AdminPage() {
             onChange={(e) => setReason(e.target.value)}
           />
         </label>
-        <form
-          className="management-form"
-          onSubmit={(event) => void createCarrier(event)}
-        >
-          <label>
-            Mã đối tác
-            <input
-              required
-              pattern="[A-Za-z0-9_-]{2,30}"
-              value={carrierForm.code}
-              onChange={(e) =>
-                setCarrierForm({ ...carrierForm, code: e.target.value })
-              }
-            />
-          </label>
-          <label>
-            Tên đối tác
-            <input
-              required
-              maxLength={200}
-              value={carrierForm.name}
-              onChange={(e) =>
-                setCarrierForm({ ...carrierForm, name: e.target.value })
-              }
-            />
-          </label>
-          <label>
-            Giới hạn lô/ngày
-            <input
-              type="number"
-              min="1"
-              max="10000"
-              value={carrierForm.limit}
-              onChange={(e) =>
-                setCarrierForm({ ...carrierForm, limit: e.target.value })
-              }
-            />
-          </label>
-          <button className="primary-button compact" disabled={busy}>
-            Tạo đối tác
-          </button>
+
+        <form onSubmit={(event) => void createCarrier(event)}>
+          <div className="ops-grid">
+            <label>
+              Mã đối tác
+              <input
+                required
+                pattern="[A-Za-z0-9_-]{2,30}"
+                placeholder="Ví dụ: GHN-B2B"
+                value={carrierForm.code}
+                onChange={(e) =>
+                  setCarrierForm({ ...carrierForm, code: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Tên đối tác
+              <input
+                required
+                maxLength={200}
+                placeholder="Tên đơn vị vận chuyển"
+                value={carrierForm.name}
+                onChange={(e) =>
+                  setCarrierForm({ ...carrierForm, name: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Giới hạn lô/ngày
+              <input
+                type="number"
+                min="1"
+                max="10000"
+                placeholder="Số lô tiếp nhận tối đa"
+                value={carrierForm.limit}
+                onChange={(e) =>
+                  setCarrierForm({ ...carrierForm, limit: e.target.value })
+                }
+              />
+            </label>
+          </div>
+          <div className="ops-card__footer">
+            <span className="ops-card__desc">
+              Đối tác chưa đặt giới hạn lô/ngày sẽ chưa thể nhận giữ chỗ vận đơn
+              mới.
+            </span>
+            <div className="ops-card__footer-end">
+              <button className="primary-button compact" disabled={busy}>
+                Tạo đối tác
+              </button>
+            </div>
+          </div>
         </form>
-        <div className="management-form">
+
+        <div
+          className="ops-grid"
+          style={{
+            marginTop: "18px",
+            paddingTop: "18px",
+            borderTop: "1px solid var(--line)",
+            marginBottom: "16px",
+          }}
+        >
           <label>
             Tìm đối tác
             <input
               type="search"
+              placeholder="Mã hoặc tên đối tác…"
               value={carrierFilter.q}
               onChange={(event) =>
                 setCarrierFilter({
@@ -540,7 +649,7 @@ export function AdminPage() {
                 })
               }
             >
-              <option value="">Tất cả</option>
+              <option value="">Tất cả trạng thái</option>
               <option value="true">Đang hoạt động</option>
               <option value="false">Đã tắt</option>
             </select>
@@ -558,14 +667,16 @@ export function AdminPage() {
               }
             >
               <option value="">Tất cả</option>
-              <option value="true">Đã đặt</option>
-              <option value="false">Chưa đặt</option>
+              <option value="true">Đã đặt hạn mức</option>
+              <option value="false">Chưa đặt hạn mức</option>
             </select>
           </label>
         </div>
+
         {carrierEdit && (
           <form
-            className="management-form"
+            className="fulfillment-task"
+            style={{ marginBottom: "16px" }}
             onSubmit={(event) => {
               event.preventDefault();
               void patchCarrier(carrierEdit.carrier, {
@@ -575,92 +686,128 @@ export function AdminPage() {
               });
             }}
           >
-            <label>
-              Tên đối tác
-              <input
-                required
-                maxLength={200}
-                value={carrierEdit.name}
-                onChange={(event) =>
-                  setCarrierEdit({ ...carrierEdit, name: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              Giới hạn lô/ngày
-              <input
-                type="number"
-                min="1"
-                max="10000"
-                value={carrierEdit.limit}
-                onChange={(event) =>
-                  setCarrierEdit({ ...carrierEdit, limit: event.target.value })
-                }
-              />
-            </label>
-            <button className="primary-button compact" disabled={busy}>
-              Lưu đối tác
-            </button>
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => setCarrierEdit(null)}
-            >
-              Hủy sửa
-            </button>
+            <div className="ops-grid ops-grid--2">
+              <label>
+                Tên đối tác
+                <input
+                  required
+                  maxLength={200}
+                  value={carrierEdit.name}
+                  onChange={(event) =>
+                    setCarrierEdit({ ...carrierEdit, name: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                Giới hạn lô/ngày
+                <input
+                  type="number"
+                  min="1"
+                  max="10000"
+                  value={carrierEdit.limit}
+                  onChange={(event) =>
+                    setCarrierEdit({
+                      ...carrierEdit,
+                      limit: event.target.value,
+                    })
+                  }
+                />
+              </label>
+            </div>
+            <div className="ops-card__footer">
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setCarrierEdit(null)}
+              >
+                Hủy sửa
+              </button>
+              <div className="ops-card__footer-end">
+                <button className="primary-button compact" disabled={busy}>
+                  Lưu đối tác
+                </button>
+              </div>
+            </div>
           </form>
         )}
-        <div className="table-scroll">
-          <table className="management-table">
-            <thead>
-              <tr>
-                <th>Đối tác</th>
-                <th>Giới hạn/ngày</th>
-                <th>Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {carriers.map((carrier) => (
-                <tr key={carrier.id}>
-                  <td>
-                    <strong>{carrier.code}</strong>
-                    <small className="transport-secondary">
-                      {carrier.name}
-                    </small>
-                  </td>
-                  <td>{carrier.daily_lot_limit ?? "Chưa cấu hình"}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={busy}
-                      onClick={() =>
-                        void patchCarrier(carrier, { active: !carrier.active })
-                      }
-                    >
-                      {carrier.active ? "Đang hoạt động · Tắt" : "Đã tắt · Mở"}
-                    </button>
-                    <button
-                      className="text-button"
-                      type="button"
-                      onClick={() =>
-                        setCarrierEdit({
-                          carrier,
-                          name: carrier.name,
-                          limit: String(carrier.daily_lot_limit ?? ""),
-                        })
-                      }
-                    >
-                      Sửa
-                    </button>
-                  </td>
+
+        {carriers.length === 0 ? (
+          <EmptyState
+            compact
+            title="Chưa có đối tác vận chuyển phù hợp"
+            description="Hãy khai báo đối tác mới hoặc điều chỉnh điều kiện lọc."
+          />
+        ) : (
+          <div className="table-scroll">
+            <table className="management-table">
+              <thead>
+                <tr>
+                  <th scope="col">Đối tác</th>
+                  <th scope="col" className="num-col">
+                    Giới hạn/ngày
+                  </th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col" className="num-col">
+                    Thao tác
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {carriers.map((carrier) => (
+                  <tr key={carrier.id}>
+                    <td>
+                      <strong>{carrier.code}</strong>
+                      <small className="transport-secondary">
+                        {carrier.name}
+                      </small>
+                    </td>
+                    <td className="num-col">
+                      {carrier.daily_lot_limit ?? "Chưa cấu hình"}
+                    </td>
+                    <td>
+                      <StatusBadge
+                        tone={carrier.active ? "success" : "danger"}
+                        label={carrier.active ? "Đang hoạt động" : "Đã tắt"}
+                      />
+                    </td>
+                    <td className="num-col">
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() =>
+                          setCarrierEdit({
+                            carrier,
+                            name: carrier.name,
+                            limit: String(carrier.daily_lot_limit ?? ""),
+                          })
+                        }
+                      >
+                        Sửa
+                      </button>
+                      <button
+                        type="button"
+                        className={
+                          carrier.active ? "text-button danger" : "text-button"
+                        }
+                        disabled={busy}
+                        onClick={() =>
+                          void patchCarrier(carrier, {
+                            active: !carrier.active,
+                          })
+                        }
+                      >
+                        {carrier.active ? "Tạm tắt" : "Kích hoạt"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
         {carrierPages > 1 && (
-          <div className="management-toolbar">
+          <div className="pagination">
             <button
               type="button"
               disabled={carrierFilter.page <= 1}

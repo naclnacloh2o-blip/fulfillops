@@ -219,7 +219,7 @@ test("TC-046 coordinator chia một dòng qua nhiều kho và duyệt đúng pay
     }),
   );
   assert.ok(
-    await screen.findByText(/đã duyệt phương án và giữ tồn kho nguyên tử/i),
+    await screen.findByText(/đã duyệt phương án phân bổ và giữ hàng tại kho/i),
   );
 });
 

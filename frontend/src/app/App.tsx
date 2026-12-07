@@ -15,6 +15,7 @@ import { ControlPage } from "../features/control/ControlPage";
 import { AdminPage } from "../features/admin/AdminPage";
 import { CarrierDemoPage } from "../features/transport/CarrierDemoPage";
 import { ApiError, request } from "../shared/api/client";
+import { StatusBadge, SupplyChainShowcase } from "../shared/ui/ops-ui";
 
 const roleNames: Record<Role, string> = {
   ADMIN: "Quản trị viên",
@@ -22,6 +23,7 @@ const roleNames: Record<Role, string> = {
   WAREHOUSE_STAFF: "Nhân viên kho",
   DRIVER: "Tài xế",
 };
+
 const featureSets: Record<
   Role,
   { icon: string; title: string; description: string; path: string }[]
@@ -31,43 +33,43 @@ const featureSets: Record<
     {
       icon: "▧",
       title: "Sản phẩm",
-      description: "Danh mục hàng hóa và thông tin sản phẩm.",
+      description: "Quản lý danh mục hàng hóa, đơn vị tính và đơn giá niêm yết.",
       path: "/products",
     },
     {
       icon: "▦",
       title: "Kho & tồn kho",
-      description: "Theo dõi hàng hóa tại từng kho.",
+      description: "Theo dõi số dư tồn thực tế, lượng giữ hàng và biến động kho.",
       path: "/inventory",
     },
     {
       icon: "▤",
       title: "Đơn hàng",
-      description: "Tạo, kiểm tra và theo dõi đơn hàng.",
+      description: "Tiếp nhận, kiểm tra khả năng đáp ứng và theo dõi tiến độ giao.",
       path: "/orders",
     },
     {
       icon: "⇧",
       title: "Nhập đơn CSV",
-      description: "Đưa danh sách đơn vào hệ thống.",
+      description: "Tải lên danh sách đơn hàng hàng loạt theo biểu mẫu chuẩn.",
       path: "/imports",
     },
     {
       icon: "⇄",
       title: "Phân bổ & xử lý kho",
-      description: "Giữ hàng, phân công và theo dõi thực hiện đơn.",
+      description: "Chia kho giữ hàng, phân công nhân sự và giám sát xuất kho.",
       path: "/fulfillment",
     },
     {
       icon: "➜",
       title: "Điều phối vận chuyển",
-      description: "Quản lý nguồn lực, lập chuyến và theo dõi giao hàng.",
+      description: "Lập vận đơn đối tác hoặc điều chuyến giao và đối soát kết quả.",
       path: "/transport",
     },
     {
       icon: "◉",
       title: "Trung tâm điều hành",
-      description: "Xử lý ngoại lệ, đề xuất và dashboard vận hành.",
+      description: "Giám sát cảnh báo, xử lý giao lại, đóng thiếu và chỉ số vận hành.",
       path: "/control",
     },
   ],
@@ -75,31 +77,31 @@ const featureSets: Record<
     {
       icon: "▧",
       title: "Sản phẩm",
-      description: "Tra cứu danh mục hàng hóa.",
+      description: "Tra cứu quy cách, đơn vị tính và thông tin hàng hóa.",
       path: "/products",
     },
     {
       icon: "▦",
       title: "Kho & tồn kho",
-      description: "Kiểm tra số lượng theo từng kho.",
+      description: "Kiểm tra số lượng tồn thực tế và hàng đang giữ tại từng kho.",
       path: "/inventory",
     },
     {
       icon: "▤",
       title: "Đơn hàng",
-      description: "Xem hàng hóa và số lượng cần kiểm tra.",
+      description: "Xem chi tiết mặt hàng và số lượng cần đối chiếu khi soạn.",
       path: "/orders",
     },
     {
       icon: "⇄",
       title: "Nhiệm vụ kho",
-      description: "Soạn, báo sai lệch và xuất phần hàng được giao.",
+      description: "Thực hiện soạn hàng, ghi nhận sai lệch và xác nhận xuất kho.",
       path: "/fulfillment",
     },
     {
       icon: "↩",
       title: "Nhận hàng trả",
-      description: "Xác nhận hàng giao chưa thành công đã về đúng kho.",
+      description: "Kiểm đếm thực tế hàng hoàn hoặc thu hồi về lại kho.",
       path: "/control",
     },
   ],
@@ -107,19 +109,26 @@ const featureSets: Record<
     {
       icon: "▤",
       title: "Đơn hàng",
-      description: "Xem thông tin hàng hóa và số lượng.",
+      description: "Xem danh mục mặt hàng và số lượng trên từng đơn giao.",
       path: "/orders",
     },
     {
       icon: "➜",
       title: "Chuyến giao của tôi",
-      description: "Bắt đầu chuyến và ghi kết quả giao thực tế.",
+      description: "Nhận lộ trình chuyến giao và cập nhật kết quả giao thực tế.",
       path: "/transport",
     },
   ],
 };
 
-const adminFeatures = [{ icon: "⚙", title: "Quản trị", description: "Quản lý tài khoản và đối tác giao hàng.", path: "/admin" }];
+const adminFeatures = [
+  {
+    icon: "⚙",
+    title: "Quản trị",
+    description: "Quản lý tài khoản nhân sự vận hành và năng lực đối tác vận chuyển.",
+    path: "/admin",
+  },
+];
 
 function followLink(
   event: MouseEvent<HTMLAnchorElement>,
@@ -146,11 +155,11 @@ function Brand({ light = false }: { light?: boolean }) {
       aria-label="FulfillOps - trang chủ"
     >
       <span className="brand__mark" aria-hidden="true">
-        ✳
+        ▣
       </span>
       <span>
         fulfill<span className="brand__ops">ops</span>
-        <small>WORKSPACE</small>
+        <small>B2B LOGISTICS</small>
       </span>
     </a>
   );
@@ -168,6 +177,7 @@ function Login({
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -177,77 +187,74 @@ function Login({
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
-          ? "Thông tin đăng nhập không hợp lệ hoặc tài khoản không khả dụng."
+          ? "Tên đăng nhập hoặc mật khẩu chưa chính xác, hoặc tài khoản đã tạm khóa."
           : err instanceof Error
             ? err.message
-            : "Không thể đăng nhập. Vui lòng thử lại.",
+            : "Không thể đăng nhập lúc này. Vui lòng thử lại.",
       );
     } finally {
       setBusy(false);
     }
   }
+
   return (
     <main className="login-page">
       <section className="login-story" aria-label="Giới thiệu FulfillOps">
         <Brand light />
         <div className="story-copy">
           <span className="eyebrow story-eyebrow">
-            <span className="dot" /> KHÔNG GIAN VẬN HÀNH
+            <span className="dot" /> NỀN TẢNG VẬN HÀNH KHO VẬN B2B
           </span>
           <h1>
-            Hệ thống điều phối
-            <br />
-            <em>đơn hàng, kho và giao nhận</em>
+            Điều phối xuyên suốt từ{" "}
+            <em>kho xuất hàng đến bàn giao đối tác</em>
           </h1>
           <p>
-            Tiếp nhận đơn, chuẩn bị hàng tại kho và theo dõi kết quả giao.
+            Kiểm soát chặt chẽ tồn kho khả dụng, đóng gói lô hàng, cấp mã vận
+            đơn giữ chỗ đối tác và đối soát minh bạch từng kiện hàng.
           </p>
+          <SupplyChainShowcase variant="login" />
           <div className="story-features">
             <span>
-              01 <b>Tiếp nhận</b>
+              01 · KHO HÀNG <b>Giữ tồn & xuất lô</b>
             </span>
             <span>
-              02 <b>Điều phối</b>
+              02 · VẬN ĐƠN <b>Định danh & giữ tải</b>
             </span>
             <span>
-              03 <b>Giao nhận</b>
+              03 · ĐỐI TÁC <b>Bàn giao & đối soát</b>
             </span>
           </div>
         </div>
-        <div className="story-decoration" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="parcel">✳</div>
-        </div>
         <div className="story-footer">
-          NHÓM 14 <span>·</span> FULFILLOPS
+          NHÓM 14 <span>·</span> HỆ THỐNG ĐIỀU PHỐI KHO VẬN FULFILLOPS
         </div>
       </section>
+
       <section className="login-form-area">
         <div className="mobile-brand">
           <Brand />
         </div>
-        <div className="login-top">
-          NỀN TẢNG ĐIỀU PHỐI
-        </div>
+        <div className="login-top">CỔNG VẬN HÀNH NỘI BỘ</div>
         <div className="login-card">
-          <span className="eyebrow pink">CHÀO MỪNG TRỞ LẠI</span>
-          <h2>Đăng nhập</h2>
+          <span className="eyebrow">XÁC THỰC NHÂN SỰ</span>
+          <h2>Đăng nhập hệ thống</h2>
           <p className="login-intro">
-            Nhập thông tin tài khoản để tiếp tục công việc của bạn.
+            Sử dụng tài khoản vận hành được cấp để truy cập đúng phân quyền kho,
+            điều phối hoặc quản trị.
           </p>
           {notice && (
             <div className="notice" role="status">
               {notice}
             </div>
           )}
-          <form onSubmit={submit}>
+          <form onSubmit={(event) => void submit(event)}>
             <label htmlFor="username">Tên đăng nhập</label>
             <input
               id="username"
               name="username"
               autoComplete="username"
-              placeholder="Nhập tên đăng nhập"
+              placeholder="Ví dụ: coordinator01, warehouse01"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
@@ -260,7 +267,7 @@ function Login({
                 name="password"
                 autoComplete="current-password"
                 type={showPassword ? "text" : "password"}
-                placeholder="Nhập mật khẩu"
+                placeholder="Nhập mật khẩu tài khoản"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -282,16 +289,17 @@ function Login({
             )}
             <button className="primary-button" type="submit" disabled={busy}>
               {busy ? "Đang đăng nhập…" : "Đăng nhập"}{" "}
-              <span aria-hidden="true">↗</span>
+              <span aria-hidden="true">→</span>
             </button>
           </form>
           <p className="access-note">
-            <span aria-hidden="true">✳</span> Sử dụng tài khoản được nhóm cung
-            cấp cho môi trường thử nghiệm.
+            <span aria-hidden="true">●</span> Phiên làm việc được bảo vệ theo
+            vai trò vận hành; vui lòng đăng xuất sau ca trực trên thiết bị dùng
+            chung.
           </p>
         </div>
         <div className="login-bottom">
-          FULFILLOPS <span>·</span> QUẢN LÝ VẬN HÀNH PHÂN PHỐI
+          FULFILLOPS <span>·</span> QUẢN LÝ KHO VẬN & GIAO NHẬN B2B
         </div>
       </section>
     </main>
@@ -304,27 +312,55 @@ function ConnectionStatus() {
 
   useEffect(() => {
     let current = true;
-    for (const [label, path] of [["Backend", "/api/health"], ["PostgreSQL", "/api/health/database"]]) {
+    for (const [label, path] of [
+      ["Backend", "/api/health"],
+      ["PostgreSQL", "/api/health/database"],
+    ]) {
       void request<{ status: string }>(path)
         .then((data) => data.status === "ok")
         .catch(() => false)
         .then((ok) => {
-          if (current) setStatuses((previous) => ({
-            ...previous,
-            [label]: ok ? "Sẵn sàng" : "Chưa sẵn sàng",
-          }));
+          if (current)
+            setStatuses((previous) => ({
+              ...previous,
+              [label]: ok ? "Sẵn sàng" : "Chưa sẵn sàng",
+            }));
         });
     }
-    return () => { current = false; };
+    return () => {
+      current = false;
+    };
   }, [attempt]);
+
+  const toneFor = (val?: string) =>
+    !val ? "neutral" : val === "Sẵn sàng" ? "success" : "danger";
 
   return (
     <section className="workspace-note" aria-label="Kết nối hệ thống">
       <div role="status">
-        <p><strong>Backend:</strong> {statuses.Backend ?? "Đang kiểm tra…"}</p>
-        <p><strong>PostgreSQL:</strong> {statuses.PostgreSQL ?? "Đang kiểm tra…"}</p>
+        <p>
+          <strong>Backend:</strong>{" "}
+          <StatusBadge
+            tone={toneFor(statuses.Backend)}
+            label={statuses.Backend ?? "Đang kiểm tra…"}
+          />
+        </p>
+        <p>
+          <strong>PostgreSQL:</strong>{" "}
+          <StatusBadge
+            tone={toneFor(statuses.PostgreSQL)}
+            label={statuses.PostgreSQL ?? "Đang kiểm tra…"}
+          />
+        </p>
       </div>
-      <button type="button" className="logout-button" onClick={() => { setStatuses({}); setAttempt(attempt + 1); }}>
+      <button
+        type="button"
+        className="secondary-button"
+        onClick={() => {
+          setStatuses({});
+          setAttempt(attempt + 1);
+        }}
+      >
         Kiểm tra lại kết nối
       </button>
     </section>
@@ -348,14 +384,28 @@ function Workspace({
   navigate: (path: string) => void;
   carrierMode: boolean;
 }) {
-  const features = session.user.role === "ADMIN"
-    ? (carrierMode ? adminFeatures : [])
-    : featureSets[session.user.role].filter((item) => !(carrierMode && session.user.role === "DRIVER"));
+  const features =
+    session.user.role === "ADMIN"
+      ? carrierMode
+        ? adminFeatures
+        : []
+      : featureSets[session.user.role].filter(
+          (item) => !(carrierMode && session.user.role === "DRIVER"),
+        );
   const currentFeature = features.find((item) => item.path === path);
-  const knownPath = Object.values(featureSets)
-    .flat()
-    .some((item) => item.path === path);
+  const knownPath = [...Object.values(featureSets).flat(), ...adminFeatures].some(
+    (item) => item.path === path,
+  );
   const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const pageName =
+      path === "/"
+        ? "Tổng quan vận hành"
+        : (currentFeature?.title ?? "Không gian làm việc");
+    document.title = `${pageName} | FulfillOps`;
+  }, [path, currentFeature?.title]);
+
   return (
     <div className="workspace">
       <a className="skip-link" href="#content">
@@ -363,7 +413,7 @@ function Workspace({
       </a>
       <aside className={`sidebar${menuOpen ? " sidebar--open" : ""}`}>
         <Brand />
-        <div className="sidebar-label">KHÔNG GIAN LÀM VIỆC</div>
+        <div className="sidebar-label">PHÂN HỆ NGHIỆP VỤ</div>
         <nav aria-label="Điều hướng chính">
           <a
             href="/"
@@ -374,7 +424,7 @@ function Workspace({
             className={`nav-item${path === "/" ? " nav-item--active" : ""}`}
             aria-current={path === "/" ? "page" : undefined}
           >
-            <span>▥</span> Tổng quan <b>›</b>
+            <span aria-hidden="true">▥</span> Tổng quan <b aria-hidden="true">›</b>
           </a>
           {features.map((item) => (
             <a
@@ -394,15 +444,20 @@ function Workspace({
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-help">
-            <div className="help-icon">✳</div>
-            <strong>Cùng một hệ thống</strong>
-            <p>Quản lý đơn và tồn theo quyền của tài khoản.</p>
+            <div className="help-icon" aria-hidden="true">
+              ✓
+            </div>
+            <strong>Phân quyền theo ca trực</strong>
+            <p>
+              Mỗi thao tác kho, vận đơn và đối soát đều lưu vết người thực hiện.
+            </p>
           </div>
           <div className="sidebar-foot">
             FULFILLOPS <span>© NHÓM 14</span>
           </div>
         </div>
       </aside>
+
       <div className="workspace-main">
         <header className="topbar">
           <button
@@ -415,7 +470,7 @@ function Workspace({
             ☰
           </button>
           <div className="breadcrumb">
-            Không gian làm việc <span>/</span>{" "}
+            Không gian vận hành <span>/</span>{" "}
             <strong>
               {path === "/"
                 ? "Tổng quan"
@@ -423,7 +478,7 @@ function Workspace({
             </strong>
           </div>
           <div className="topbar-user">
-            <span className="user-avatar">
+            <span className="user-avatar" aria-hidden="true">
               {session.user.username.slice(0, 1).toUpperCase()}
             </span>
             <span>
@@ -437,9 +492,11 @@ function Workspace({
             disabled={busy}
             onClick={onLogout}
           >
-            {busy ? "Đang đăng xuất…" : "Đăng xuất"} <span>↗</span>
+            {busy ? "Đang đăng xuất…" : "Đăng xuất"}{" "}
+            <span aria-hidden="true">↗</span>
           </button>
         </header>
+
         <main id="content" className="content">
           {logoutError && (
             <div className="form-error" role="alert">
@@ -450,122 +507,145 @@ function Workspace({
             <>
               <div className="content-head">
                 <div>
-                  <div className="eyebrow pink">
-                    <span className="dot" /> KHÔNG GIAN CỦA BẠN
+                  <div className="eyebrow">
+                    <span className="dot" /> BÀN LÀM VIỆC VẬN HÀNH
                   </div>
-                  <h1>
-                    Xin chào, {session.user.username}{" "}
-                    <span className="wave">✳</span>
-                  </h1>
-                  <p>Chào mừng bạn đến với không gian vận hành FulfillOps.</p>
+                  <h1>Xin chào, {session.user.username}</h1>
+                  <p>
+                    Theo dõi và xử lý công việc theo đúng phạm vi nghiệp vụ kho
+                    vận được phân công.
+                  </p>
                 </div>
                 <span className="role-pill">
                   <span className="dot" /> {roleNames[session.user.role]}
                 </span>
               </div>
+
               <section className="welcome-banner">
                 <div>
-                  <span className="banner-tag">SẴN SÀNG CHO CÔNG VIỆC</span>
-                  <h2>
-                    Một nơi cho mọi
-                    <br />
-                    nhịp vận hành.
-                  </h2>
+                  <span className="banner-tag">CHUỖI CUNG ỨNG KHÉP KÍN</span>
+                  <h2>Điều phối liền mạch từ kho hàng đến xe tải đối tác</h2>
                   <p>
-                    Thông tin kết nối giữa đơn hàng, kho và giao nhận sẽ được
-                    cập nhật tại đây.
+                    Mọi lô hàng xuất kho đều được kiểm tra tồn thực tế, cấp mã
+                    vận đơn giữ chỗ đối tác và đối soát minh bạch cho tới khi
+                    hoàn tất giao nhận.
                   </p>
                   <span className="banner-foot">
-                    FULFILLOPS WORKSPACE <b>↗</b>
+                    FULFILLOPS OPERATIONS{" "}
+                    <b aria-hidden="true">→</b>
                   </span>
                 </div>
-                <div className="banner-art" aria-hidden="true">
-                  <div className="art-square square-one">▤</div>
-                  <div className="art-square square-two">▦</div>
-                  <div className="art-orbit" />
-                  <div className="art-center">✳</div>
-                </div>
+                <SupplyChainShowcase variant="banner" />
               </section>
+
               <div className="section-heading">
                 <div>
-                  <span className="eyebrow muted">KHÁM PHÁ KHÔNG GIAN</span>
-                  <h2>Chức năng của bạn</h2>
+                  <span className="eyebrow muted">PHÂN HỆ ĐƯỢC CẤP QUYỀN</span>
+                  <h2>Chức năng tác nghiệp</h2>
                 </div>
-                <span className="section-caption">THEO VAI TRÒ CỦA BẠN</span>
+                <span className="section-caption">THEO VAI TRÒ TÀI KHOẢN</span>
               </div>
+
               <div className="feature-grid">
                 {features.map((item, index) => (
                   <article className="feature-card" key={item.title}>
                     <div className="feature-top">
-                      <span className={`feature-icon icon-${index}`}>
+                      <span
+                        className={`feature-icon icon-${index % 3}`}
+                        aria-hidden="true"
+                      >
                         {item.icon}
                       </span>
                     </div>
                     <h3>{item.title}</h3>
                     <p>{item.description}</p>
-                    <a className="feature-bottom" href={item.path} onClick={(event) => followLink(event, item.path, navigate)}>
-                      Mở {item.title.toLocaleLowerCase("vi")} <span>↗</span>
+                    <a
+                      className="feature-bottom"
+                      href={item.path}
+                      onClick={(event) =>
+                        followLink(event, item.path, navigate)
+                      }
+                    >
+                      Mở {item.title.toLocaleLowerCase("vi")}{" "}
+                      <span aria-hidden="true">→</span>
                     </a>
                   </article>
                 ))}
               </div>
+
               {session.user.role === "COORDINATOR" && <ConnectionStatus />}
             </>
-           ) : path === "/products" && currentFeature ? (
-             <CatalogInventoryPage mode="products" role={session.user.role} />
-           ) : path === "/inventory" && currentFeature ? (
-             <CatalogInventoryPage mode="inventory" role={session.user.role} />
-           ) : path === "/orders" && currentFeature ? (
-        <OrdersPage
-               role={session.user.role}
-               carrierMode={carrierMode}
-               onNavigateImports={
-                 session.user.role === "COORDINATOR"
-                   ? () => navigate("/imports")
-                   : undefined
-               }
-             />
-           ) : path === "/imports" && currentFeature ? (
-             <OrderCsvImportPage onNavigateOrders={(batchId) => navigate(batchId ? `/orders?import_batch_id=${encodeURIComponent(batchId)}` : "/orders")} />
-           ) : path === "/fulfillment" && currentFeature ? (
-             <FulfillmentPage role={session.user.role} userId={session.user.id} carrierMode={carrierMode} />
-           ) : path === "/transport" && currentFeature ? (
-             carrierMode ? <CarrierDemoPage /> : <TransportPage role={session.user.role} />
-           ) : path === "/control" && currentFeature ? (
-             <ControlPage role={session.user.role} carrierMode={carrierMode} />
-           ) : path === "/admin" && currentFeature ? (
-             <AdminPage />
-           ) : (
+          ) : path === "/products" && currentFeature ? (
+            <CatalogInventoryPage mode="products" role={session.user.role} />
+          ) : path === "/inventory" && currentFeature ? (
+            <CatalogInventoryPage mode="inventory" role={session.user.role} />
+          ) : path === "/orders" && currentFeature ? (
+            <OrdersPage
+              role={session.user.role}
+              carrierMode={carrierMode}
+              onNavigateImports={
+                session.user.role === "COORDINATOR"
+                  ? () => navigate("/imports")
+                  : undefined
+              }
+            />
+          ) : path === "/imports" && currentFeature ? (
+            <OrderCsvImportPage
+              onNavigateOrders={(batchId) =>
+                navigate(
+                  batchId
+                    ? `/orders?import_batch_id=${encodeURIComponent(batchId)}`
+                    : "/orders",
+                )
+              }
+            />
+          ) : path === "/fulfillment" && currentFeature ? (
+            <FulfillmentPage
+              role={session.user.role}
+              userId={session.user.id}
+              carrierMode={carrierMode}
+            />
+          ) : path === "/transport" && currentFeature ? (
+            carrierMode ? (
+              <CarrierDemoPage />
+            ) : (
+              <TransportPage role={session.user.role} />
+            )
+          ) : path === "/control" && currentFeature ? (
+            <ControlPage role={session.user.role} carrierMode={carrierMode} />
+          ) : path === "/admin" && currentFeature ? (
+            <AdminPage />
+          ) : (
             <section className="connection-box">
-              <span className="eyebrow pink">
+              <span className="eyebrow">
                 {currentFeature
-                  ? "CẦN GÓP Ý"
+                  ? "ĐANG PHÁT TRIỂN"
                   : knownPath
-                    ? "KHÔNG CÓ QUYỀN"
+                    ? "GIỚI HẠN PHÂN QUYỀN"
                     : "KHÔNG TÌM THẤY"}
               </span>
               <h1>
                 {currentFeature?.title ??
                   (knownPath
                     ? "Bạn không có quyền truy cập"
-                    : "Không tìm thấy trang")}
+                    : "Không tìm thấy trang yêu cầu")}
               </h1>
               <p>
                 {currentFeature
-                  ? "Chức năng này đang được phát triển và chưa có dữ liệu để hiển thị."
-                  : "Vui lòng trở về trang tổng quan."}
+                  ? "Phân hệ này đang được hoàn thiện và chưa có dữ liệu hiển thị."
+                  : "Vui lòng quay lại trang tổng quan để chọn chức năng phù hợp với vai trò của bạn."}
               </p>
               <a
                 href="/"
                 onClick={(event) => followLink(event, "/", navigate)}
                 className="back-link"
               >
-                ← Về tổng quan
+                ← Về trang tổng quan
               </a>
             </section>
           )}
           <footer className="content-footer">
-            FULFILLOPS <span>© NHÓM 14</span>
+            HỆ THỐNG ĐIỀU PHỐI KHO VẬN FULFILLOPS <span>© NHÓM 14</span>
           </footer>
         </main>
       </div>
@@ -581,31 +661,45 @@ export function App() {
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [path, setPath] = useState(window.location.pathname);
   const [carrierMode, setCarrierMode] = useState(false);
+
   const navigate = useCallback((next: string, replace = false) => {
     const nextUrl = new URL(next, window.location.origin);
-    if (`${window.location.pathname}${window.location.search}` !== `${nextUrl.pathname}${nextUrl.search}`)
+    if (
+      `${window.location.pathname}${window.location.search}` !==
+      `${nextUrl.pathname}${nextUrl.search}`
+    )
       window.history[replace ? "replaceState" : "pushState"](null, "", next);
     setPath(nextUrl.pathname);
   }, []);
+
   const restore = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       const restored = await authApi.me();
       setSession(restored);
-      setCarrierMode(await authApi.mode().then((mode) => mode.enabled).catch(() => false));
+      setCarrierMode(
+        await authApi
+          .mode()
+          .then((mode) => mode.enabled)
+          .catch(() => false),
+      );
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 401))
         setError(
-          err instanceof Error ? err.message : "Không thể kết nối đến máy chủ.",
+          err instanceof Error
+            ? err.message
+            : "Không thể kết nối đến máy chủ vận hành.",
         );
     } finally {
       setLoading(false);
     }
   }, []);
+
   useEffect(() => {
     void restore();
   }, [restore]);
+
   useEffect(() => {
     const onExpired = () => {
       setSession(null);
@@ -615,6 +709,7 @@ export function App() {
     return () =>
       window.removeEventListener("fulfillops:session-expired", onExpired);
   }, []);
+
   useEffect(() => {
     if (loading) return;
     const syncRoute = () => {
@@ -627,6 +722,7 @@ export function App() {
     window.addEventListener("popstate", syncRoute);
     return () => window.removeEventListener("popstate", syncRoute);
   }, [loading, session, navigate]);
+
   useEffect(() => {
     if (!session) return;
     const remaining = Date.parse(session.session_expires_at) - Date.now();
@@ -639,13 +735,14 @@ export function App() {
     );
     return () => window.clearTimeout(timeout);
   }, [session]);
+
   async function logout() {
     setLogoutBusy(true);
     setError("");
     try {
       await authApi.logout();
       setSession(null);
-      setNotice("Bạn đã đăng xuất.");
+      setNotice("Bạn đã đăng xuất khỏi hệ thống.");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setSession(null);
@@ -656,12 +753,14 @@ export function App() {
       setLogoutBusy(false);
     }
   }
+
   if (loading)
     return (
       <main className="status-screen" role="status">
         <span className="spinner" /> Đang kiểm tra phiên làm việc…
       </main>
     );
+
   if (error && !session)
     return (
       <main className="status-screen">
@@ -670,11 +769,12 @@ export function App() {
           <h1>Chưa thể kết nối</h1>
           <p>{error}</p>
           <button className="primary-button" onClick={() => void restore()}>
-            Thử lại <span>↻</span>
+            Thử lại <span aria-hidden="true">↻</span>
           </button>
         </div>
       </main>
     );
+
   return session ? (
     <Workspace
       session={session}
@@ -690,7 +790,10 @@ export function App() {
       onLogin={(value) => {
         setNotice("");
         setSession(value);
-        void authApi.mode().then((mode) => setCarrierMode(mode.enabled)).catch(() => setCarrierMode(false));
+        void authApi
+          .mode()
+          .then((mode) => setCarrierMode(mode.enabled))
+          .catch(() => setCarrierMode(false));
       }}
       notice={notice}
     />

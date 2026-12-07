@@ -1,9 +1,12 @@
 import React, { useState, type FormEvent } from "react";
+import { StatusBadge } from "../../shared/ui/ops-ui";
 import {
   CsvImportApiError,
+  ORDER_STATUS_LABELS,
   ordersApi,
   type CsvErrorDetailItem,
   type CsvImportSuccess,
+  type OrderStatus,
 } from "./orders-api";
 
 const SAMPLE_CSV_CONTENT = [
@@ -48,7 +51,7 @@ export function OrderCsvImportPage({
 
     if (!selectedFile) {
       setErrorCode("CSV_FILE_REQUIRED");
-      setErrorHeader("Vui lòng chọn một file CSV trước khi tải lên.");
+      setErrorHeader("Vui lòng chọn tệp CSV danh sách đơn hàng trước khi tải lên.");
       return;
     }
 
@@ -65,7 +68,7 @@ export function OrderCsvImportPage({
       } else {
         setErrorCode("ERROR");
         setErrorHeader(
-          err instanceof Error ? err.message : "Không thể nhập file CSV.",
+          err instanceof Error ? err.message : "Không thể nhập tệp CSV.",
         );
       }
     } finally {
@@ -77,27 +80,27 @@ export function OrderCsvImportPage({
     <div className="csv-import-workspace">
       <div className="content-head">
         <div>
-          <div className="eyebrow pink">
-            <span className="dot" /> NHẬP ĐƠN HÀNG TỪ CSV · WBS 1.8
+          <div className="eyebrow">
+            <span className="dot" /> TIẾP NHẬN ĐƠN HÀNG LOẠT
           </div>
-          <h1>Nhập đơn bằng một file CSV</h1>
+          <h1>Nhập đơn hàng từ tệp CSV</h1>
           <p>
-            Kiểm tra toàn bộ file trước khi ghi. File hợp lệ sẽ tạo các đơn hàng
-            nháp (<strong>DRAFT</strong>) trong một transaction và cần Điều phối
-            viên kiểm tra, xác nhận sau khi nhập.
+            Hệ thống kiểm tra tính hợp lệ của toàn bộ tệp trước khi ghi nhận.
+            Tệp hợp lệ sẽ tạo đồng loạt các đơn hàng nháp để điều phối viên rà
+            soát tồn kho và xác nhận.
           </p>
         </div>
-        <div style={{ display: "flex", gap: "10px" }}>
+        <div className="content-head__actions">
           <button
             type="button"
-            className="logout-button"
+            className="secondary-button"
             onClick={downloadSampleCsv}
           >
-            ↓ Tải CSV mẫu (5 cột)
+            ↓ Tải tệp CSV mẫu (5 cột)
           </button>
           <button
             type="button"
-            className="logout-button"
+            className="secondary-button"
             onClick={() => onNavigateOrders()}
           >
             ← Sang danh sách đơn hàng
@@ -105,146 +108,151 @@ export function OrderCsvImportPage({
         </div>
       </div>
 
-      <section
-        className="feature-card"
-        style={{ minHeight: "auto", padding: "24px", marginBottom: "24px" }}
-      >
-        <h2 style={{ marginTop: 0, fontSize: "18px" }}>
-          Quy ước định dạng một file CSV
-        </h2>
-        <p>File mẫu dùng mã sản phẩm demo; hãy thay bằng mã đang hoạt động và mã đơn chưa tồn tại trong hệ thống của bạn.</p>
-        <p style={{ fontSize: "13px", lineHeight: 1.6 }}>
-          Header bắt buộc gồm đúng 5 tên cột (được phép đổi thứ tự nhưng không
-          được thiếu, trùng hoặc thừa cột lạ):{" "}
-          <code>
-            order_code,recipient_name,delivery_address,product_code,quantity
-          </code>
-          . Mã hóa UTF-8 (chấp nhận BOM), tối đa 5 MiB và 5.000 bản ghi dữ liệu
-          logic. Nếu có bất kỳ dòng nào lỗi, hệ thống không tạo đơn nào và trả
-          về tối đa 100 lỗi đầu tiên.
-        </p>
+      <section className="ops-card">
+        <div className="ops-card__header">
+          <div>
+            <h2>Biểu mẫu & tải tệp đơn hàng</h2>
+            <p className="ops-card__desc">
+              Hỗ trợ tệp UTF-8 tối đa 5 MiB (5.000 dòng). Nếu có bất kỳ dòng nào
+              sai quy cách, toàn bộ lô nhập sẽ dừng lại để bạn chỉnh sửa.
+            </p>
+          </div>
+        </div>
 
         <form onSubmit={(e) => void handleSubmit(e)}>
-          <div style={{ margin: "18px 0" }}>
-            <label
-              htmlFor="csv-file-input"
-              style={{
-                display: "block",
-                fontSize: "12px",
-                fontWeight: 700,
-                marginBottom: "8px",
-              }}
-            >
-              Chọn file CSV (.csv)
-            </label>
-            <input
-              id="csv-file-input"
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) =>
-                setSelectedFile(
-                  e.target.files && e.target.files.length > 0
-                    ? e.target.files[0]
-                    : null,
-                )
-              }
-            />
+          <div className="ops-card__body">
+            <div className="meta-grid">
+              <div>
+                <strong>Cấu trúc 5 cột bắt buộc</strong>
+                <code>
+                  order_code,recipient_name,delivery_address,product_code,quantity
+                </code>
+              </div>
+              <div>
+                <strong>Lưu ý mã dữ liệu</strong>
+                Thay mã sản phẩm trong tệp mẫu bằng mã đang kinh doanh và mã đơn
+                chưa tồn tại trên hệ thống.
+              </div>
+            </div>
+
+            <div className="ops-grid ops-grid--2">
+              <label htmlFor="csv-file-input">
+                Chọn file CSV (.csv)
+                <input
+                  id="csv-file-input"
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(e) =>
+                    setSelectedFile(
+                      e.target.files && e.target.files.length > 0
+                        ? e.target.files[0]
+                        : null,
+                    )
+                  }
+                />
+              </label>
+            </div>
           </div>
 
-          <button
-            type="submit"
-            className="primary-button"
-            disabled={busy}
-            style={{ maxWidth: "260px", marginTop: "10px" }}
-          >
-            {busy ? "Đang kiểm tra & nhập…" : "Nhập đơn nháp từ CSV"}{" "}
-            <span>⇧</span>
-          </button>
+          <div className="ops-card__footer">
+            <span className="ops-card__desc">
+              {selectedFile
+                ? `Đã chọn tệp: ${selectedFile.name}`
+                : "Chưa có tệp nào được chọn"}
+            </span>
+            <div className="ops-card__footer-end">
+              <button
+                type="submit"
+                className="primary-button compact"
+                disabled={busy}
+              >
+                {busy ? "Đang kiểm tra & nhập…" : "Nhập đơn nháp từ CSV"}
+              </button>
+            </div>
+          </div>
         </form>
       </section>
 
       {result && (
-        <section
-          className="notice"
-          role="status"
-          style={{ padding: "18px 20px" }}
-        >
-          <h3 style={{ margin: "0 0 8px" }}>Nhập CSV thành công!</h3>
-          <p style={{ margin: "0 0 12px" }}>
-            Đã tạo <strong>{result.created_order_count}</strong> đơn hàng và{" "}
-            <strong>{result.created_item_count}</strong> dòng sản phẩm ở trạng
-            thái <strong>{result.status}</strong>. Vui lòng chuyển sang danh
-            sách đơn hàng để kiểm tra khả năng đáp ứng và xác nhận đơn.
-          </p>
-          {result.import_batch_id && (
-            <p style={{ margin: "0 0 12px" }}>
-              Mã lô nhập: <strong>{result.import_batch_id}</strong>
+        <section className="ops-card" role="status">
+          <div className="ops-card__header">
+            <div>
+              <h2>Nhập CSV thành công</h2>
+              <p className="ops-card__desc">
+                Các đơn hàng vừa nhập đã sẵn sàng để kiểm tra khả năng đáp ứng
+                kho và xác nhận.
+              </p>
+            </div>
+            <StatusBadge
+              status={result.status}
+              label={
+                ORDER_STATUS_LABELS[result.status as OrderStatus] ?? "Nháp"
+              }
+            />
+          </div>
+          <div className="ops-card__body">
+            <p style={{ margin: 0, fontSize: "13.5px" }}>
+              Đã khởi tạo <strong>{result.created_order_count}</strong> đơn hàng
+              với tổng cộng <strong>{result.created_item_count}</strong> dòng
+              hàng ở trạng thái{" "}
+              <strong>
+                {ORDER_STATUS_LABELS[result.status as OrderStatus] ?? "Nháp"}
+              </strong>
+              .
             </p>
-          )}
-          <button
-            type="button"
-            className="logout-button"
-            onClick={() => onNavigateOrders(result.import_batch_id)}
-          >
-            Xem các đơn nháp vừa tạo →
-          </button>
+            {result.import_batch_id && (
+              <p style={{ margin: 0, fontSize: "13px" }}>
+                Mã lô nhập: <strong className="code-tag">{result.import_batch_id}</strong>
+              </p>
+            )}
+          </div>
+          <div className="ops-card__footer">
+            <div className="ops-card__footer-end">
+              <button
+                type="button"
+                className="primary-button compact"
+                onClick={() => onNavigateOrders(result.import_batch_id)}
+              >
+                Xem các đơn nháp vừa tạo →
+              </button>
+            </div>
+          </div>
         </section>
       )}
 
       {errorHeader && (
-        <section
-          className="form-error"
-          role="alert"
-          style={{ padding: "18px 20px" }}
-        >
+        <section className="form-error" role="alert">
           <h3 style={{ margin: "0 0 6px" }}>
-            Không có đơn nào được nhập ({errorCode})
+            Chưa có đơn hàng nào được ghi nhận ({errorCode})
           </h3>
           <p style={{ margin: "0 0 12px" }}>{errorHeader}</p>
 
           {hasMoreErrors && (
             <p style={{ fontWeight: 700, margin: "0 0 10px" }}>
-              Danh sách dưới đây hiển thị 100 lỗi đầu tiên; file vẫn còn các lỗi
-              khác cần kiểm tra thêm.
+              Bảng dưới đây liệt kê 100 dòng lỗi đầu tiên; vui lòng rà soát thêm
+              các dòng còn lại trong tệp.
             </p>
           )}
 
           {errorDetails.length > 0 && (
-            <div style={{ overflowX: "auto" }}>
-              <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  fontSize: "12px",
-                  background: "#fff",
-                }}
-              >
+            <div className="table-scroll">
+              <table className="management-table">
                 <thead>
-                  <tr
-                    style={{
-                      borderBottom: "1px solid #efc7d4",
-                      textAlign: "left",
-                    }}
-                  >
-                    <th style={{ padding: "8px" }}>
-                      Dòng vật lý bắt đầu (row)
-                    </th>
-                    <th style={{ padding: "8px" }}>Cột / Trường (field)</th>
-                    <th style={{ padding: "8px" }}>Mã lý do lỗi (reason)</th>
+                  <tr>
+                    <th scope="col">Dòng trên tệp</th>
+                    <th scope="col">Cột dữ liệu</th>
+                    <th scope="col">Chi tiết lỗi</th>
                   </tr>
                 </thead>
                 <tbody>
                   {errorDetails.map((item, idx) => (
-                    <tr
-                      key={idx}
-                      style={{ borderBottom: "1px solid #f7dce3" }}
-                    >
-                      <td style={{ padding: "8px", fontWeight: 700 }}>
-                        {item.row ?? "—"}
+                    <tr key={idx}>
+                      <td>
+                        <strong>{item.row ?? "—"}</strong>
                       </td>
-                      <td style={{ padding: "8px" }}>{item.field ?? "—"}</td>
-                      <td style={{ padding: "8px", fontFamily: "monospace" }}>
-                        {item.reason ?? "—"}
+                      <td>{item.field ?? "—"}</td>
+                      <td>
+                        <code className="code-tag">{item.reason ?? "—"}</code>
                       </td>
                     </tr>
                   ))}

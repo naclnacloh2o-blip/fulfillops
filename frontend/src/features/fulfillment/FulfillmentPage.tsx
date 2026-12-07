@@ -8,6 +8,7 @@ import {
   type OrderListItem,
 } from "../orders/orders-api";
 import { ApiError } from "../../shared/api/client";
+import { EmptyState, StatusBadge } from "../../shared/ui/ops-ui";
 import {
   fulfillmentApi,
   type AllocationPlanLine,
@@ -50,11 +51,12 @@ function AllocationSummary({
           <strong>
             {allocation.warehouse_code} · {allocation.warehouse_name}
           </strong>
-          <small>{allocation.order_code}</small>
+          <small>Mã đơn: {allocation.order_code}</small>
         </div>
-        <span className="role-pill">
-          {taskLabels[allocation.task.status] ?? allocation.task.status}
-        </span>
+        <StatusBadge
+          status={allocation.task.status}
+          label={taskLabels[allocation.task.status] ?? allocation.task.status}
+        />
       </header>
       <ul>
         {allocation.items.map((item) => (
@@ -204,7 +206,7 @@ export function FulfillmentPage({
             : detail.items;
           const initial = targets.map((item, index) => {
             const targetQuantity = replacementReady
-              ? item.delivery_progress?.replacement_quantity ?? 0
+              ? (item.delivery_progress?.replacement_quantity ?? 0)
               : item.quantity;
             const suitable = availabilityResponse.warehouses.find((warehouse) =>
               warehouse.items.some(
@@ -254,10 +256,10 @@ export function FulfillmentPage({
         !Number.isInteger(quantity) ||
         quantity <= 0
       )
-        return "Mỗi dòng phải có mặt hàng, kho và số lượng nguyên dương.";
+        return "Mỗi dòng phân bổ cần chọn mặt hàng, kho xuất và số lượng nguyên dương.";
       const pair = `${line.orderItemId}:${line.warehouseId}`;
       if (pairs.has(pair))
-        return "Không được lặp cùng mặt hàng và kho trong phương án.";
+        return "Không được lặp cùng một mặt hàng tại cùng một điểm kho.";
       pairs.add(pair);
       totals.set(
         line.orderItemId,
@@ -266,10 +268,10 @@ export function FulfillmentPage({
     }
     for (const item of order.items) {
       const targetQuantity = replacementReady
-        ? item.delivery_progress?.replacement_quantity ?? 0
+        ? (item.delivery_progress?.replacement_quantity ?? 0)
         : item.quantity;
       if ((totals.get(item.id) ?? 0) !== targetQuantity)
-        return `Tổng phân bổ ${item.product_code_snapshot} phải bằng ${targetQuantity}.`;
+        return `Tổng số lượng phân bổ của ${item.product_code_snapshot} phải khớp ${targetQuantity}.`;
     }
     return "";
   }, [allocations.length, draftLines, order]);
@@ -293,9 +295,9 @@ export function FulfillmentPage({
         if ("recipient_name" in refreshed)
           setOrder(refreshed as CoordinatorOrderDetail);
       }
-      setNotice("Đã duyệt phương án và giữ tồn kho nguyên tử.");
+      setNotice("Đã duyệt phương án phân bổ và giữ hàng tại kho.");
     } catch (err) {
-      setError(errorText(err, "Không thể duyệt phương án."));
+      setError(errorText(err, "Không thể duyệt phương án phân bổ."));
     } finally {
       setBusy(false);
     }
@@ -337,9 +339,9 @@ export function FulfillmentPage({
       setStaff((items) =>
         items.map((item) => (item.id === updated.id ? updated : item)),
       );
-      setNotice("Đã cập nhật kho làm việc của nhân viên.");
+      setNotice("Đã cập nhật kho làm việc của nhân sự.");
     } catch (err) {
-      setError(errorText(err, "Không thể gán kho cho nhân viên."));
+      setError(errorText(err, "Không thể gán kho làm việc."));
     } finally {
       setBusy(false);
     }
@@ -361,8 +363,8 @@ export function FulfillmentPage({
     ) {
       setError(
         action === "assign"
-          ? "Hãy chọn nhân viên phụ trách."
-          : "Hãy nhập lý do cụ thể.",
+          ? "Hãy chọn nhân sự phụ trách nhiệm vụ."
+          : "Hãy ghi rõ nguyên nhân hoặc hướng xử lý.",
       );
       return;
     }
@@ -378,7 +380,7 @@ export function FulfillmentPage({
         items.map((item) => (item.id === updated.id ? updated : item)),
       );
       setTaskReason((values) => ({ ...values, [allocation.task.id]: "" }));
-      setNotice("Đã cập nhật trạng thái nhiệm vụ.");
+      setNotice("Đã cập nhật trạng thái nhiệm vụ kho.");
     } catch (err) {
       setError(errorText(err, "Không thể cập nhật nhiệm vụ."));
     } finally {
@@ -390,19 +392,28 @@ export function FulfillmentPage({
     const task = allocation.task;
     const assignee = taskAssignee[task.id];
     const reason = taskReason[task.id]?.trim();
-    if (!task.version || !assignee || assignee === task.assignee_id || !reason) {
-      setError("Hãy chọn nhân viên khác trong kho và nhập lý do bàn giao.");
+    if (
+      !task.version ||
+      !assignee ||
+      assignee === task.assignee_id ||
+      !reason
+    ) {
+      setError("Hãy chọn nhân sự tiếp nhận khác trong cùng kho và ghi lý do.");
       return;
     }
     setBusy(true);
     setError("");
     try {
       await fulfillmentApi.reassignTask(task.id, {
-        expected_version: task.version, assignee_id: assignee, reason,
+        expected_version: task.version,
+        assignee_id: assignee,
+        reason,
       });
-      setAllocations((await fulfillmentApi.list(selectedOrderId || undefined)).items);
+      setAllocations(
+        (await fulfillmentApi.list(selectedOrderId || undefined)).items,
+      );
       setTaskReason((values) => ({ ...values, [task.id]: "" }));
-      setNotice("Đã bàn giao nhiệm vụ và giữ nguyên lượng giữ hàng.");
+      setNotice("Đã chuyển giao nhiệm vụ và giữ nguyên lượng hàng đã giữ.");
     } catch (err) {
       setError(errorText(err, "Không thể bàn giao nhiệm vụ."));
     } finally {
@@ -424,8 +435,8 @@ export function FulfillmentPage({
 
   if (loading && (!coordinator || !selectedOrderId))
     return (
-      <section className="management-card" role="status">
-        Đang tải khu xử lý kho…
+      <section className="ops-card" role="status">
+        Đang tải phân hệ tác nghiệp kho…
       </section>
     );
 
@@ -433,15 +444,18 @@ export function FulfillmentPage({
     <section className="management-page" aria-labelledby="fulfillment-title">
       <div className="content-head">
         <div>
-          <span className="eyebrow pink">SPRINT 02 · KHO</span>
+          <span className="eyebrow">
+            <span className="dot" /> ĐIỀU PHỐI & TÁC NGHIỆP KHO
+          </span>
           <h1 id="fulfillment-title">Phân bổ & thực hiện đơn</h1>
           <p>
             {coordinator
-              ? "Duyệt giữ hàng, phân công và theo dõi xử lý tại kho."
-              : "Xử lý các nhiệm vụ được giao tại kho của bạn."}
+              ? "Chia đơn hàng về các điểm kho đủ tồn khả dụng, giữ hàng đồng bộ và phân công thực hiện."
+              : "Tiếp nhận phiếu soạn hàng, kiểm đếm thực tế và xác nhận xuất lô tại điểm kho phụ trách."}
           </p>
         </div>
       </div>
+
       {error && (
         <div className="form-error" role="alert">
           {error}
@@ -455,13 +469,23 @@ export function FulfillmentPage({
 
       {coordinator && (
         <>
-          <section className="management-card">
-            <h2>1. Chọn đơn đã xác nhận</h2>
-            <div className="management-toolbar">
+          <section className="ops-card">
+            <div className="ops-card__header">
+              <div>
+                <h2>1. Chọn đơn hàng đã xác nhận</h2>
+                <p className="ops-card__desc">
+                  Tra cứu các đơn đã xác nhận để lập phương án chia kho giữ
+                  hàng hoặc theo dõi tiến độ soạn.
+                </p>
+              </div>
+            </div>
+
+            <div className="ops-grid">
               <label>
                 Tìm theo mã đơn
                 <input
                   aria-label="Tìm đơn đã xác nhận"
+                  placeholder="Nhập mã đơn cần tìm…"
                   value={orderSearch}
                   onChange={(event) => setOrderSearch(event.target.value)}
                   onKeyDown={(event) => {
@@ -472,16 +496,18 @@ export function FulfillmentPage({
                   }}
                 />
               </label>
-              <button
-                className="primary-button compact"
-                type="button"
-                disabled={busy}
-                onClick={() => void searchConfirmedOrders()}
-              >
-                Tìm đơn
-              </button>
+              <div>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void searchConfirmedOrders()}
+                >
+                  Tìm đơn
+                </button>
+              </div>
               <label>
-                Đơn hàng
+                Đơn hàng đang chọn
                 <select
                   aria-label="Đơn hàng đã xác nhận"
                   value={selectedOrderId}
@@ -496,197 +522,265 @@ export function FulfillmentPage({
                 </select>
               </label>
             </div>
+
             {orders.length === 0 && (
-              <p>Không có đơn CONFIRMED đang chờ xử lý.</p>
+              <EmptyState
+                compact
+                title="Chưa có đơn hàng đã xác nhận chờ xử lý"
+                description="Hãy xác nhận đơn hàng mới ở phân hệ Đơn hàng trước khi phân bổ kho."
+              />
             )}
           </section>
 
-          {order && (allocations.length === 0 || order.items.some((item) => (item.delivery_progress?.replacement_quantity ?? 0) > 0)) && (
-            <section className="management-card">
-              <h2>2. {allocations.length > 0 ? "Phân bổ lại sau thu hồi" : "Lập phương án phân bổ"}</h2>
-              {allocations.length > 0 && <p className="field-hint">Chỉ phân bổ phần đã đối soát xong và được đánh dấu có thể phân bổ lại.</p>}
-              {availability && (
-                <div className="table-scroll">
-                  <table className="management-table">
-                    <thead>
-                      <tr>
-                        <th>Kho</th>
-                        {order.items.map((item) => (
-                          <th key={item.id}>{item.product_code_snapshot}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {availability.warehouses.map((warehouse) => (
-                        <tr key={warehouse.warehouse_id}>
-                          <td>
-                            {warehouse.warehouse_code} ·{" "}
-                            {warehouse.warehouse_name}
-                          </td>
-                          {order.items.map((item) => {
-                            const stock = warehouse.items.find(
-                              (candidate) =>
-                                candidate.product_code ===
-                                item.product_code_snapshot,
-                            );
-                            return (
-                              <td key={item.id}>
-                                {stock?.available_quantity ?? "Chưa khai báo"} /
-                                cần {allocations.length > 0 ? (item.delivery_progress?.replacement_quantity ?? 0) : item.quantity}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+          {order &&
+            (allocations.length === 0 ||
+              order.items.some(
+                (item) => (item.delivery_progress?.replacement_quantity ?? 0) > 0,
+              )) && (
+              <section className="ops-card">
+                <div className="ops-card__header">
+                  <div>
+                    <h2>
+                      2.{" "}
+                      {allocations.length > 0
+                        ? "Phân bổ lại sau thu hồi"
+                        : "Lập phương án phân bổ"}
+                    </h2>
+                    <p className="ops-card__desc">
+                      {allocations.length > 0
+                        ? "Chỉ phân bổ phần số lượng đã đối soát thu hồi xong và đủ điều kiện xuất bù."
+                        : "Đối chiếu tồn khả dụng từng kho và chia dòng hàng sao cho tổng khớp số lượng đặt."}
+                    </p>
+                  </div>
                 </div>
-              )}
-              <div className="table-scroll">
-                <table className="management-table">
-                  <thead>
-                    <tr>
-                      <th>Mặt hàng</th>
-                      <th>Kho</th>
-                      <th>Số lượng</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {draftLines.map((line) => (
-                      <tr key={line.key}>
-                        <td>
-                          <select
-                            aria-label={`Mặt hàng dòng ${line.key}`}
-                            value={line.orderItemId}
-                            onChange={(event) =>
-                              updateDraft(
-                                line.key,
-                                "orderItemId",
-                                event.target.value,
-                              )
-                            }
-                          >
-                            {order.items.filter((item) => allocations.length === 0 || (item.delivery_progress?.replacement_quantity ?? 0) > 0).map((item) => (
-                              <option key={item.id} value={item.id}>
-                                {item.product_code_snapshot} ·{" "}
-                                {item.product_name_snapshot}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
-                          <select
-                            aria-label={`Kho dòng ${line.key}`}
-                            value={line.warehouseId}
-                            onChange={(event) =>
-                              updateDraft(
-                                line.key,
-                                "warehouseId",
-                                event.target.value,
-                              )
-                            }
-                          >
-                            {warehouses.map((warehouse) => (
-                              <option key={warehouse.id} value={warehouse.id}>
-                                {warehouse.warehouse_code} · {warehouse.name}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
-                          <input
-                            aria-label={`Số lượng dòng ${line.key}`}
-                            type="number"
-                            min="1"
-                            step="1"
-                            value={line.quantity}
-                            onChange={(event) =>
-                              updateDraft(
-                                line.key,
-                                "quantity",
-                                event.target.value,
-                              )
-                            }
-                          />
-                        </td>
-                        <td>
-                          <button
-                            className="text-button danger"
-                            type="button"
-                            onClick={() =>
-                              setDraftLines((lines) =>
-                                lines.filter((item) => item.key !== line.key),
-                              )
-                            }
-                          >
-                            Xóa dòng
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="fulfillment-actions">
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => {
-                    const item = order.items.find(
-                      (candidate) =>
-                        allocations.length === 0 ||
-                        (candidate.delivery_progress?.replacement_quantity ?? 0) > 0,
-                    );
-                    setDraftLines((lines) => [
-                      ...lines,
-                      {
-                        key: nextKey,
-                        orderItemId: item?.id ?? "",
-                        warehouseId: warehouses[0]?.id ?? "",
-                        quantity: "1",
-                      },
-                    ]);
-                    setNextKey((key) => key + 1);
-                  }}
-                >
-                  + Thêm dòng chia kho
-                </button>
-                <button
-                  className="primary-button compact"
-                  type="button"
-                  disabled={
-                    busy || Boolean(planError) || draftLines.length === 0
-                  }
-                  onClick={() => void approvePlan()}
-                >
-                  Duyệt & giữ hàng
-                </button>
-              </div>
-              {planError && (
-                <p className="field-hint" role="status">
-                  {planError}
-                </p>
-              )}
-            </section>
-          )}
 
-          <section className="management-card">
-            <h2>Nhân viên kho</h2>
+                <div className="ops-card__body">
+                  {availability && (
+                    <div className="table-scroll">
+                      <table className="management-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Điểm kho</th>
+                            {order.items.map((item) => (
+                              <th scope="col" key={item.id}>
+                                {item.product_code_snapshot}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {availability.warehouses.map((warehouse) => (
+                            <tr key={warehouse.warehouse_id}>
+                              <td>
+                                <strong>{warehouse.warehouse_code}</strong> ·{" "}
+                                {warehouse.warehouse_name}
+                              </td>
+                              {order.items.map((item) => {
+                                const stock = warehouse.items.find(
+                                  (candidate) =>
+                                    candidate.product_code ===
+                                    item.product_code_snapshot,
+                                );
+                                return (
+                                  <td key={item.id}>
+                                    Khả dụng{" "}
+                                    <strong>
+                                      {stock?.available_quantity ??
+                                        "Chưa khai báo"}
+                                    </strong>{" "}
+                                    / cần{" "}
+                                    {allocations.length > 0
+                                      ? (item.delivery_progress
+                                          ?.replacement_quantity ?? 0)
+                                      : item.quantity}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <div className="table-scroll">
+                    <table className="management-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Mặt hàng</th>
+                          <th scope="col">Kho xuất</th>
+                          <th scope="col">Số lượng giữ</th>
+                          <th scope="col" className="num-col">
+                            Thao tác
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {draftLines.map((line) => (
+                          <tr key={line.key}>
+                            <td>
+                              <select
+                                aria-label={`Mặt hàng dòng ${line.key}`}
+                                value={line.orderItemId}
+                                onChange={(event) =>
+                                  updateDraft(
+                                    line.key,
+                                    "orderItemId",
+                                    event.target.value,
+                                  )
+                                }
+                              >
+                                {order.items
+                                  .filter(
+                                    (item) =>
+                                      allocations.length === 0 ||
+                                      (item.delivery_progress
+                                        ?.replacement_quantity ?? 0) > 0,
+                                  )
+                                  .map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                      {item.product_code_snapshot} ·{" "}
+                                      {item.product_name_snapshot}
+                                    </option>
+                                  ))}
+                              </select>
+                            </td>
+                            <td>
+                              <select
+                                aria-label={`Kho dòng ${line.key}`}
+                                value={line.warehouseId}
+                                onChange={(event) =>
+                                  updateDraft(
+                                    line.key,
+                                    "warehouseId",
+                                    event.target.value,
+                                  )
+                                }
+                              >
+                                {warehouses.map((warehouse) => (
+                                  <option
+                                    key={warehouse.id}
+                                    value={warehouse.id}
+                                  >
+                                    {warehouse.warehouse_code} ·{" "}
+                                    {warehouse.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td>
+                              <input
+                                aria-label={`Số lượng dòng ${line.key}`}
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={line.quantity}
+                                onChange={(event) =>
+                                  updateDraft(
+                                    line.key,
+                                    "quantity",
+                                    event.target.value,
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="num-col">
+                              <button
+                                className="text-button danger"
+                                type="button"
+                                onClick={() =>
+                                  setDraftLines((lines) =>
+                                    lines.filter(
+                                      (item) => item.key !== line.key,
+                                    ),
+                                  )
+                                }
+                              >
+                                Xóa dòng
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {planError && (
+                    <p className="field-hint danger-text" role="status">
+                      {planError}
+                    </p>
+                  )}
+                </div>
+
+                <div className="ops-card__footer">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => {
+                      const item = order.items.find(
+                        (candidate) =>
+                          allocations.length === 0 ||
+                          (candidate.delivery_progress?.replacement_quantity ??
+                            0) > 0,
+                      );
+                      setDraftLines((lines) => [
+                        ...lines,
+                        {
+                          key: nextKey,
+                          orderItemId: item?.id ?? "",
+                          warehouseId: warehouses[0]?.id ?? "",
+                          quantity: "1",
+                        },
+                      ]);
+                      setNextKey((key) => key + 1);
+                    }}
+                  >
+                    + Thêm dòng chia kho
+                  </button>
+                  <div className="ops-card__footer-end">
+                    <button
+                      className="primary-button compact"
+                      type="button"
+                      disabled={
+                        busy || Boolean(planError) || draftLines.length === 0
+                      }
+                      onClick={() => void approvePlan()}
+                    >
+                      Duyệt & giữ hàng
+                    </button>
+                  </div>
+                </div>
+              </section>
+            )}
+
+          <section className="ops-card">
+            <div className="ops-card__header">
+              <div>
+                <h2>Nhân viên kho</h2>
+                <p className="ops-card__desc">
+                  Gán điểm kho trực thuộc cho từng nhân sự để phân công phiếu
+                  soạn hàng chính xác.
+                </p>
+              </div>
+            </div>
             <div className="table-scroll">
               <table className="management-table">
                 <thead>
                   <tr>
-                    <th>Nhân viên</th>
-                    <th>Email</th>
-                    <th>Kho làm việc</th>
-                    <th></th>
+                    <th scope="col">Họ và tên</th>
+                    <th scope="col">Email công việc</th>
+                    <th scope="col">Kho làm việc</th>
+                    <th scope="col" className="num-col">
+                      Thao tác
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {staff.map((person) => (
                     <tr key={person.id}>
-                      <td>{person.full_name}</td>
+                      <td>
+                        <strong>{person.full_name}</strong>
+                      </td>
                       <td>{person.email}</td>
                       <td>
                         <select
@@ -699,7 +793,7 @@ export function FulfillmentPage({
                             }))
                           }
                         >
-                          <option value="">Chưa gán</option>
+                          <option value="">Chưa gán kho</option>
                           {warehouses.map((warehouse) => (
                             <option key={warehouse.id} value={warehouse.id}>
                               {warehouse.warehouse_code} · {warehouse.name}
@@ -707,9 +801,9 @@ export function FulfillmentPage({
                           ))}
                         </select>
                       </td>
-                      <td>
+                      <td className="num-col">
                         <button
-                          className="text-button"
+                          className="secondary-button"
                           type="button"
                           disabled={busy || !staffWarehouse[person.id]}
                           onClick={() => void saveStaffWarehouse(person.id)}
@@ -726,19 +820,35 @@ export function FulfillmentPage({
         </>
       )}
 
-      <section className="management-card">
-        <h2>{coordinator ? "3. Lô phân bổ & nhiệm vụ" : "Nhiệm vụ của tôi"}</h2>
+      <section className="ops-card">
+        <div className="ops-card__header">
+          <div>
+            <h2>
+              {coordinator ? "3. Lô phân bổ & nhiệm vụ" : "Nhiệm vụ của tôi"}
+            </h2>
+            <p className="ops-card__desc">
+              {coordinator
+                ? "Phân công người phụ trách hoặc xử lý mở lại phiếu soạn hàng khi có sai lệch."
+                : "Thực hiện tuần tự: Bắt đầu soạn → Đánh dấu sẵn sàng → Xuất hàng."}
+            </p>
+          </div>
+        </div>
+
         {allocations.length === 0 ? (
-          <p>Chưa có nhiệm vụ phù hợp.</p>
+          <EmptyState
+            title="Chưa có nhiệm vụ phù hợp"
+            description="Các lô hàng được phân bổ về kho sẽ xuất hiện tại danh sách này."
+          />
         ) : (
           allocations.map((allocation) => (
             <div key={allocation.id} className="fulfillment-task">
               <AllocationSummary allocation={allocation} />
               {coordinator ? (
-                <div className="management-form">
+                <div style={{ marginTop: "14px", display: "grid", gap: "12px" }}>
                   {(allocation.task.status === "PENDING" ||
-                    (!carrierMode && allocation.task.status === "ASSIGNED")) && (
-                    <>
+                    (!carrierMode &&
+                      allocation.task.status === "ASSIGNED")) && (
+                    <div className="ops-grid ops-grid--2">
                       <label>
                         Người phụ trách
                         <select
@@ -751,7 +861,7 @@ export function FulfillmentPage({
                             }))
                           }
                         >
-                          <option value="">Chọn nhân viên</option>
+                          <option value="">Chọn nhân sự tại kho</option>
                           {staff
                             .filter(
                               (person) =>
@@ -764,118 +874,197 @@ export function FulfillmentPage({
                             ))}
                         </select>
                       </label>
-                      <button
-                        className="primary-button compact"
-                        disabled={busy}
-                        type="button"
-                        onClick={() => void act(allocation, "assign")}
-                      >
-                        Phân công
-                      </button>
-                    </>
+                      <div>
+                        <button
+                          className="primary-button compact"
+                          disabled={busy}
+                          type="button"
+                          onClick={() => void act(allocation, "assign")}
+                        >
+                          Phân công
+                        </button>
+                      </div>
+                    </div>
                   )}
-                  {carrierMode && ["ASSIGNED", "IN_PROGRESS", "READY", "BLOCKED"].includes(allocation.task.status) && <>
-                    <label>Nhân viên tiếp quản<select
-                      aria-label={`Nhân viên tiếp quản ${allocation.warehouse_code}`}
-                      value={taskAssignee[allocation.task.id] ?? ""}
-                      onChange={(event) => setTaskAssignee({ ...taskAssignee, [allocation.task.id]: event.target.value })}
-                    >
-                      <option value="">Chọn nhân viên cùng kho</option>
-                      {staff.filter((person) => person.warehouse_id === allocation.warehouse_id && person.id !== allocation.task.assignee_id)
-                        .map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
-                    </select></label>
-                    <label>Lý do bàn giao<input maxLength={500} value={taskReason[allocation.task.id] ?? ""}
-                      onChange={(event) => setTaskReason({ ...taskReason, [allocation.task.id]: event.target.value })}
-                    /></label>
-                    <button className="primary-button compact" type="button" disabled={busy} onClick={() => void handoff(allocation)}>Bàn giao nhiệm vụ</button>
-                  </>}
+
+                  {carrierMode &&
+                    ["ASSIGNED", "IN_PROGRESS", "READY", "BLOCKED"].includes(
+                      allocation.task.status,
+                    ) && (
+                      <div className="ops-grid">
+                        <label>
+                          Nhân sự tiếp quản
+                          <select
+                            aria-label={`Nhân viên tiếp quản ${allocation.warehouse_code}`}
+                            value={taskAssignee[allocation.task.id] ?? ""}
+                            onChange={(event) =>
+                              setTaskAssignee({
+                                ...taskAssignee,
+                                [allocation.task.id]: event.target.value,
+                              })
+                            }
+                          >
+                            <option value="">Chọn nhân sự cùng kho</option>
+                            {staff
+                              .filter(
+                                (person) =>
+                                  person.warehouse_id ===
+                                    allocation.warehouse_id &&
+                                  person.id !== allocation.task.assignee_id,
+                              )
+                              .map((person) => (
+                                <option key={person.id} value={person.id}>
+                                  {person.full_name}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <label>
+                          Lý do bàn giao ca
+                          <input
+                            maxLength={500}
+                            placeholder="Ví dụ: Đổi ca trực tại kho"
+                            value={taskReason[allocation.task.id] ?? ""}
+                            onChange={(event) =>
+                              setTaskReason({
+                                ...taskReason,
+                                [allocation.task.id]: event.target.value,
+                              })
+                            }
+                          />
+                        </label>
+                        <div>
+                          <button
+                            className="secondary-button"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handoff(allocation)}
+                          >
+                            Bàn giao nhiệm vụ
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                   {allocation.task.status === "BLOCKED" && (
-                    <>
-                      <label>
-                        Lý do xử lý
-                        <input
-                          aria-label={`Lý do mở lại ${allocation.warehouse_code}`}
-                          value={taskReason[allocation.task.id] ?? ""}
-                          onChange={(event) =>
-                            setTaskReason((values) => ({
-                              ...values,
-                              [allocation.task.id]: event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-                      <button
-                        className="primary-button compact"
-                        disabled={busy}
-                        type="button"
-                        onClick={() => void act(allocation, "resume")}
-                      >
-                        Mở lại nhiệm vụ
-                      </button>
-                    </>
+                    <div className="exception-panel exception-panel--warning">
+                      <div className="exception-panel__head">
+                        <strong>Xử lý ngoại lệ · Mở lại nhiệm vụ bị chặn</strong>
+                        <p>
+                          Xác nhận đã kiểm tra thực tế tại kho để cho phép tiếp
+                          tục soạn lô hàng.
+                        </p>
+                      </div>
+                      <div className="ops-grid ops-grid--2">
+                        <label>
+                          Hướng xử lý / xác minh
+                          <input
+                            aria-label={`Lý do mở lại ${allocation.warehouse_code}`}
+                            placeholder="Ghi rõ biên bản hoặc kết quả kiểm tra lại"
+                            value={taskReason[allocation.task.id] ?? ""}
+                            onChange={(event) =>
+                              setTaskReason((values) => ({
+                                ...values,
+                                [allocation.task.id]: event.target.value,
+                              }))
+                            }
+                          />
+                        </label>
+                        <div className="exception-panel__actions">
+                          <button
+                            className="primary-button compact"
+                            disabled={busy}
+                            type="button"
+                            onClick={() => void act(allocation, "resume")}
+                          >
+                            Mở lại nhiệm vụ
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   )}
                 </div>
               ) : allocation.task.assignee_id === userId ? (
-                <div className="management-form">
-                  {allocation.task.status === "ASSIGNED" && (
-                    <button
-                      className="primary-button compact"
-                      disabled={busy}
-                      type="button"
-                      onClick={() => void act(allocation, "start")}
-                    >
-                      Bắt đầu soạn
-                    </button>
-                  )}
-                  {allocation.task.status === "IN_PROGRESS" && (
-                    <button
-                      className="primary-button compact"
-                      disabled={busy}
-                      type="button"
-                      onClick={() => void act(allocation, "ready")}
-                    >
-                      Đánh dấu sẵn sàng
-                    </button>
-                  )}
+                <div style={{ marginTop: "14px" }}>
+                  <div className="ops-card__footer" style={{ marginTop: 0 }}>
+                    <span className="ops-card__desc">
+                      Thao tác tiến độ soạn và đóng gói lô hàng
+                    </span>
+                    <div className="ops-card__footer-end">
+                      {allocation.task.status === "ASSIGNED" && (
+                        <button
+                          className="primary-button compact"
+                          disabled={busy}
+                          type="button"
+                          onClick={() => void act(allocation, "start")}
+                        >
+                          Bắt đầu soạn
+                        </button>
+                      )}
+                      {allocation.task.status === "IN_PROGRESS" && (
+                        <button
+                          className="primary-button compact"
+                          disabled={busy}
+                          type="button"
+                          onClick={() => void act(allocation, "ready")}
+                        >
+                          Đánh dấu sẵn sàng
+                        </button>
+                      )}
+                      {allocation.task.status === "READY" && (
+                        <button
+                          className="primary-button compact"
+                          disabled={busy}
+                          type="button"
+                          onClick={() => void act(allocation, "issue")}
+                        >
+                          Xuất hàng
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   {(allocation.task.status === "IN_PROGRESS" ||
                     allocation.task.status === "READY") && (
-                    <>
-                      <label>
-                        Lý do sai lệch
-                        <input
-                          aria-label={`Lý do sai lệch ${allocation.warehouse_code}`}
-                          value={taskReason[allocation.task.id] ?? ""}
-                          onChange={(event) =>
-                            setTaskReason((values) => ({
-                              ...values,
-                              [allocation.task.id]: event.target.value,
-                            }))
-                          }
-                        />
-                      </label>
-                      <button
-                        className="text-button danger"
-                        disabled={busy}
-                        type="button"
-                        onClick={() => void act(allocation, "report")}
-                      >
-                        Báo sai lệch
-                      </button>
-                    </>
-                  )}
-                  {allocation.task.status === "READY" && (
-                    <button
-                      className="primary-button compact"
-                      disabled={busy}
-                      type="button"
-                      onClick={() => void act(allocation, "issue")}
-                    >
-                      Xuất hàng
-                    </button>
+                    <div className="exception-panel">
+                      <div className="exception-panel__head">
+                        <strong>Cảnh báo ngoại lệ · Báo sai lệch kiểm đếm</strong>
+                        <p>
+                          Tạm dừng xuất lô và thông báo ngay cho bộ phận điều
+                          phối khi phát hiện thiếu hàng hoặc hư hỏng bao bì.
+                        </p>
+                      </div>
+                      <div className="ops-grid ops-grid--2">
+                        <label>
+                          Chi tiết sai lệch thực tế
+                          <input
+                            aria-label={`Lý do sai lệch ${allocation.warehouse_code}`}
+                            placeholder="Ví dụ: Thiếu số lượng hoặc rách thùng khi kiểm đếm"
+                            value={taskReason[allocation.task.id] ?? ""}
+                            onChange={(event) =>
+                              setTaskReason((values) => ({
+                                ...values,
+                                [allocation.task.id]: event.target.value,
+                              }))
+                            }
+                          />
+                        </label>
+                        <div className="exception-panel__actions">
+                          <button
+                            className="danger-button"
+                            disabled={busy}
+                            type="button"
+                            onClick={() => void act(allocation, "report")}
+                          >
+                            Báo sai lệch
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   )}
                 </div>
               ) : (
-                <p className="field-hint">
+                <p className="field-hint" style={{ marginTop: "10px" }}>
                   Nhiệm vụ này đang được giao cho nhân viên khác trong kho.
                 </p>
               )}

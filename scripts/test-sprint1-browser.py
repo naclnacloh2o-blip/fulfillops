@@ -52,7 +52,7 @@ def create_catalog_and_adjust_inventory(page):
     page.get_by_role("combobox", name=re.compile("Sản phẩm")).select_option(
         label=f"{SKU} · Sản phẩm kiểm thử UI"
     )
-    expect(page.get_by_text(re.compile("UNKNOWN"))).to_be_visible()
+    expect(page.get_by_text(re.compile("chưa ghi nhận tồn kho"))).to_be_visible()
     page.get_by_label("Số lượng tồn mới").fill("0")
     page.get_by_role("button", name="Cập nhật tồn kho").click()
     expect(page.get_by_text("Đã cập nhật tồn kho.")).to_be_visible()
@@ -76,7 +76,7 @@ def edit_manual_order(page):
     page.get_by_role("button", name=re.compile("Lưu đơn nháp")).click()
     expect(page.get_by_text(re.compile("Đã tạo đơn hàng nháp"))).to_be_visible()
     page.get_by_role("button", name=re.compile("Xác nhận đơn")).click()
-    expect(page.get_by_text(re.compile("Đã chuyển đơn hàng sang trạng thái CONFIRMED"))).to_be_visible()
+    expect(page.get_by_text(re.compile("Đã xác nhận đơn hàng"))).to_be_visible()
     page.get_by_role("button", name=re.compile("Sửa đơn")).click()
     changed_address = f"Địa chỉ hiệu chỉnh {RUN}"
     page.locator("#delivery-address-input").fill(changed_address)
@@ -101,10 +101,10 @@ def import_and_cancel_order(page):
     page.get_by_role("button", name=re.compile("Kiểm tra khả năng đáp ứng")).click()
     expect(page.get_by_text(re.compile(WAREHOUSE + ".*Kho kiểm thử UI"))).to_be_visible()
     page.get_by_role("button", name=re.compile("Xác nhận đơn")).click()
-    expect(page.get_by_text(re.compile("Đã chuyển đơn hàng sang trạng thái CONFIRMED"))).to_be_visible()
+    expect(page.get_by_text(re.compile("Đã xác nhận đơn hàng"))).to_be_visible()
     page.get_by_label("Lý do hủy", exact=True).fill("Đổi lịch kiểm thử")
-    page.get_by_role("button", name=re.compile(r"Hủy đơn \(CANCEL\)")).click()
-    expect(page.get_by_text(re.compile("Đã chuyển sang CANCELLED|Đã chuyển sang trạng thái CANCELLED|đơn hàng đã chuyển sang trạng thái CANCELLED", re.I))).to_be_visible()
+    page.get_by_role("button", name="Hủy đơn", exact=True).click()
+    expect(page.get_by_text(re.compile("Đã hủy đơn hàng thành công", re.I))).to_be_visible()
     page.get_by_role("button", name="Lịch sử thay đổi", exact=True).click()
     expect(page.get_by_role("heading", name="Lịch sử thay đổi đơn hàng")).to_be_visible()
     expect(page.get_by_text("ORDER_CANCELLED", exact=True)).to_be_visible()

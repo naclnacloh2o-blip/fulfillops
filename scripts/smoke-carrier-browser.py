@@ -82,9 +82,9 @@ def verify(playwright):
     draft = created.value.json()
     page.get_by_role("row").filter(has_text=draft["tracking_code"]).get_by_role("button", name="Chi tiết").click()
     page.get_by_role("button", name="Bàn giao nguyên lô").click()
-    page.get_by_label("Kịch bản local").select_option("FAILED")
-    page.get_by_role("button", name="Ghi kết quả local").click()
-    expect(page.get_by_text("Đã ghi kết quả giả lập duy nhất.", exact=True)).to_be_visible()
+    page.get_by_label("Kịch bản giao hàng").select_option("FAILED")
+    page.get_by_role("button", name="Ghi kết quả giao").click()
+    expect(page.get_by_text("Đã ghi nhận kết quả giao hàng từ đối tác.", exact=True)).to_be_visible()
     result = page.request.get(BASE + "/api/carrier-demo/shipments/" + draft["id"]).json()
     assert result["result"]["source"] == "DEMO_SERVICE", result
     page.get_by_role("button", name="Báo dự kiến hoàn").click()

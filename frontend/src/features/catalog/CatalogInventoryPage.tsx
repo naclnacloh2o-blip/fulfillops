@@ -8,6 +8,11 @@ import React, {
 import type { Role } from "../auth/auth-api";
 import { ApiError } from "../../shared/api/client";
 import {
+  EmptyState,
+  MOVEMENT_TYPE_LABELS,
+  StatusBadge,
+} from "../../shared/ui/ops-ui";
+import {
   catalogApi,
   type InventoryItem,
   type InventoryMovement,
@@ -95,6 +100,7 @@ export function CatalogInventoryPage({
     item: InventoryItem | null;
   } | null>(null);
   const [pairLoading, setPairLoading] = useState(false);
+
   const selectedProduct = products.find((item) => item.id === productId);
   const productCode = selectedProduct?.product_code;
   const pairKey = warehouseId + "/" + productId;
@@ -128,6 +134,7 @@ export function CatalogInventoryPage({
     },
     [page, appliedSearch],
   );
+
   const loadWarehouses = useCallback(async () => {
     const response = await catalogApi.listWarehouses({
       page: 1,
@@ -146,6 +153,7 @@ export function CatalogInventoryPage({
         current || items.find((w) => w.active)?.id || items[0]?.id || "",
     );
   }, []);
+
   const loadInventory = useCallback(async () => {
     if (!warehouseId) {
       setInventory([]);
@@ -172,6 +180,7 @@ export function CatalogInventoryPage({
       )
       .finally(() => setLoading(false));
   }, [mode, loadProducts, loadWarehouses]);
+
   useEffect(() => {
     if (mode !== "inventory" || !warehouseId) return;
     setLoading(true);
@@ -252,12 +261,13 @@ export function CatalogInventoryPage({
       setBusy(false);
     }
   }
+
   async function deactivateProduct(product: Product) {
     setBusy(true);
     setError("");
     try {
       await catalogApi.updateProduct(product.id, { active: false });
-      setNotice("Đã vô hiệu hóa sản phẩm.");
+      setNotice("Đã ngừng kinh doanh sản phẩm.");
       await loadProducts(mode === "inventory");
     } catch (err) {
       setError(
@@ -267,6 +277,7 @@ export function CatalogInventoryPage({
       setBusy(false);
     }
   }
+
   async function saveWarehouse(event: FormEvent) {
     event.preventDefault();
     if (!warehouseForm) return;
@@ -278,20 +289,21 @@ export function CatalogInventoryPage({
       else await catalogApi.createWarehouse(warehouseForm);
       setWarehouseForm(null);
       setEditWarehouseId(null);
-      setNotice("Đã lưu kho.");
+      setNotice("Đã lưu thông tin kho.");
       await loadWarehouses();
     } catch (err) {
-      setError(errorText(err, "Không thể lưu kho."));
+      setError(errorText(err, "Không thể lưu thông tin kho."));
     } finally {
       setBusy(false);
     }
   }
+
   async function deactivateWarehouse(warehouse: Warehouse) {
     setBusy(true);
     setError("");
     try {
       await catalogApi.updateWarehouse(warehouse.id, { active: false });
-      setNotice("Đã vô hiệu hóa kho.");
+      setNotice("Đã tạm ngừng hoạt động kho.");
       await loadWarehouses();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể cập nhật kho.");
@@ -299,6 +311,7 @@ export function CatalogInventoryPage({
       setBusy(false);
     }
   }
+
   async function saveInventory(event: FormEvent) {
     event.preventDefault();
     if (!pairReady || pairLoading || busy || !warehouseId || !productId) return;
@@ -323,13 +336,13 @@ export function CatalogInventoryPage({
         try {
           await Promise.all([loadInventory(), reloadPair()]);
           setError(
-            "Dữ liệu tồn kho vừa thay đổi. Vui lòng kiểm tra số lượng mới và thử lại.",
+            "Dữ liệu tồn kho vừa được cập nhật bởi phiên khác. Vui lòng kiểm tra số dư mới và thử lại.",
           );
         } catch (refreshError) {
           setError(
             errorText(
               refreshError,
-              "Không thể tải lại dữ liệu. Vui lòng chọn lại sản phẩm.",
+              "Không thể tải lại số dư mới. Vui lòng chọn lại mặt hàng.",
             ),
           );
         }
@@ -340,6 +353,7 @@ export function CatalogInventoryPage({
       setBusy(false);
     }
   }
+
   async function reloadPair() {
     if (!warehouseId || !productId || !selectedProduct) return;
     const response = await catalogApi.listInventory(warehouseId, {
@@ -353,6 +367,7 @@ export function CatalogInventoryPage({
     setLoadedPair({ key: pairKey, item });
     setQuantity(item ? String(item.quantity) : "");
   }
+
   async function showMovements(nextPage = movementPage) {
     if (!warehouseId || !productId) return;
     setBusy(true);
@@ -367,7 +382,11 @@ export function CatalogInventoryPage({
       setMovementPage(response.pagination.page);
       setMovementTotalPages(Math.max(1, response.pagination.total_pages));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể tải lịch sử.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không thể tải lịch sử biến động tồn kho.",
+      );
     } finally {
       setBusy(false);
     }
@@ -377,9 +396,9 @@ export function CatalogInventoryPage({
     <div className="management-page">
       <div className="content-head">
         <div>
-          <span className="eyebrow pink">
+          <span className="eyebrow">
             <span className="dot" />{" "}
-            {mode === "products" ? "DANH MỤC SẢN PHẨM" : "KHO & TỒN KHO"}
+            {mode === "products" ? "DANH MỤC HÀNG HÓA" : "HỆ THỐNG KHO & TỒN"}
           </span>
           <h1>
             {mode === "products"
@@ -387,12 +406,45 @@ export function CatalogInventoryPage({
               : "Quản lý kho và tồn kho"}
           </h1>
           <p>
-            {coordinator
-              ? "Bạn có quyền cập nhật dữ liệu Sprint 1."
-              : "Bạn đang ở chế độ tra cứu chỉ đọc."}
+            {mode === "products"
+              ? coordinator
+                ? "Khai báo mã hàng, đơn vị tính, khối lượng quy chuẩn và đơn giá niêm yết."
+                : "Tra cứu quy cách hàng hóa và trạng thái kinh doanh hiện hành."
+              : coordinator
+                ? "Theo dõi tồn kho thực tế, lượng hàng đang giữ cho đơn và điều chỉnh kiểm kê theo từng điểm kho."
+                : "Tra cứu số dư tồn thực tế và hàng đang giữ tại từng điểm kho."}
           </p>
         </div>
+        {mode === "products" && coordinator && (
+          <div className="content-head__actions">
+            <button
+              className="primary-button compact"
+              type="button"
+              onClick={() => {
+                setEditProductId(null);
+                setProductForm({ ...emptyProduct });
+              }}
+            >
+              + Thêm sản phẩm
+            </button>
+          </div>
+        )}
+        {mode === "inventory" && coordinator && (
+          <div className="content-head__actions">
+            <button
+              className="primary-button compact"
+              type="button"
+              onClick={() => {
+                setEditWarehouseId(null);
+                setWarehouseForm({ ...emptyWarehouse });
+              }}
+            >
+              + Thêm kho
+            </button>
+          </div>
+        )}
       </div>
+
       {error && (
         <div className="form-error" role="alert">
           {error}
@@ -403,11 +455,135 @@ export function CatalogInventoryPage({
           {notice}
         </div>
       )}
+
       {mode === "products" ? (
         <>
-          <section className="feature-card management-card">
+          {productForm && (
+            <section className="ops-card">
+              <div className="ops-card__header">
+                <div>
+                  <h2>
+                    {editProductId
+                      ? "Cập nhật thông tin sản phẩm"
+                      : "Khai báo sản phẩm mới"}
+                  </h2>
+                  <p className="ops-card__desc">
+                    Khai báo chính xác khối lượng đơn vị (kg) để hệ thống tự
+                    động tính tải trọng chuyến giao.
+                  </p>
+                </div>
+              </div>
+              <form onSubmit={(e) => void saveProduct(e)}>
+                <div className="ops-grid">
+                  <label>
+                    Mã sản phẩm
+                    <input
+                      aria-label="Mã sản phẩm"
+                      required
+                      placeholder="Ví dụ: SP-001"
+                      value={productForm.product_code}
+                      onChange={(e) =>
+                        setProductForm({
+                          ...productForm,
+                          product_code: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="ops-field--span-2">
+                    Tên sản phẩm
+                    <input
+                      aria-label="Tên sản phẩm"
+                      required
+                      placeholder="Nhập tên thương mại hoặc quy cách hàng"
+                      value={productForm.name}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, name: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Đơn vị tính
+                    <select
+                      aria-label="Đơn vị"
+                      value={productForm.unit}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, unit: e.target.value })
+                      }
+                    >
+                      <option value="cai">cái</option>
+                      <option value="hop">hộp</option>
+                      <option value="thung">thùng</option>
+                      <option value="chai">chai</option>
+                      <option value="tui">túi</option>
+                      <option value="goi">gói</option>
+                    </select>
+                  </label>
+                  <label>
+                    Đơn giá (VND)
+                    <input
+                      aria-label="Đơn giá VND"
+                      type="number"
+                      min="0"
+                      required
+                      value={productForm.current_unit_price_vnd}
+                      onChange={(e) =>
+                        setProductForm({
+                          ...productForm,
+                          current_unit_price_vnd: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Khối lượng đơn vị (kg)
+                    <input
+                      aria-label="Khối lượng kg"
+                      type="number"
+                      min="0"
+                      step="0.001"
+                      placeholder="Tùy chọn, ví dụ: 0.500"
+                      value={productForm.unit_weight_kg}
+                      onChange={(e) =>
+                        setProductForm({
+                          ...productForm,
+                          unit_weight_kg: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="ops-card__footer">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => setProductForm(null)}
+                  >
+                    Đóng
+                  </button>
+                  <div className="ops-card__footer-end">
+                    <button className="primary-button compact" disabled={busy}>
+                      Lưu sản phẩm
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </section>
+          )}
+
+          <section className="ops-card">
+            <div className="ops-card__header">
+              <div>
+                <h2>Danh mục mặt hàng</h2>
+                <p className="ops-card__desc">
+                  Tìm nhanh theo mã hoặc tên mặt hàng trong danh mục chuẩn.
+                </p>
+              </div>
+            </div>
+
             <form
-              className="management-toolbar"
+              className="ops-grid ops-grid--2"
+              style={{ marginBottom: "16px" }}
               onSubmit={(e) => {
                 e.preventDefault();
                 setPage(1);
@@ -420,131 +596,40 @@ export function CatalogInventoryPage({
                   aria-label="Tìm sản phẩm"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Mã hoặc tên sản phẩm"
+                  placeholder="Nhập mã hoặc tên sản phẩm…"
                 />
               </label>
-              <button className="logout-button" type="submit">
-                Tìm
-              </button>
-              {coordinator && (
-                <button
-                  className="primary-button compact"
-                  type="button"
-                  onClick={() => {
-                    setEditProductId(null);
-                    setProductForm({ ...emptyProduct });
-                  }}
-                >
-                  + Thêm sản phẩm
+              <div>
+                <button className="secondary-button" type="submit">
+                  Tìm
                 </button>
-              )}
+              </div>
             </form>
-            {productForm && (
-              <form
-                className="management-form"
-                onSubmit={(e) => void saveProduct(e)}
-              >
-                <label>
-                  Mã sản phẩm
-                  <input
-                    aria-label="Mã sản phẩm"
-                    required
-                    value={productForm.product_code}
-                    onChange={(e) =>
-                      setProductForm({
-                        ...productForm,
-                        product_code: e.target.value,
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  Tên sản phẩm
-                  <input
-                    aria-label="Tên sản phẩm"
-                    required
-                    value={productForm.name}
-                    onChange={(e) =>
-                      setProductForm({ ...productForm, name: e.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  Đơn vị
-                  <select
-                    aria-label="Đơn vị"
-                    value={productForm.unit}
-                    onChange={(e) =>
-                      setProductForm({ ...productForm, unit: e.target.value })
-                    }
-                  >
-                    <option value="cai">cái</option>
-                    <option value="hop">hộp</option>
-                    <option value="thung">thùng</option>
-                    <option value="chai">chai</option>
-                    <option value="tui">túi</option>
-                    <option value="goi">gói</option>
-                  </select>
-                </label>
-                <label>
-                  Đơn giá VND
-                  <input
-                    aria-label="Đơn giá VND"
-                    type="number"
-                    min="0"
-                    required
-                    value={productForm.current_unit_price_vnd}
-                    onChange={(e) =>
-                      setProductForm({
-                        ...productForm,
-                        current_unit_price_vnd: e.target.value,
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  Khối lượng kg
-                  <input
-                    aria-label="Khối lượng kg"
-                    type="number"
-                    min="0"
-                    step="0.001"
-                    value={productForm.unit_weight_kg}
-                    onChange={(e) =>
-                      setProductForm({
-                        ...productForm,
-                        unit_weight_kg: e.target.value,
-                      })
-                    }
-                  />
-                </label>
-                <button className="primary-button compact" disabled={busy}>
-                  Lưu sản phẩm
-                </button>
-                <button
-                  className="logout-button"
-                  type="button"
-                  onClick={() => setProductForm(null)}
-                >
-                  Đóng
-                </button>
-              </form>
-            )}
+
             {loading ? (
-              <p>Đang tải sản phẩm…</p>
+              <p className="field-hint">Đang tải danh mục sản phẩm…</p>
             ) : products.length === 0 ? (
-              <p>Không có sản phẩm phù hợp.</p>
+              <EmptyState
+                title="Không có sản phẩm phù hợp"
+                description="Chưa có mặt hàng nào khớp với từ khóa tra cứu hiện tại."
+              />
             ) : (
               <div className="table-scroll">
                 <table className="management-table">
                   <thead>
                     <tr>
-                      <th>Mã</th>
-                      <th>Tên</th>
-                      <th>Đơn vị</th>
-                      <th>Đơn giá</th>
-                      <th>Trạng thái</th>
-                      {coordinator && <th>Thao tác</th>}
+                      <th scope="col">Mã hàng</th>
+                      <th scope="col">Tên mặt hàng</th>
+                      <th scope="col">Đơn vị</th>
+                      <th scope="col" className="num-col">
+                        Đơn giá niêm yết
+                      </th>
+                      <th scope="col">Trạng thái</th>
+                      {coordinator && (
+                        <th scope="col" className="num-col">
+                          Thao tác
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -555,12 +640,22 @@ export function CatalogInventoryPage({
                         </td>
                         <td>{p.name}</td>
                         <td>{p.unit}</td>
-                        <td>{p.current_unit_price_vnd} ₫</td>
+                        <td className="num-col">
+                          {Number(p.current_unit_price_vnd).toLocaleString(
+                            "vi-VN",
+                          )}{" "}
+                          ₫
+                        </td>
                         <td>
-                          {p.active ? "Đang hoạt động" : "Đã vô hiệu hóa"}
+                          <StatusBadge
+                            tone={p.active ? "success" : "danger"}
+                            label={
+                              p.active ? "Đang hoạt động" : "Ngừng kinh doanh"
+                            }
+                          />
                         </td>
                         {coordinator && (
-                          <td>
+                          <td className="num-col">
                             <button
                               className="text-button"
                               type="button"
@@ -596,6 +691,7 @@ export function CatalogInventoryPage({
                 </table>
               </div>
             )}
+
             <div className="pagination">
               <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 ← Trước
@@ -614,93 +710,113 @@ export function CatalogInventoryPage({
         </>
       ) : (
         <>
-          <section className="feature-card management-card">
-            <h2>Danh sách kho</h2>
-            <div className="management-toolbar">
+          {warehouseForm && (
+            <section className="ops-card">
+              <div className="ops-card__header">
+                <div>
+                  <h2>
+                    {editWarehouseId
+                      ? "Cập nhật thông tin điểm kho"
+                      : "Khai báo điểm kho mới"}
+                  </h2>
+                  <p className="ops-card__desc">
+                    Mỗi điểm kho có mã định danh riêng để phân bổ đơn hàng và
+                    quản lý nhân sự kho.
+                  </p>
+                </div>
+              </div>
+              <form onSubmit={(e) => void saveWarehouse(e)}>
+                <div className="ops-grid">
+                  <label>
+                    Mã kho
+                    <input
+                      aria-label="Mã kho"
+                      required
+                      placeholder="Ví dụ: KHO-HN-01"
+                      value={warehouseForm.warehouse_code}
+                      onChange={(e) =>
+                        setWarehouseForm({
+                          ...warehouseForm,
+                          warehouse_code: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Tên kho
+                    <input
+                      aria-label="Tên kho"
+                      required
+                      placeholder="Tên kho phân phối"
+                      value={warehouseForm.name}
+                      onChange={(e) =>
+                        setWarehouseForm({
+                          ...warehouseForm,
+                          name: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Địa chỉ kho
+                    <input
+                      aria-label="Địa chỉ kho"
+                      required
+                      placeholder="Địa chỉ vật lý của kho"
+                      value={warehouseForm.address}
+                      onChange={(e) =>
+                        setWarehouseForm({
+                          ...warehouseForm,
+                          address: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="ops-card__footer">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => setWarehouseForm(null)}
+                  >
+                    Đóng
+                  </button>
+                  <div className="ops-card__footer-end">
+                    <button className="primary-button compact" disabled={busy}>
+                      Lưu kho
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </section>
+          )}
+
+          <section className="ops-card">
+            <div className="ops-card__header">
+              <div>
+                <h2>Danh sách kho vận hành</h2>
+                <p className="ops-card__desc">
+                  Chọn một điểm kho bên dưới để xem số dư tồn thực tế và lịch sử
+                  nhập xuất.
+                </p>
+              </div>
+            </div>
+
+            <div className="ops-grid ops-grid--2">
               <label>
                 Tìm kho
                 <input
                   aria-label="Tìm kho"
                   value={warehouseSearch}
                   onChange={(e) => setWarehouseSearch(e.target.value)}
-                  placeholder="Mã, tên hoặc địa chỉ kho"
+                  placeholder="Mã kho, tên kho hoặc khu vực…"
                 />
               </label>
-              {coordinator && (
-                <button
-                  className="logout-button"
-                  type="button"
-                  onClick={() => {
-                    setEditWarehouseId(null);
-                    setWarehouseForm({ ...emptyWarehouse });
-                  }}
-                >
-                  + Thêm kho
-                </button>
-              )}
             </div>
-            {warehouseForm && (
-              <form
-                className="management-form"
-                onSubmit={(e) => void saveWarehouse(e)}
-              >
-                <label>
-                  Mã kho
-                  <input
-                    aria-label="Mã kho"
-                    required
-                    value={warehouseForm.warehouse_code}
-                    onChange={(e) =>
-                      setWarehouseForm({
-                        ...warehouseForm,
-                        warehouse_code: e.target.value,
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  Tên kho
-                  <input
-                    aria-label="Tên kho"
-                    required
-                    value={warehouseForm.name}
-                    onChange={(e) =>
-                      setWarehouseForm({
-                        ...warehouseForm,
-                        name: e.target.value,
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  Địa chỉ
-                  <input
-                    aria-label="Địa chỉ kho"
-                    required
-                    value={warehouseForm.address}
-                    onChange={(e) =>
-                      setWarehouseForm({
-                        ...warehouseForm,
-                        address: e.target.value,
-                      })
-                    }
-                  />
-                </label>
-                <button className="primary-button compact" disabled={busy}>
-                  Lưu kho
-                </button>
-                <button
-                  className="logout-button"
-                  type="button"
-                  onClick={() => setWarehouseForm(null)}
-                >
-                  Đóng
-                </button>
-              </form>
-            )}
+
             <div className="warehouse-chips">
               {visibleWarehouses.map((warehouse) => (
-                <div key={warehouse.id}>
+                <div key={warehouse.id} className="warehouse-chip-item">
                   <button
                     type="button"
                     disabled={busy}
@@ -718,7 +834,7 @@ export function CatalogInventoryPage({
                     }}
                   >
                     {warehouse.warehouse_code} · {warehouse.name}
-                    {!warehouse.active ? " (ngừng hoạt động)" : ""}
+                    {!warehouse.active ? " (Ngừng hoạt động)" : ""}
                   </button>
                   {coordinator && (
                     <>
@@ -750,45 +866,99 @@ export function CatalogInventoryPage({
                 </div>
               ))}
             </div>
-            {visibleWarehouses.length === 0 && <p>Không có kho phù hợp.</p>}
+            {visibleWarehouses.length === 0 && (
+              <EmptyState
+                compact
+                title="Không tìm thấy kho phù hợp"
+                description="Hãy kiểm tra lại từ khóa hoặc thêm điểm kho mới."
+              />
+            )}
           </section>
 
-          <section className="feature-card management-card">
-            <h2>Tồn kho tại kho đã chọn</h2>
+          <section className="ops-card">
+            <div className="ops-card__header">
+              <div>
+                <h2>Tồn kho tại điểm kho đang chọn</h2>
+                <p className="ops-card__desc">
+                  Đối chiếu tồn thực tế tại kho với lượng hàng đang được giữ cho
+                  các đơn đã duyệt phân bổ.
+                </p>
+              </div>
+            </div>
+
             {loading ? (
-              <p>Đang tải tồn kho…</p>
+              <p className="field-hint">Đang tải số liệu tồn kho…</p>
             ) : inventory.length === 0 ? (
-              <p>Chưa có số dư tồn kho được ghi nhận.</p>
+              <EmptyState
+                title="Chưa có mặt hàng nào được ghi nhận tồn"
+                description="Chọn mặt hàng bên dưới để khởi tạo số dư kiểm kê ban đầu cho kho này."
+              />
             ) : (
               <div className="table-scroll">
                 <table className="management-table">
                   <thead>
                     <tr>
-                      <th>Sản phẩm</th>
-                      <th>Tồn Sprint 1</th>
-                      <th>Reserved (Sprint 2)</th>
-                      <th>Version</th>
+                      <th scope="col">Sản phẩm</th>
+                      <th scope="col" className="num-col">
+                        Tồn thực tế
+                      </th>
+                      <th scope="col" className="num-col">
+                        Đang giữ cho đơn
+                      </th>
+                      <th scope="col" className="num-col">
+                        Khả dụng
+                      </th>
+                      <th scope="col">Trạng thái tồn</th>
+                      <th scope="col" className="num-col">
+                        Phiên bản
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {inventory.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          {item.product_code} · {item.product_name}
-                        </td>
-                        <td>
-                          {item.quantity === 0
-                            ? "0 (đã ghi nhận)"
-                            : item.quantity}
-                        </td>
-                        <td>{item.reserved_quantity}</td>
-                        <td>{item.version}</td>
-                      </tr>
-                    ))}
+                    {inventory.map((item) => {
+                      const available = item.quantity - item.reserved_quantity;
+                      return (
+                        <tr key={item.id}>
+                          <td>
+                            <strong>{item.product_code}</strong> ·{" "}
+                            {item.product_name}
+                          </td>
+                          <td className="num-col">
+                            {item.quantity === 0
+                              ? "0 (đã ghi nhận)"
+                              : item.quantity}
+                          </td>
+                          <td className="num-col">{item.reserved_quantity}</td>
+                          <td className="num-col">
+                            <strong>{available}</strong>
+                          </td>
+                          <td>
+                            <StatusBadge
+                              tone={
+                                available > 0
+                                  ? "success"
+                                  : item.quantity > 0
+                                    ? "info"
+                                    : "warning"
+                              }
+                              label={
+                                available > 0
+                                  ? "Sẵn sàng phân bổ"
+                                  : item.quantity > 0
+                                    ? "Đã giữ hết"
+                                    : "Hết tồn khả dụng"
+                              }
+                            />
+                          </td>
+                          <td className="num-col">#{item.version}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             )}
+
             <div className="pagination">
               <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 ← Trước
@@ -804,114 +974,151 @@ export function CatalogInventoryPage({
               </button>
             </div>
 
-            <div className="management-form inventory-form">
-              <label>
-                Sản phẩm
-                <select
-                  aria-label={
-                    coordinator ? "Sản phẩm cần cập nhật" : "Sản phẩm"
-                  }
-                  value={productId}
-                  disabled={busy || !warehouseId}
-                  onChange={(e) => {
-                    setLoadedPair(null);
-                    setProductId(e.target.value);
-                    setMovements(null);
-                    setMovementPage(1);
-                  }}
-                >
-                  <option value="">Chọn sản phẩm</option>
-                  {products
-                    .filter(
-                      (product) =>
-                        product.active ||
-                        !coordinator ||
-                        inventory.some(
-                          (item) => item.product_id === product.id,
-                        ),
-                    )
-                    .map((product) => (
-                      <option key={product.id} value={product.id}>
-                        {product.product_code} · {product.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {productId && (
-                <p className="field-hint" role="status">
-                  {pairLoading
-                    ? "Đang tra cứu cặp kho–sản phẩm…"
-                    : !pairReady
-                      ? "Chưa tải được tồn kho của sản phẩm."
-                      : pairInventory
-                        ? `Tồn đã ghi nhận: ${pairInventory.quantity}; version ${pairInventory.version}.`
-                        : `${selectedProduct?.product_code ?? "Sản phẩm"}: chưa ghi nhận tồn kho (UNKNOWN).`}
-                </p>
-              )}
+            <div className="inventory-form">
+              <div className="ops-grid ops-grid--2">
+                <label>
+                  Tra cứu / chọn mặt hàng kiểm kê
+                  <select
+                    aria-label={
+                      coordinator ? "Sản phẩm cần cập nhật" : "Sản phẩm"
+                    }
+                    value={productId}
+                    disabled={busy || !warehouseId}
+                    onChange={(e) => {
+                      setLoadedPair(null);
+                      setProductId(e.target.value);
+                      setMovements(null);
+                      setMovementPage(1);
+                    }}
+                  >
+                    <option value="">Chọn sản phẩm</option>
+                    {products
+                      .filter(
+                        (product) =>
+                          product.active ||
+                          !coordinator ||
+                          inventory.some(
+                            (item) => item.product_id === product.id,
+                          ),
+                      )
+                      .map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.product_code} · {product.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+
+                {coordinator && productId && (
+                  <div>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void showMovements(1)}
+                    >
+                      Xem lịch sử biến động
+                    </button>
+                  </div>
+                )}
+
+                {productId && (
+                  <p className="field-hint" role="status">
+                    {pairLoading
+                      ? "Đang tra cứu số dư mặt hàng tại kho…"
+                      : !pairReady
+                        ? "Chưa tải được dữ liệu tồn kho của mặt hàng."
+                        : pairInventory
+                          ? `Tồn đã ghi nhận: ${pairInventory.quantity} · Phiên bản #${pairInventory.version}.`
+                          : `${selectedProduct?.product_code ?? "Sản phẩm"}: chưa ghi nhận tồn kho tại kho này.`}
+                  </p>
+                )}
+              </div>
             </div>
 
             {coordinator && (
               <form
-                className="management-form inventory-form"
+                className="inventory-form"
                 onSubmit={(e) => void saveInventory(e)}
               >
-                <label>
-                  Số lượng tồn mới
-                  <input
-                    aria-label="Số lượng tồn mới"
-                    type="number"
-                    min="0"
-                    required
-                    value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Lý do (không bắt buộc)
-                  <input
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                </label>
-                <button
-                  className="primary-button compact"
-                  disabled={busy || pairLoading || !pairReady || !productId}
-                >
-                  Cập nhật tồn kho
-                </button>
+                <div className="ops-grid">
+                  <label>
+                    Số lượng tồn thực tế mới
+                    <input
+                      aria-label="Số lượng tồn mới"
+                      type="number"
+                      min="0"
+                      required
+                      value={quantity}
+                      onChange={(e) => setQuantity(e.target.value)}
+                    />
+                  </label>
+                  <label className="ops-field--span-2">
+                    Ghi chú kiểm kê / điều chỉnh (tùy chọn)
+                    <input
+                      placeholder="Ví dụ: Kiểm kê định kỳ cuối ca trực"
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <div className="ops-card__footer">
+                  <span className="ops-card__desc">
+                    Hệ thống tự động kiểm tra phiên bản dữ liệu để tránh ghi đè
+                    đồng thời.
+                  </span>
+                  <div className="ops-card__footer-end">
+                    <button
+                      className="primary-button compact"
+                      disabled={busy || pairLoading || !pairReady || !productId}
+                    >
+                      Cập nhật tồn kho
+                    </button>
+                  </div>
+                </div>
               </form>
-            )}
-            {coordinator && productId && (
-              <button
-                className="logout-button"
-                type="button"
-                disabled={busy}
-                onClick={() => void showMovements(1)}
-              >
-                Xem lịch sử biến động
-              </button>
             )}
 
             {movements && (
               <div className="movement-list">
-                <h3>Lịch sử biến động</h3>
+                <h3>Lịch sử biến động tồn kho</h3>
                 {movements.length === 0 ? (
-                  <p>Chưa có biến động.</p>
+                  <EmptyState
+                    compact
+                    title="Chưa phát sinh biến động"
+                    description="Các phiếu khởi tạo, điều chỉnh, giữ hàng và xuất kho sẽ hiển thị tại đây."
+                  />
                 ) : (
                   movements.map((movement) => (
                     <article key={movement.id}>
-                      <strong>{movement.movement_type}</strong> · tồn{" "}
-                      {movement.before_on_hand ?? "UNKNOWN"} →{" "}
-                      {movement.after_on_hand} (
-                      {movement.delta_on_hand >= 0 ? "+" : ""}
-                      {movement.delta_on_hand})
+                      <div className="badge-group">
+                        <StatusBadge
+                          tone={
+                            movement.delta_on_hand > 0
+                              ? "success"
+                              : movement.delta_on_hand < 0
+                                ? "warning"
+                                : "info"
+                          }
+                          label={
+                            MOVEMENT_TYPE_LABELS[movement.movement_type] ??
+                            "Biến động tồn"
+                          }
+                        />
+                        <span className="code-tag">
+                          {movement.movement_type}
+                        </span>
+                        <span>
+                          Tồn {movement.before_on_hand ?? "Chưa khai báo"} →{" "}
+                          <strong>{movement.after_on_hand}</strong> (
+                          {movement.delta_on_hand >= 0 ? "+" : ""}
+                          {movement.delta_on_hand})
+                        </span>
+                      </div>
                       <small>
                         {new Date(movement.created_at).toLocaleString("vi-VN")}{" "}
-                        · {movement.actor_id}
-                        {movement.reason ? ` · ${movement.reason}` : ""}
-                        {movement.reference_type
-                          ? ` · ${movement.reference_type}`
-                          : ""}
+                        · Người thực hiện: {movement.actor_id}
+                        {movement.reason ? ` · Ghi chú: ${movement.reason}` : ""}
                       </small>
                     </article>
                   ))

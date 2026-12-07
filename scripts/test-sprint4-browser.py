@@ -114,7 +114,7 @@ with sync_playwright() as playwright:
     expect(alert_card).to_be_visible()
     alert_card.get_by_role("textbox").fill("Xác nhận sự cố trước xuất")
     alert_card.get_by_role("button", name="Nhận xử lý", exact=True).click()
-    expect(alert_card.get_by_text(re.compile("ACKNOWLEDGED"))).to_be_visible()
+    expect(alert_card.get_by_text(re.compile("Đã tiếp nhận"))).to_be_visible()
     recommendation_and_approval(coordinator, "ALLOCATION_REPLACEMENT", order["id"], "Chuyển nguồn trước xuất")
     fulfillment_path = "/fulfillment?order_id=" + order["id"]
     allocation = next(row for row in request(coordinator, "GET", fulfillment_path)["items"] if row["status"] == "HELD")

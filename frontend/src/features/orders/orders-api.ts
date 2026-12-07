@@ -15,15 +15,15 @@ export const UNIT_LABELS: Record<ProductUnit, string> = {
 };
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  DRAFT: "Nháp (DRAFT)",
-  CONFIRMED: "Đã xác nhận (CONFIRMED)",
-  CANCELLED: "Đã hủy (CANCELLED)",
+  DRAFT: "Nháp",
+  CONFIRMED: "Đã xác nhận",
+  CANCELLED: "Đã hủy",
 };
 
 export const AVAILABILITY_LABELS: Record<AvailabilityStatus, string> = {
-  ENOUGH: "Đủ hàng (ENOUGH)",
-  SHORTAGE: "Thiếu hàng (SHORTAGE)",
-  UNKNOWN: "Chưa rõ tồn (UNKNOWN)",
+  ENOUGH: "Đủ hàng",
+  SHORTAGE: "Thiếu hàng",
+  UNKNOWN: "Chưa khai báo tồn",
 };
 
 export interface CoordinatorOrderItem {

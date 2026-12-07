@@ -9,6 +9,14 @@ import type { Role } from "../auth/auth-api";
 import { CarrierRecovery } from "./CarrierRecovery";
 import { ApiError } from "../../shared/api/client";
 import {
+  ALERT_SEVERITY_LABELS,
+  ALERT_STATUS_LABELS,
+  EmptyState,
+  ENTITY_TYPE_LABELS,
+  RECOMMENDATION_STATUS_LABELS,
+  StatusBadge,
+} from "../../shared/ui/ops-ui";
+import {
   controlApi,
   type DashboardMetric,
   type EligibleReturn,
@@ -39,8 +47,8 @@ const metricLabels: Record<string, string> = {
   trip_on_time_departure_rate: "Tỷ lệ chuyến khởi hành đúng giờ",
   first_attempt_full_delivery_rate: "Tỷ lệ giao đủ ngay lần đầu",
   delivery_line_fill_rate: "Tỷ lệ số lượng giao thành công",
-  active_alert_age_seconds_max: "Tuổi cảnh báo đang mở lớn nhất",
-  deadline_data_completeness_rate: "Tỷ lệ đơn có hạn giao",
+  active_alert_age_seconds_max: "Thời gian tồn đọng cảnh báo lâu nhất",
+  deadline_data_completeness_rate: "Tỷ lệ đơn có hạn giao cam kết",
 };
 
 function errorText(error: unknown, fallback: string) {
@@ -215,7 +223,7 @@ function CoordinatorControl() {
     return () => {
       current = false;
     };
-  }, []); // initial snapshot only; explicit controls refresh later
+  }, []);
 
   async function evaluate() {
     setBusy(true);
@@ -225,7 +233,7 @@ function CoordinatorControl() {
       const result = await controlApi.evaluateAlerts();
       await loadAlerts(1);
       setNotice(
-        `Đã đánh giá: mở ${result.opened_count}, làm mới ${result.refreshed_count}, tự đóng ${result.auto_resolved_count}.`,
+        `Đã quét cảnh báo: mở mới ${result.opened_count}, cập nhật ${result.refreshed_count}, tự động đóng ${result.auto_resolved_count}.`,
       );
     } catch (err) {
       setError(errorText(err, "Không thể đánh giá cảnh báo."));
@@ -255,7 +263,7 @@ function CoordinatorControl() {
         items.map((item) => (item.id === updated.id ? updated : item)),
       );
       setAlertReason((values) => ({ ...values, [alert.id]: "" }));
-      setNotice("Đã cập nhật cảnh báo.");
+      setNotice("Đã cập nhật trạng thái cảnh báo.");
     } catch (err) {
       setError(errorText(err, "Không thể cập nhật cảnh báo."));
     } finally {
@@ -373,10 +381,11 @@ function CoordinatorControl() {
 
   if (loading)
     return (
-      <section className="management-card" role="status">
+      <section className="ops-card" role="status">
         Đang tải trung tâm điều hành…
       </section>
     );
+
   return (
     <>
       {error && (
@@ -390,13 +399,13 @@ function CoordinatorControl() {
         </div>
       )}
 
-      <section className="management-card">
-        <div className="control-heading">
+      <section className="ops-card">
+        <div className="ops-card__header">
           <div>
             <h2>Cảnh báo vận hành</h2>
-            <p>
-              Evaluator đọc workflow nguồn; acknowledge/resolve không tự sửa
-              nghiệp vụ.
+            <p className="ops-card__desc">
+              Quét tự động tiến độ đơn hàng, nhiệm vụ kho và chuyến giao; nhận
+              xử lý hoặc đóng cảnh báo không tự động sửa dữ liệu gốc.
             </p>
           </div>
           <button
@@ -408,9 +417,10 @@ function CoordinatorControl() {
             Đánh giá cảnh báo
           </button>
         </div>
-        <div className="management-toolbar">
+
+        <div className="ops-grid">
           <label>
-            Trạng thái
+            Trạng thái cảnh báo
             <select
               aria-label="Lọc trạng thái cảnh báo"
               value={alertFilters.status}
@@ -421,14 +431,14 @@ function CoordinatorControl() {
                 }))
               }
             >
-              <option value="">Tất cả</option>
-              <option value="OPEN">OPEN</option>
-              <option value="ACKNOWLEDGED">ACKNOWLEDGED</option>
-              <option value="RESOLVED">RESOLVED</option>
+              <option value="">Tất cả trạng thái</option>
+              <option value="OPEN">Đang mở</option>
+              <option value="ACKNOWLEDGED">Đã tiếp nhận</option>
+              <option value="RESOLVED">Đã xử lý</option>
             </select>
           </label>
           <label>
-            Mức độ
+            Mức độ ưu tiên
             <select
               aria-label="Lọc mức độ cảnh báo"
               value={alertFilters.severity}
@@ -439,14 +449,14 @@ function CoordinatorControl() {
                 }))
               }
             >
-              <option value="">Tất cả</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
-              <option value="CRITICAL">CRITICAL</option>
+              <option value="">Tất cả mức độ</option>
+              <option value="MEDIUM">Trung bình</option>
+              <option value="HIGH">Cao</option>
+              <option value="CRITICAL">Khẩn cấp</option>
             </select>
           </label>
           <label>
-            Rule
+            Nhóm cảnh báo
             <select
               aria-label="Lọc rule cảnh báo"
               value={alertFilters.rule_code}
@@ -457,7 +467,7 @@ function CoordinatorControl() {
                 }))
               }
             >
-              <option value="">Tất cả</option>
+              <option value="">Tất cả nhóm</option>
               {Object.entries(ruleLabels).map(([code, label]) => (
                 <option key={code} value={code}>
                   {label}
@@ -466,7 +476,7 @@ function CoordinatorControl() {
             </select>
           </label>
           <label>
-            Loại thực thể
+            Đối tượng liên quan
             <select
               aria-label="Lọc loại thực thể cảnh báo"
               value={alertFilters.entity_type}
@@ -477,17 +487,18 @@ function CoordinatorControl() {
                 }))
               }
             >
-              <option value="">Tất cả</option>
-              <option value="WAREHOUSE_TASK">WAREHOUSE_TASK</option>
-              <option value="TRIP">TRIP</option>
-              <option value="ORDER">ORDER</option>
-              <option value="ALLOCATION">ALLOCATION</option>
+              <option value="">Tất cả đối tượng</option>
+              <option value="WAREHOUSE_TASK">Nhiệm vụ kho</option>
+              <option value="TRIP">Chuyến giao</option>
+              <option value="ORDER">Đơn hàng</option>
+              <option value="ALLOCATION">Lô phân bổ</option>
             </select>
           </label>
           <label>
-            ID thực thể
+            Mã định danh đối tượng
             <input
               aria-label="Lọc ID thực thể cảnh báo"
+              placeholder="Nhập mã định danh…"
               value={alertFilters.entity_id}
               onChange={(event) =>
                 setAlertFilters((filters) => ({
@@ -497,107 +508,139 @@ function CoordinatorControl() {
               }
             />
           </label>
-          <button
-            className="text-button"
-            type="button"
-            onClick={() => void loadAlerts(1, alertFilters)}
-          >
-            Áp dụng bộ lọc
-          </button>
+          <div>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => void loadAlerts(1, alertFilters)}
+            >
+              Áp dụng bộ lọc
+            </button>
+          </div>
         </div>
-        {alerts.length === 0 ? (
-          <p>Không có cảnh báo phù hợp.</p>
-        ) : (
-          <div className="control-alerts">
-            {alerts.map((alert) => (
-              <article
-                key={alert.id}
-                className={`control-alert severity-${alert.severity.toLowerCase()}`}
-              >
-                <header>
-                  <div>
-                    <strong>
-                      {ruleLabels[alert.rule_code] ?? alert.rule_code}
-                    </strong>
-                    <small>
-                      {alert.entity_type} · {alert.entity_id}
-                    </small>
-                  </div>
-                  <span className="role-pill">
-                    {alert.severity} · {alert.status}
-                  </span>
-                </header>
-                <p>
-                  Phát hiện: {time(alert.first_detected_at)} · cập nhật:{" "}
-                  {time(alert.last_detected_at)}
-                </p>
-                <details>
-                  <summary>Bằng chứng</summary>
-                  <pre>{JSON.stringify(alert.evidence, null, 2)}</pre>
-                </details>
-                {alert.status !== "RESOLVED" && (
-                  <div className="management-form">
-                    <label>
-                      Lý do xử lý
-                      <input
-                        aria-label={`Lý do cảnh báo ${alert.id}`}
-                        value={alertReason[alert.id] ?? ""}
-                        onChange={(event) =>
-                          setAlertReason((values) => ({
-                            ...values,
-                            [alert.id]: event.target.value,
-                          }))
+
+        <div style={{ marginTop: "16px" }}>
+          {alerts.length === 0 ? (
+            <EmptyState
+              compact
+              title="Không có cảnh báo phù hợp."
+              description="Hệ thống hiện không ghi nhận cảnh báo nào khớp với điều kiện lọc."
+            />
+          ) : (
+            <div className="control-alerts">
+              {alerts.map((alert) => (
+                <article
+                  key={alert.id}
+                  className={`control-alert severity-${alert.severity.toLowerCase()}`}
+                >
+                  <header>
+                    <div>
+                      <strong>
+                        {ruleLabels[alert.rule_code] ?? alert.rule_code}
+                      </strong>
+                      <small>
+                        {ENTITY_TYPE_LABELS[alert.entity_type] ??
+                          alert.entity_type}{" "}
+                        · {alert.entity_id}
+                      </small>
+                    </div>
+                    <div className="badge-group">
+                      <StatusBadge
+                        status={alert.severity}
+                        label={
+                          ALERT_SEVERITY_LABELS[alert.severity] ??
+                          alert.severity
                         }
                       />
-                    </label>
-                    {alert.status === "OPEN" && (
-                      <button
-                        className="text-button"
-                        disabled={busy}
-                        type="button"
-                        onClick={() => void updateAlert(alert, "ACKNOWLEDGE")}
-                      >
-                        Nhận xử lý
-                      </button>
-                    )}
-                    <button
-                      className="primary-button compact"
-                      disabled={busy}
-                      type="button"
-                      onClick={() => void updateAlert(alert, "RESOLVE")}
+                      <StatusBadge
+                        status={alert.status}
+                        label={
+                          ALERT_STATUS_LABELS[alert.status] ?? alert.status
+                        }
+                      />
+                    </div>
+                  </header>
+                  <p style={{ margin: "6px 0", fontSize: "12.5px" }}>
+                    Phát hiện lần đầu: {time(alert.first_detected_at)} · Cập
+                    nhật gần nhất: {time(alert.last_detected_at)}
+                  </p>
+                  <details>
+                    <summary>Chi tiết dữ liệu cảnh báo</summary>
+                    <pre>{JSON.stringify(alert.evidence, null, 2)}</pre>
+                  </details>
+                  {alert.status !== "RESOLVED" && (
+                    <div
+                      className="ops-card__footer"
+                      style={{ marginTop: "12px" }}
                     >
-                      Đóng cảnh báo
-                    </button>
-                    {recommendationFromAlert(alert) && (
-                      <button
-                        className="text-button"
-                        type="button"
-                        aria-label={`Dùng cảnh báo để đề xuất ${alert.id}`}
-                        onClick={() => {
-                          const seed = recommendationFromAlert(alert)!;
-                          setRecommendationForm((form) => ({
-                            ...form,
-                            alert_id: alert.id,
-                            type: seed.type,
-                            target_id: seed.target_id,
-                            destination_trip_id: "",
-                            scheduled_start_at: "",
-                            scheduled_end_at: "",
-                          }));
-                          setNotice(
-                            "Đã điền mục tiêu đề xuất từ cảnh báo; hãy kiểm tra rồi sinh phương án.",
-                          );
-                        }}
-                      >
-                        Dùng cảnh báo để đề xuất
-                      </button>
-                    )}
-                  </div>
-                )}
-              </article>
-            ))}
-          </div>
-        )}
+                      <label style={{ flex: 1, minWidth: "220px" }}>
+                        Ghi chú xử lý
+                        <input
+                          aria-label={`Lý do cảnh báo ${alert.id}`}
+                          placeholder="Ghi rõ hướng xử lý hoặc người tiếp nhận"
+                          value={alertReason[alert.id] ?? ""}
+                          onChange={(event) =>
+                            setAlertReason((values) => ({
+                              ...values,
+                              [alert.id]: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                      <div className="ops-card__footer-end">
+                        {recommendationFromAlert(alert) && (
+                          <button
+                            className="secondary-button"
+                            type="button"
+                            aria-label={`Dùng cảnh báo để đề xuất ${alert.id}`}
+                            onClick={() => {
+                              const seed = recommendationFromAlert(alert)!;
+                              setRecommendationForm((form) => ({
+                                ...form,
+                                alert_id: alert.id,
+                                type: seed.type,
+                                target_id: seed.target_id,
+                                destination_trip_id: "",
+                                scheduled_start_at: "",
+                                scheduled_end_at: "",
+                              }));
+                              setNotice(
+                                "Đã điền mục tiêu đề xuất từ cảnh báo; hãy kiểm tra rồi sinh phương án.",
+                              );
+                            }}
+                          >
+                            Dùng cảnh báo để đề xuất
+                          </button>
+                        )}
+                        {alert.status === "OPEN" && (
+                          <button
+                            className="secondary-button"
+                            disabled={busy}
+                            type="button"
+                            onClick={() =>
+                              void updateAlert(alert, "ACKNOWLEDGE")
+                            }
+                          >
+                            Nhận xử lý
+                          </button>
+                        )}
+                        <button
+                          className="primary-button compact"
+                          disabled={busy}
+                          type="button"
+                          onClick={() => void updateAlert(alert, "RESOLVE")}
+                        >
+                          Đóng cảnh báo
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="pagination">
           <button
             disabled={alertPage.page <= 1}
@@ -617,139 +660,169 @@ function CoordinatorControl() {
         </div>
       </section>
 
-      <section className="management-card">
-        <h2>Đề xuất điều phối có giải thích</h2>
-        <form className="management-form" onSubmit={generateRecommendation}>
-          <label>
-            Loại đề xuất
-            <select
-              aria-label="Loại đề xuất"
-              value={recommendationForm.type}
-              onChange={(event) =>
-                setRecommendationForm((form) => ({
-                  ...form,
-                  type: event.target.value as RecommendationType,
-                  destination_trip_id: "",
-                  scheduled_start_at: "",
-                  scheduled_end_at: "",
-                }))
-              }
-            >
-              {Object.entries(recommendationLabels).map(([type, label]) => (
-                <option key={type} value={type}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            ID mục tiêu
-            <input
-              aria-label="ID mục tiêu đề xuất"
-              required
-              value={recommendationForm.target_id}
-              onChange={(event) =>
-                setRecommendationForm((form) => ({
-                  ...form,
-                  target_id: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <label>
-            ID cảnh báo (tùy chọn)
-            <input
-              aria-label="ID cảnh báo cho đề xuất"
-              value={recommendationForm.alert_id}
-              onChange={(event) =>
-                setRecommendationForm((form) => ({
-                  ...form,
-                  alert_id: event.target.value,
-                }))
-              }
-            />
-          </label>
-          {recommendationForm.type === "TRIP_REASSIGNMENT" && (
-            <>
-              <label>
-                ID chuyến nhận (tùy chọn)
-                <input
-                  aria-label="ID chuyến nhận đề xuất"
-                  value={recommendationForm.destination_trip_id}
-                  onChange={(event) =>
-                    setRecommendationForm((form) => ({
-                      ...form,
-                      destination_trip_id: event.target.value,
-                      ...(event.target.value.trim()
-                        ? { scheduled_start_at: "", scheduled_end_at: "" }
-                        : {}),
-                    }))
-                  }
-                />
-              </label>
-              {!recommendationForm.destination_trip_id.trim() && (
-                <>
-                  <label>
-                    Lịch mới bắt đầu
-                    <input
-                      aria-label="Lịch đề xuất bắt đầu"
-                      type="datetime-local"
-                      step="1"
-                      value={recommendationForm.scheduled_start_at}
-                      onChange={(event) =>
-                        setRecommendationForm((form) => ({
-                          ...form,
-                          scheduled_start_at: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
-                  <label>
-                    Lịch mới kết thúc
-                    <input
-                      aria-label="Lịch đề xuất kết thúc"
-                      type="datetime-local"
-                      step="1"
-                      value={recommendationForm.scheduled_end_at}
-                      onChange={(event) =>
-                        setRecommendationForm((form) => ({
-                          ...form,
-                          scheduled_end_at: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
-                </>
-              )}
-            </>
-          )}
-          <button
-            className="primary-button compact"
-            disabled={busy}
-            type="submit"
-          >
-            Sinh đề xuất
-          </button>
+      <section className="ops-card">
+        <div className="ops-card__header">
+          <div>
+            <h2>Đề xuất điều phối có giải thích</h2>
+            <p className="ops-card__desc">
+              Sinh các phương án thay thế kho, điều chuyển chuyến hoặc giao lại
+              kèm tiêu chí xếp hạng minh bạch.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={generateRecommendation}>
+          <div className="ops-grid">
+            <label>
+              Loại đề xuất
+              <select
+                aria-label="Loại đề xuất"
+                value={recommendationForm.type}
+                onChange={(event) =>
+                  setRecommendationForm((form) => ({
+                    ...form,
+                    type: event.target.value as RecommendationType,
+                    destination_trip_id: "",
+                    scheduled_start_at: "",
+                    scheduled_end_at: "",
+                  }))
+                }
+              >
+                {Object.entries(recommendationLabels).map(([type, label]) => (
+                  <option key={type} value={type}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Mã đối tượng cần điều phối
+              <input
+                aria-label="ID mục tiêu đề xuất"
+                required
+                placeholder="Mã định danh đơn / chuyến / lô"
+                value={recommendationForm.target_id}
+                onChange={(event) =>
+                  setRecommendationForm((form) => ({
+                    ...form,
+                    target_id: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label>
+              Mã cảnh báo liên kết (tùy chọn)
+              <input
+                aria-label="ID cảnh báo cho đề xuất"
+                value={recommendationForm.alert_id}
+                onChange={(event) =>
+                  setRecommendationForm((form) => ({
+                    ...form,
+                    alert_id: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            {recommendationForm.type === "TRIP_REASSIGNMENT" && (
+              <>
+                <label>
+                  Mã chuyến nhận (tùy chọn)
+                  <input
+                    aria-label="ID chuyến nhận đề xuất"
+                    value={recommendationForm.destination_trip_id}
+                    onChange={(event) =>
+                      setRecommendationForm((form) => ({
+                        ...form,
+                        destination_trip_id: event.target.value,
+                        ...(event.target.value.trim()
+                          ? { scheduled_start_at: "", scheduled_end_at: "" }
+                          : {}),
+                      }))
+                    }
+                  />
+                </label>
+                {!recommendationForm.destination_trip_id.trim() && (
+                  <>
+                    <label>
+                      Lịch mới bắt đầu
+                      <input
+                        aria-label="Lịch đề xuất bắt đầu"
+                        type="datetime-local"
+                        step="1"
+                        value={recommendationForm.scheduled_start_at}
+                        onChange={(event) =>
+                          setRecommendationForm((form) => ({
+                            ...form,
+                            scheduled_start_at: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      Lịch mới kết thúc
+                      <input
+                        aria-label="Lịch đề xuất kết thúc"
+                        type="datetime-local"
+                        step="1"
+                        value={recommendationForm.scheduled_end_at}
+                        onChange={(event) =>
+                          setRecommendationForm((form) => ({
+                            ...form,
+                            scheduled_end_at: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+          <div className="ops-card__footer">
+            <span className="ops-card__desc">
+              Mỗi phương án được kiểm tra ràng buộc tải trọng và tồn kho trước
+              khi xếp hạng.
+            </span>
+            <div className="ops-card__footer-end">
+              <button
+                className="primary-button compact"
+                disabled={busy}
+                type="submit"
+              >
+                Sinh đề xuất
+              </button>
+            </div>
+          </div>
         </form>
-        <div className="management-toolbar">
+
+        <div
+          className="ops-grid ops-grid--2"
+          style={{ marginTop: "18px", paddingTop: "16px", borderTop: "1px solid var(--line)" }}
+        >
           <label>
-            Tra cứu theo target ID
+            Tra cứu đề xuất theo mã đối tượng
             <input
               aria-label="Tra cứu đề xuất theo target ID"
+              placeholder="Nhập mã đối tượng cần lọc…"
               value={recommendationTargetSearch}
               onChange={(event) =>
                 setRecommendationTargetSearch(event.target.value)
               }
             />
           </label>
-          <button
-            className="text-button"
-            type="button"
-            onClick={() => void loadRecommendations(recommendationTargetSearch)}
-          >
-            Tra cứu đề xuất đã lưu
-          </button>
+          <div>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() =>
+                void loadRecommendations(recommendationTargetSearch)
+              }
+            >
+              Tra cứu đề xuất đã lưu
+            </button>
+          </div>
         </div>
+
         <div className="control-recommendation-layout">
           <div className="control-recommendation-list">
             {recommendations.map((recommendation) => (
@@ -767,24 +840,42 @@ function CoordinatorControl() {
                   setSelectedCandidate(recommendation.candidates[0]?.id ?? "");
                 }}
               >
-                {recommendationLabels[recommendation.type]}
-                <small>
-                  {recommendation.target_id} · {recommendation.status}
-                </small>
+                <span>{recommendationLabels[recommendation.type]}</span>
+                <small>{recommendation.target_id}</small>
+                <StatusBadge
+                  status={recommendation.status}
+                  label={
+                    RECOMMENDATION_STATUS_LABELS[recommendation.status] ??
+                    recommendation.status
+                  }
+                />
               </button>
             ))}
           </div>
           <div>
             {!selectedRecommendation ? (
-              <p>Chưa có đề xuất được chọn.</p>
+              <EmptyState
+                compact
+                title="Chưa chọn đề xuất"
+                description="Chọn một đề xuất ở cột bên trái hoặc sinh đề xuất mới để xem chi tiết xếp hạng."
+              />
             ) : (
               <>
-                <h3>
-                  {recommendationLabels[selectedRecommendation.type]} ·{" "}
-                  {selectedRecommendation.status}
-                </h3>
-                <p>
-                  Target: {selectedRecommendation.target_id} · sinh lúc{" "}
+                <div className="badge-group" style={{ marginBottom: "6px" }}>
+                  <h3 style={{ margin: 0 }}>
+                    {recommendationLabels[selectedRecommendation.type]}
+                  </h3>
+                  <StatusBadge
+                    status={selectedRecommendation.status}
+                    label={
+                      RECOMMENDATION_STATUS_LABELS[
+                        selectedRecommendation.status
+                      ] ?? selectedRecommendation.status
+                    }
+                  />
+                </div>
+                <p style={{ fontSize: "12.5px", color: "#64748b" }}>
+                  Đối tượng: {selectedRecommendation.target_id} · Khởi tạo lúc{" "}
                   {time(selectedRecommendation.generated_at)}
                 </p>
                 {selectedRecommendation.status === "NO_FEASIBLE_OPTION" && (
@@ -811,11 +902,11 @@ function CoordinatorControl() {
                     <span>
                       <strong>Hạng {candidate.rank}</strong>
                       <small>
-                        Chữ ký ổn định: {candidate.canonical_signature}
+                        Mã đối chiếu phương án: {candidate.canonical_signature}
                       </small>
                       {typeof candidate.proposed_changes.destination_trip_id ===
                         "string" && (
-                        <p>
+                        <p style={{ margin: "4px 0" }}>
                           <b>Chuyến nhận:</b>{" "}
                           {candidate.proposed_changes.destination_trip_id}
                         </p>
@@ -825,14 +916,16 @@ function CoordinatorControl() {
                         <ul>
                           {candidate.hard_constraints.map((constraint) => (
                             <li key={constraint.code}>
-                              <code>{constraint.code}</code>:{" "}
-                              {constraint.detail}
+                              <code className="code-tag">
+                                {constraint.code}
+                              </code>
+                              : {constraint.detail}
                             </li>
                           ))}
                         </ul>
                       </div>
                       <div>
-                        <b>Thành phần xếp hạng</b>
+                        <b>Tiêu chí xếp hạng</b>
                         <dl className="control-rank-components">
                           {Object.entries(candidate.rank_components).map(
                             ([key, value]) => (
@@ -845,7 +938,7 @@ function CoordinatorControl() {
                         </dl>
                       </div>
                       <details>
-                        <summary>Thay đổi đề xuất</summary>
+                        <summary>Chi tiết thay đổi dự kiến</summary>
                         <pre>
                           {JSON.stringify(candidate.proposed_changes, null, 2)}
                         </pre>
@@ -855,35 +948,38 @@ function CoordinatorControl() {
                 ))}
                 {(selectedRecommendation.status === "READY" ||
                   selectedRecommendation.status === "NO_FEASIBLE_OPTION") && (
-                  <div className="management-form">
-                    <label>
+                  <div className="ops-card__footer">
+                    <label style={{ flex: 1, minWidth: "220px" }}>
                       Lý do quyết định
                       <input
                         aria-label="Lý do quyết định đề xuất"
+                        placeholder="Ghi rõ lý do phê duyệt hoặc từ chối phương án"
                         value={decisionReason}
                         onChange={(event) =>
                           setDecisionReason(event.target.value)
                         }
                       />
                     </label>
-                    {selectedRecommendation.status === "READY" && (
+                    <div className="ops-card__footer-end">
                       <button
-                        className="primary-button compact"
+                        className="danger-button"
                         disabled={busy}
                         type="button"
-                        onClick={() => void decide("approve")}
+                        onClick={() => void decide("reject")}
                       >
-                        Phê duyệt phương án
+                        Từ chối đề xuất
                       </button>
-                    )}
-                    <button
-                      className="text-button danger"
-                      disabled={busy}
-                      type="button"
-                      onClick={() => void decide("reject")}
-                    >
-                      Từ chối đề xuất
-                    </button>
+                      {selectedRecommendation.status === "READY" && (
+                        <button
+                          className="primary-button compact"
+                          disabled={busy}
+                          type="button"
+                          onClick={() => void decide("approve")}
+                        >
+                          Phê duyệt phương án
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </>
@@ -892,11 +988,20 @@ function CoordinatorControl() {
         </div>
       </section>
 
-      <section className="management-card">
-        <h2>Dashboard vận hành có thể đối soát</h2>
-        <div className="management-toolbar">
+      <section className="ops-card">
+        <div className="ops-card__header">
+          <div>
+            <h2>Chỉ số vận hành & đối soát nguồn</h2>
+            <p className="ops-card__desc">
+              Theo dõi hiệu suất xử lý đơn, xuất kho, giao hàng và truy vết trực
+              tiếp về danh sách bản ghi gốc.
+            </p>
+          </div>
+        </div>
+
+        <div className="ops-grid">
           <label>
-            Từ (UTC)
+            Từ thời điểm (UTC)
             <input
               aria-label="Dashboard từ UTC"
               type="datetime-local"
@@ -910,7 +1015,7 @@ function CoordinatorControl() {
             />
           </label>
           <label>
-            Đến (UTC)
+            Đến thời điểm (UTC)
             <input
               aria-label="Dashboard đến UTC"
               type="datetime-local"
@@ -923,20 +1028,23 @@ function CoordinatorControl() {
               }
             />
           </label>
-          <button
-            className="primary-button compact"
-            disabled={busy}
-            type="button"
-            onClick={() => void loadDashboard()}
-          >
-            Tải dashboard
-          </button>
+          <div>
+            <button
+              className="primary-button compact"
+              disabled={busy}
+              type="button"
+              onClick={() => void loadDashboard()}
+            >
+              Tải dashboard
+            </button>
+          </div>
         </div>
+
         {dashboard && (
           <>
-            <p className="field-hint">
-              Cửa sổ UTC [{dashboard.from}, {dashboard.to}) · sinh{" "}
-              {time(dashboard.generated_at)}
+            <p className="field-hint" style={{ marginTop: "12px" }}>
+              Khung đối soát UTC [{dashboard.from}, {dashboard.to}) · Tổng hợp
+              lúc {time(dashboard.generated_at)}
             </p>
             <div className="control-metrics">
               {dashboard.metrics.map((metric) => (
@@ -944,7 +1052,7 @@ function CoordinatorControl() {
                   <small>{metricLabels[metric.code] ?? metric.code}</small>
                   <strong>{displayMetric(metric)}</strong>
                   <span>
-                    {metric.numerator} / {metric.denominator}
+                    Tỷ số: {metric.numerator} / {metric.denominator}
                   </span>
                   <button
                     className="text-button"
@@ -991,7 +1099,7 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
   useEffect(() => {
     void load()
       .catch((err: unknown) =>
-        setError(errorText(err, "Không thể tải hàng chờ nhận trả.")),
+        setError(errorText(err, "Không thể tải danh sách hàng chờ nhận trả.")),
       )
       .finally(() => setLoading(false));
   }, [load]);
@@ -999,9 +1107,10 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
   async function confirm(item: EligibleReturn) {
     if (carrierMode) {
       const conditionReason = reasons[item.allocation_id]?.trim();
-      const hasException = item.lines.some((line) =>
-        Number(notEligible[line.allocation_item_id] ?? 0) > 0 ||
-        Number(missing[line.allocation_item_id] ?? 0) > 0,
+      const hasException = item.lines.some(
+        (line) =>
+          Number(notEligible[line.allocation_item_id] ?? 0) > 0 ||
+          Number(missing[line.allocation_item_id] ?? 0) > 0,
       );
       if (hasException && !conditionReason) {
         setError("Hãy nhập lý do cho hàng không đủ điều kiện hoặc thiếu/mất.");
@@ -1016,33 +1125,90 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
             !evidence[line.allocation_item_id]?.trim(),
         )
       ) {
-        setError("Hãy nhập chứng cứ cho từng dòng không đủ điều kiện hoặc thiếu/mất.");
+        setError(
+          "Hãy nhập chứng cứ cho từng dòng không đủ điều kiện hoặc thiếu/mất.",
+        );
         return;
       }
-      const lines = item.lines.map((line) => ({
-        allocation_item_id: line.allocation_item_id,
-        eligible_quantity: Number(quantities[line.allocation_item_id] ?? 0),
-        not_eligible_quantity: Number(notEligible[line.allocation_item_id] ?? 0),
-        ...(item.pre_handover_recall
-          ? { missing_quantity: Number(missing[line.allocation_item_id] ?? 0) }
-          : {}),
-        ...(Number(notEligible[line.allocation_item_id] ?? 0) > 0 ||
-        Number(missing[line.allocation_item_id] ?? 0) > 0
-          ? { condition_reason: conditionReason }
-          : {}),
-        ...(item.pre_handover_recall && evidence[line.allocation_item_id]?.trim()
-          ? { evidence: evidence[line.allocation_item_id].trim() }
-          : {}),
-      })).filter((line) => line.eligible_quantity + line.not_eligible_quantity + ("missing_quantity" in line ? (line.missing_quantity ?? 0) : 0) > 0);
-      if (lines.length === 0) { setError("Hãy nhập số lượng thực nhận hoặc thiếu/mất hợp lệ."); return; }
-      if (!item.pre_handover_recall && !item.delivery_attempt_id) { setError("Không tìm thấy lượt giao cần nhận trả."); return; }
+      const lines = item.lines
+        .map((line) => ({
+          allocation_item_id: line.allocation_item_id,
+          eligible_quantity: Number(quantities[line.allocation_item_id] ?? 0),
+          not_eligible_quantity: Number(
+            notEligible[line.allocation_item_id] ?? 0,
+          ),
+          ...(item.pre_handover_recall
+            ? {
+                missing_quantity: Number(missing[line.allocation_item_id] ?? 0),
+              }
+            : {}),
+          ...(Number(notEligible[line.allocation_item_id] ?? 0) > 0 ||
+          Number(missing[line.allocation_item_id] ?? 0) > 0
+            ? { condition_reason: conditionReason }
+            : {}),
+          ...(item.pre_handover_recall &&
+          evidence[line.allocation_item_id]?.trim()
+            ? { evidence: evidence[line.allocation_item_id].trim() }
+            : {}),
+        }))
+        .filter(
+          (line) =>
+            line.eligible_quantity +
+              line.not_eligible_quantity +
+              ("missing_quantity" in line ? (line.missing_quantity ?? 0) : 0) >
+            0,
+        );
+      if (lines.length === 0) {
+        setError("Hãy nhập số lượng thực nhận hoặc thiếu/mất hợp lệ.");
+        return;
+      }
+      if (!item.pre_handover_recall && !item.delivery_attempt_id) {
+        setError("Không tìm thấy lượt giao cần nhận trả.");
+        return;
+      }
       const payload = item.pre_handover_recall
-        ? { recall_allocation_id: item.allocation_id, lines: lines.map((line) => ({ ...line, missing_quantity: "missing_quantity" in line ? (line.missing_quantity ?? 0) : 0 })) }
-        : { delivery_attempt_id: item.delivery_attempt_id as string, lines: lines.map(({ allocation_item_id, eligible_quantity, not_eligible_quantity, condition_reason }) => ({ allocation_item_id, eligible_quantity, not_eligible_quantity, ...(condition_reason ? { condition_reason } : {}) })) };
-      const signature = JSON.stringify(payload); const previous = keys[item.allocation_id]; const idempotencyKey = previous?.signature === signature ? previous.key : globalThis.crypto.randomUUID();
-      setKeys((values) => ({ ...values, [item.allocation_id]: { key: idempotencyKey, signature } })); setBusy(true); setError(""); setNotice("");
+        ? {
+            recall_allocation_id: item.allocation_id,
+            lines: lines.map((line) => ({
+              ...line,
+              missing_quantity:
+                "missing_quantity" in line ? (line.missing_quantity ?? 0) : 0,
+            })),
+          }
+        : {
+            delivery_attempt_id: item.delivery_attempt_id as string,
+            lines: lines.map(
+              ({
+                allocation_item_id,
+                eligible_quantity,
+                not_eligible_quantity,
+                condition_reason,
+              }) => ({
+                allocation_item_id,
+                eligible_quantity,
+                not_eligible_quantity,
+                ...(condition_reason ? { condition_reason } : {}),
+              }),
+            ),
+          };
+      const signature = JSON.stringify(payload);
+      const previous = keys[item.allocation_id];
+      const idempotencyKey =
+        previous?.signature === signature
+          ? previous.key
+          : globalThis.crypto.randomUUID();
+      setKeys((values) => ({
+        ...values,
+        [item.allocation_id]: { key: idempotencyKey, signature },
+      }));
+      setBusy(true);
+      setError("");
+      setNotice("");
       try {
-        const receipt = await controlApi.confirmCarrierReturn(idempotencyKey, payload);
+        const receipt = await controlApi.confirmCarrierReturn(
+          idempotencyKey,
+          payload,
+        );
         const clearLines = (values: Record<string, string>) => {
           const next = { ...values };
           for (const line of item.lines) delete next[line.allocation_item_id];
@@ -1058,7 +1224,9 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
           delete next[item.allocation_id];
           return next;
         });
-        setNotice(`Đã xác nhận phiếu trả ${receipt.id}; chỉ hàng đủ điều kiện được nhập tồn.`);
+        setNotice(
+          `Đã xác nhận phiếu trả ${receipt.id}; chỉ hàng đủ điều kiện được cộng lại tồn kho.`,
+        );
         await load();
       } catch (err) {
         setError(errorText(err, "Không thể xác nhận hàng trả."));
@@ -1124,17 +1292,23 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
 
   if (loading)
     return (
-      <section className="management-card" role="status">
-        Đang tải hàng trả…
+      <section className="ops-card" role="status">
+        Đang tải danh sách hàng hoàn về kho…
       </section>
     );
+
   return (
-    <>
+    <div className="management-page">
       <div className="content-head">
         <div>
-          <span className="eyebrow pink">{carrierMode ? "VẬN CHUYỂN GIẢ LẬP · HÀNG TRẢ" : "SPRINT 04 · HÀNG TRẢ"}</span>
+          <span className="eyebrow">
+            <span className="dot" /> KIỂM NHẬN HÀNG HOÀN & THU HỒI
+          </span>
           <h1>Xác nhận hàng thực tế về kho</h1>
-          <p>Chỉ số lượng đã kiểm đếm mới được cộng lại tồn kho.</p>
+          <p>
+            Kiểm đếm thực tế từng mặt hàng quay về kho; chỉ số lượng đạt chuẩn
+            mới được cộng lại vào tồn kho khả dụng.
+          </p>
         </div>
       </div>
       {error && (
@@ -1147,44 +1321,89 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
           {notice}
         </div>
       )}
-      <section className="management-card">
-        <h2>Lô có hàng chưa giao, chưa trả</h2>
+      <section className="ops-card">
+        <div className="ops-card__header">
+          <div>
+            <h2>Lô hàng chờ kiểm nhận về kho</h2>
+            <p className="ops-card__desc">
+              Ghi nhận số lượng đủ điều kiện nhập lại tồn, hàng hư hỏng không
+              đạt hoặc thất lạc kèm chứng cứ.
+            </p>
+          </div>
+          <StatusBadge tone="info" label={`${eligible.length} lô chờ nhận`} />
+        </div>
+
         {eligible.length === 0 ? (
-          <p>Không có hàng chờ xác nhận trả.</p>
+          <EmptyState
+            title="Không có hàng chờ xác nhận trả"
+            description="Tất cả các lô hàng hoàn hoặc thu hồi tại kho của bạn đã được đối soát xong."
+          />
         ) : (
           eligible.map((item) => (
             <article key={item.allocation_id} className="control-return">
               <header>
                 <strong>
-                  {item.order_code} · {carrierMode ? (item.tracking_code ?? "Vận đơn giả lập") : item.trip_code}
+                  Đơn {item.order_code} ·{" "}
+                  {carrierMode
+                    ? (item.tracking_code ?? "Chưa cấp mã vận đơn")
+                    : item.trip_code}
                 </strong>
-                <span className="role-pill">{item.warehouse_code}{item.pre_handover_recall ? " · THU HỒI TRƯỚC BÀN GIAO" : ""}</span>
+                <div className="badge-group">
+                  <StatusBadge
+                    tone="info"
+                    label={`Kho ${item.warehouse_code}`}
+                  />
+                  {item.pre_handover_recall && (
+                    <StatusBadge
+                      tone="warning"
+                      label="THU HỒI TRƯỚC BÀN GIAO"
+                    />
+                  )}
+                </div>
               </header>
               <div className="table-scroll">
                 <table className="management-table">
                   <thead>
                     <tr>
-                      <th>Sản phẩm</th>
-                      <th>Đã xuất</th>
-                      <th>Đã giao</th>
-                      <th>Đã trả</th>
-                      <th>Có thể nhận</th>
-                      <th>Thực nhận</th>
-                      {carrierMode && <th>Không đủ điều kiện</th>}
-                      {item.pre_handover_recall && <th>Thiếu/mất</th>}
-                      {item.pre_handover_recall && <th>Chứng cứ ngoại lệ</th>}
+                      <th scope="col">Sản phẩm</th>
+                      <th scope="col" className="num-col">
+                        Đã xuất
+                      </th>
+                      <th scope="col" className="num-col">
+                        Đã giao
+                      </th>
+                      <th scope="col" className="num-col">
+                        Đã trả
+                      </th>
+                      <th scope="col" className="num-col">
+                        Chờ đối soát
+                      </th>
+                      <th scope="col">Thực nhận đạt chuẩn</th>
+                      {carrierMode && <th scope="col">Không đủ điều kiện</th>}
+                      {item.pre_handover_recall && (
+                        <th scope="col">Thiếu/mất</th>
+                      )}
+                      {item.pre_handover_recall && (
+                        <th scope="col">Chứng cứ ngoại lệ</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
                     {item.lines.map((line) => (
                       <tr key={line.allocation_item_id}>
                         <td>
-                          {line.product_code} · {line.product_name}
+                          <strong>{line.product_code}</strong> ·{" "}
+                          {line.product_name}
                         </td>
-                        <td>{line.issued_quantity}</td>
-                        <td>{line.delivered_quantity}</td>
-                        <td>{line.returned_quantity}</td>
-                        <td>{line.outstanding_quantity ?? line.returnable_quantity}</td>
+                        <td className="num-col">{line.issued_quantity}</td>
+                        <td className="num-col">{line.delivered_quantity}</td>
+                        <td className="num-col">{line.returned_quantity}</td>
+                        <td className="num-col">
+                          <strong>
+                            {line.outstanding_quantity ??
+                              line.returnable_quantity}
+                          </strong>
+                        </td>
                         <td>
                           <input
                             aria-label={`Số lượng trả ${line.product_code}`}
@@ -1200,19 +1419,76 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
                             }
                           />
                         </td>
-                        {carrierMode && <td><input aria-label={`Số lượng không đủ điều kiện ${line.product_code}`} type="number" min="0" max={line.outstanding_quantity ?? line.returnable_quantity} value={notEligible[line.allocation_item_id] ?? "0"} onChange={(event) => setNotEligible((values) => ({ ...values, [line.allocation_item_id]: event.target.value }))} /></td>}
-                        {item.pre_handover_recall && <td><input aria-label={`Số lượng thiếu mất ${line.product_code}`} type="number" min="0" max={line.outstanding_quantity ?? line.returnable_quantity} value={missing[line.allocation_item_id] ?? "0"} onChange={(event) => setMissing((values) => ({ ...values, [line.allocation_item_id]: event.target.value }))} /></td>}
-                        {item.pre_handover_recall && <td><input aria-label={`Chứng cứ thu hồi ${line.product_code}`} value={evidence[line.allocation_item_id] ?? ""} onChange={(event) => setEvidence((values) => ({ ...values, [line.allocation_item_id]: event.target.value }))} /></td>}
+                        {carrierMode && (
+                          <td>
+                            <input
+                              aria-label={`Số lượng không đủ điều kiện ${line.product_code}`}
+                              type="number"
+                              min="0"
+                              max={
+                                line.outstanding_quantity ??
+                                line.returnable_quantity
+                              }
+                              value={
+                                notEligible[line.allocation_item_id] ?? "0"
+                              }
+                              onChange={(event) =>
+                                setNotEligible((values) => ({
+                                  ...values,
+                                  [line.allocation_item_id]: event.target.value,
+                                }))
+                              }
+                            />
+                          </td>
+                        )}
+                        {item.pre_handover_recall && (
+                          <td>
+                            <input
+                              aria-label={`Số lượng thiếu mất ${line.product_code}`}
+                              type="number"
+                              min="0"
+                              max={
+                                line.outstanding_quantity ??
+                                line.returnable_quantity
+                              }
+                              value={missing[line.allocation_item_id] ?? "0"}
+                              onChange={(event) =>
+                                setMissing((values) => ({
+                                  ...values,
+                                  [line.allocation_item_id]: event.target.value,
+                                }))
+                              }
+                            />
+                          </td>
+                        )}
+                        {item.pre_handover_recall && (
+                          <td>
+                            <input
+                              aria-label={`Chứng cứ thu hồi ${line.product_code}`}
+                              placeholder="Số biên bản kiểm kê"
+                              value={evidence[line.allocation_item_id] ?? ""}
+                              onChange={(event) =>
+                                setEvidence((values) => ({
+                                  ...values,
+                                  [line.allocation_item_id]: event.target.value,
+                                }))
+                              }
+                            />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <div className="management-form">
-                <label>
-                  {item.pre_handover_recall ? "Lý do ngoại lệ" : "Lý do"}
+              <div className="ops-card__footer">
+                <label style={{ flex: 1, minWidth: "240px" }}>
+                  {item.pre_handover_recall
+                    ? "Ghi chú tình trạng / ngoại lệ"
+                    : "Ghi chú nhận hoàn"}
                   <input
                     aria-label={`Lý do nhận trả ${item.order_code}`}
+                    placeholder="Ghi nhận tình trạng kiện hàng khi về kho"
                     value={reasons[item.allocation_id] ?? ""}
                     onChange={(event) =>
                       setReasons((values) => ({
@@ -1222,33 +1498,45 @@ function WarehouseReturns({ carrierMode = false }: { carrierMode?: boolean }) {
                     }
                   />
                 </label>
-                <button
-                  className="primary-button compact"
-                  disabled={busy}
-                  type="button"
-                  onClick={() => void confirm(item)}
-                >
-                  {item.pre_handover_recall ? "Xác nhận thu hồi" : "Xác nhận hàng trả"} {item.order_code}
-                </button>
+                <div className="ops-card__footer-end">
+                  <button
+                    className="primary-button compact"
+                    disabled={busy}
+                    type="button"
+                    onClick={() => void confirm(item)}
+                  >
+                    {item.pre_handover_recall
+                      ? "Xác nhận thu hồi"
+                      : "Xác nhận hàng trả"}{" "}
+                    {item.order_code}
+                  </button>
+                </div>
               </div>
             </article>
           ))
         )}
       </section>
-    </>
+    </div>
   );
 }
 
-export function ControlPage({ role, carrierMode = false }: { role: Role; carrierMode?: boolean }) {
-  if (role === "WAREHOUSE_STAFF") return <WarehouseReturns carrierMode={carrierMode} />;
+export function ControlPage({
+  role,
+  carrierMode = false,
+}: {
+  role: Role;
+  carrierMode?: boolean;
+}) {
+  if (role === "WAREHOUSE_STAFF")
+    return <WarehouseReturns carrierMode={carrierMode} />;
   if (role !== "COORDINATOR")
     return (
       <section className="connection-box">
-        <span className="eyebrow pink">KHÔNG CÓ QUYỀN</span>
+        <span className="eyebrow">GIỚI HẠN PHÂN QUYỀN</span>
         <h1>Bạn không có quyền truy cập</h1>
         <p>
-          Trung tâm điều hành chỉ dành cho điều phối viên và nhân viên kho đúng
-          phạm vi.
+          Trung tâm điều hành chỉ dành cho điều phối viên và nhân sự kho đúng
+          phạm vi phụ trách.
         </p>
       </section>
     );
@@ -1257,10 +1545,13 @@ export function ControlPage({ role, carrierMode = false }: { role: Role; carrier
     <section className="management-page" aria-labelledby="control-title">
       <div className="content-head">
         <div>
-          <span className="eyebrow pink">SPRINT 04 · CONTROL PLANE</span>
+          <span className="eyebrow">
+            <span className="dot" /> GIÁM SÁT & ĐIỀU HÀNH VẬN HÀNH
+          </span>
           <h1 id="control-title">Trung tâm điều hành</h1>
           <p>
-            Cảnh báo, đề xuất giải thích được và KPI truy vết về dữ liệu nguồn.
+            Giám sát cảnh báo theo thời gian thực, phê duyệt phương án điều phối
+            thay thế và đối soát chỉ số vận hành.
           </p>
         </div>
       </div>

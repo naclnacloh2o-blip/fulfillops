@@ -394,3 +394,56 @@ test("TC-046 warehouse staff báo sai lệch kèm lý do", async () => {
   );
   assert.ok(await screen.findByText(/có sai lệch/i));
 });
+
+test("coordinator có thể bỏ gán kho cho nhân viên", async () => {
+  let assignment: unknown;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === "/api/orders?page=1&page_size=100&status=CONFIRMED")
+      return json({
+        items: [],
+        pagination: {
+          page: 1,
+          page_size: 100,
+          total_items: 0,
+          total_pages: 0,
+        },
+      });
+    if (url === "/api/warehouses?page=1&page_size=100")
+      return json({
+        items: warehouses,
+        pagination: { page: 1, page_size: 100, total_items: 2, total_pages: 1 },
+      });
+    if (url === "/api/fulfillment/staff")
+      return json({
+        items: [
+          {
+            id: "staff-1",
+            full_name: "Nhân viên Hà",
+            email: "ha@example.test",
+            warehouse_id: "warehouse-1",
+          },
+        ],
+      });
+    if (url === "/api/fulfillment/staff/staff-1") {
+      assignment = JSON.parse(String(init?.body));
+      return json({
+        id: "staff-1",
+        full_name: "Nhân viên Hà",
+        email: "ha@example.test",
+        warehouse_id: null,
+      });
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+
+  render(<FulfillmentPage role="COORDINATOR" userId="coordinator-1" />);
+  const warehouseSelect = await screen.findByLabelText(
+    "Kho làm việc của Nhân viên Hà",
+  );
+  fireEvent.change(warehouseSelect, { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: /lưu kho/i }));
+
+  await waitFor(() => assert.deepEqual(assignment, { warehouse_id: null }));
+  assert.ok(await screen.findByText(/đã cập nhật kho làm việc/i));
+});

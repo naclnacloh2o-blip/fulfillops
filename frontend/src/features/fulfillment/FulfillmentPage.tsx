@@ -300,13 +300,12 @@ export function FulfillmentPage({
 
   async function saveStaffWarehouse(staffId: string) {
     const warehouseId = staffWarehouse[staffId];
-    if (!warehouseId) return;
     setBusy(true);
     setError("");
     try {
       const updated = await fulfillmentApi.assignStaffWarehouse(
         staffId,
-        warehouseId,
+        warehouseId || null,
       );
       setStaff((items) =>
         items.map((item) => (item.id === updated.id ? updated : item)),
@@ -656,7 +655,7 @@ export function FulfillmentPage({
                         <button
                           className="text-button"
                           type="button"
-                          disabled={busy || !staffWarehouse[person.id]}
+                          disabled={busy}
                           onClick={() => void saveStaffWarehouse(person.id)}
                         >
                           Lưu kho

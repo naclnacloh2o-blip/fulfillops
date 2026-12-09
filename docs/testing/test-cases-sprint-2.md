@@ -10,6 +10,11 @@
 | TC-043 | AC-FR020-01 | Hai kho và một staff. Đọc/gán ở kho sai, thử với driver và không có phiên. Gán tại kho đúng, thử đổi kho của staff đang có việc, bắt đầu, báo thiếu lý do, báo sai lệch và resume. | Vai trò/phạm vi bị chặn theo hợp đồng. Chỉ thấy lô đúng kho và kho làm việc giữ nguyên khi không thể điều chuyển. Tác vụ đổi đúng trạng thái và reason. |
 | TC-044 | AC-FR021-01 | Thử xuất trước READY, sau đó đưa về READY và gửi hai request issue song song. | 409 trước READY, một lần xuất thành công. On-hand giảm 4, lượng giữ về 0, chỉ một DEDUCT. |
 | TC-045 | AC-FR022-01 | Hủy đơn đã xuất một trong hai lô. Hủy đơn khác khi chưa xuất. | Đơn đã xuất bị chặn. Đơn thứ hai và tác vụ chuyển CANCELLED, giữ giảm đúng 2, một RELEASE. |
-| TC-046 | AC-FR020-02 | Điều phối viên mở điều phối kho, chọn đơn và chia kho, duyệt và gán. Nhân viên đăng nhập và thao tác đúng quyền. | UI gọi API theo hợp đồng, hiển thị lô, tiến độ, lý do và hạn chế theo vai trò. |
+| TC-046 | AC-FR020-02 | Chọn đơn 5 sản phẩm với hai kho có 3 và 2. Thử thêm ca tổng tồn đã khai báo chỉ có 4. Duyệt phương án đủ, phân công và thao tác theo vai trò nhân viên kho. | UI tự điền 3 + 2 và gửi đúng phương án khi duyệt. Với tổng 4, UI hiển thị thiếu 1 và khóa nút duyệt. UI hiển thị lô, tiến độ, lý do và hạn chế theo vai trò. |
 | TC-047 | AC-FR019-03 | Dựng baseline S1 với đơn và tồn lịch sử rồi chạy migration cộng thêm S2. | Snapshot, nguồn, số dư và lịch sử ban đầu còn nguyên. Allocation và task mới rỗng. |
 | TC-048 | AC-FR019-02 | Hai kết nối giữ khóa cập nhật kho inactive và thử duyệt phân bổ vào kho đó. | Duyệt chờ khóa. Sau khi kho inactive, trả 409, không có allocation và số dư giữ nguyên. |
+
+## Kiểm tra bổ sung cho WBS 2.3
+
+- Đã kiểm trực tiếp hàm gợi ý bằng Node.js với sáu ca gồm chia đủ, chia thiếu, ưu tiên kho đủ, không có kho, tồn chưa khai báo hoặc bằng không, và nhiều mặt hàng. Sáu ca đạt.
+- Đã kiểm cú pháp kịch bản Chromium bằng Python. Hai ca UI của TC-046 và kịch bản Chromium cần chạy lại trên môi trường có dependencies và PostgreSQL thử.

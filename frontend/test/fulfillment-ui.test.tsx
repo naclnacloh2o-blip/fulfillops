@@ -80,7 +80,7 @@ const warehouses = [
   },
 ];
 
-test("TC-046 coordinator chia một dòng qua nhiều kho và duyệt đúng payload", async () => {
+function mockCoordinatorStock(availableByWarehouse: readonly [number, number]) {
   let approval: unknown;
   globalThis.fetch = async (input, init) => {
     const url = String(input);
@@ -119,42 +119,28 @@ test("TC-046 coordinator chia một dòng qua nhiều kho và duyệt đúng pay
         order_code: "DH-001",
         calculated_at: "2026-11-30T02:00:00.000Z",
         reservation_created: false,
-        warehouses: [
-          {
-            warehouse_id: "warehouse-1",
-            warehouse_code: "HN",
-            warehouse_name: "Kho Hà Nội",
-            status: "ENOUGH",
+        warehouses: warehouses.map((warehouse, index) => {
+          const available = availableByWarehouse[index];
+          const shortage = Math.max(0, order.items[0].quantity - available);
+          const status = shortage > 0 ? "SHORTAGE" : "ENOUGH";
+          return {
+            warehouse_id: warehouse.id,
+            warehouse_code: warehouse.warehouse_code,
+            warehouse_name: warehouse.name,
+            status,
             items: [
               {
                 product_code: "nuoc-001",
                 product_name: "Nước lọc",
                 unit: "chai",
-                required_quantity: 10,
-                available_quantity: 6,
-                shortage_quantity: 4,
-                status: "SHORTAGE",
+                required_quantity: order.items[0].quantity,
+                available_quantity: available,
+                shortage_quantity: shortage,
+                status,
               },
             ],
-          },
-          {
-            warehouse_id: "warehouse-2",
-            warehouse_code: "BN",
-            warehouse_name: "Kho Bắc Ninh",
-            status: "ENOUGH",
-            items: [
-              {
-                product_code: "nuoc-001",
-                product_name: "Nước lọc",
-                unit: "chai",
-                required_quantity: 10,
-                available_quantity: 8,
-                shortage_quantity: 2,
-                status: "SHORTAGE",
-              },
-            ],
-          },
-        ],
+          };
+        }),
       });
     if (url === "/api/fulfillment?order_id=order-1") return json({ items: [] });
     if (url === "/api/fulfillment/orders/order-1/approve") {
@@ -195,32 +181,65 @@ test("TC-046 coordinator chia một dòng qua nhiều kho và duyệt đúng pay
     }
     throw new Error(`Unexpected fetch ${url}`);
   };
+  return () => approval;
+}
 
+test("TC-046 coordinator nhận đề xuất chia nhiều kho và duyệt đúng payload", async () => {
+  const getApproval = mockCoordinatorStock([6, 8]);
   render(<FulfillmentPage role="COORDINATOR" userId="coordinator-1" />);
   assert.ok(await screen.findByText(/lập phương án phân bổ/i));
+  assert.equal(
+    (screen.getByLabelText("Kho dòng 1") as HTMLSelectElement).value,
+    "warehouse-1",
+  );
+  assert.equal(
+    (screen.getByLabelText("Kho dòng 2") as HTMLSelectElement).value,
+    "warehouse-2",
+  );
+  assert.equal(
+    (screen.getByLabelText("Số lượng dòng 1") as HTMLInputElement).value,
+    "6",
+  );
+  assert.equal(
+    (screen.getByLabelText("Số lượng dòng 2") as HTMLInputElement).value,
+    "4",
+  );
+  assert.equal(getApproval(), undefined);
+
   fireEvent.change(screen.getByLabelText("Số lượng dòng 1"), {
-    target: { value: "6" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: /thêm dòng chia kho/i }));
-  fireEvent.change(screen.getByLabelText("Kho dòng 2"), {
-    target: { value: "warehouse-2" },
+    target: { value: "5" },
   });
   fireEvent.change(screen.getByLabelText("Số lượng dòng 2"), {
-    target: { value: "4" },
+    target: { value: "5" },
   });
   fireEvent.click(screen.getByRole("button", { name: /duyệt & giữ hàng/i }));
 
   await waitFor(() =>
-    assert.deepEqual(approval, {
+    assert.deepEqual(getApproval(), {
       lines: [
-        { order_item_id: "item-1", warehouse_id: "warehouse-1", quantity: 6 },
-        { order_item_id: "item-1", warehouse_id: "warehouse-2", quantity: 4 },
+        { order_item_id: "item-1", warehouse_id: "warehouse-1", quantity: 5 },
+        { order_item_id: "item-1", warehouse_id: "warehouse-2", quantity: 5 },
       ],
     }),
   );
   assert.ok(
     await screen.findByText(/đã duyệt phương án và giữ tồn kho nguyên tử/i),
   );
+});
+
+test("TC-046 báo số còn thiếu và khóa duyệt khi tổng tồn không đủ", async () => {
+  const getApproval = mockCoordinatorStock([6, 3]);
+  render(<FulfillmentPage role="COORDINATOR" userId="coordinator-1" />);
+
+  assert.ok(
+    await screen.findByText(/nuoc-001 còn thiếu 1 chai trong phương án/i),
+  );
+  const approve = screen.getByRole("button", {
+    name: /duyệt & giữ hàng/i,
+  }) as HTMLButtonElement;
+  assert.equal(approve.disabled, true);
+  fireEvent.click(approve);
+  assert.equal(getApproval(), undefined);
 });
 
 test("TC-046 warehouse staff xử lý ASSIGNED → IN_PROGRESS → READY → ISSUED", async () => {

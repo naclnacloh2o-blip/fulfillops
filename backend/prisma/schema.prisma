@@ -335,6 +335,7 @@ model Allocation {
   originAllocation    Allocation?       @relation("AllocationRecovery", fields: [originAllocationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   recoveryAllocations Allocation[]      @relation("AllocationRecovery")
   returnReceipts      ReturnReceipt[]
+  shipments           CarrierShipment[]
 
   @@unique([orderId, generation, warehouseId])
   @@index([orderId, status])
@@ -642,4 +643,58 @@ model ReturnReceiptLine {
   @@unique([receiptId, allocationItemId])
   @@index([allocationItemId])
   @@map("return_receipt_lines")
+}
+
+enum CarrierShipmentStatus {
+  DRAFT
+  HANDED_OVER
+  RESULT_RECORDED
+  CANCELLED
+
+  @@map("carrier_shipment_status")
+}
+
+model Carrier {
+  id            String            @id @default(uuid()) @db.Uuid
+  code          String            @unique @db.VarChar(30)
+  name          String            @db.VarChar(200)
+  active        Boolean           @default(true)
+  dailyLotLimit Int?              @map("daily_lot_limit")
+  version       Int               @default(1)
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  shipments     CarrierShipment[]
+
+  @@map("carriers")
+}
+
+model CarrierShipment {
+  id            String                @id @default(uuid()) @db.Uuid
+  trackingCode  String                @unique @map("tracking_code") @db.VarChar(60)
+  allocationId  String                @map("allocation_id") @db.Uuid
+  carrierId     String                @map("carrier_id") @db.Uuid
+  status        CarrierShipmentStatus @default(DRAFT)
+  handoverDueAt DateTime              @map("handover_due_at") @db.Timestamptz(3)
+  deliveryNote  String?               @map("delivery_note") @db.VarChar(500)
+  handedOverAt  DateTime?             @map("handed_over_at") @db.Timestamptz(3)
+  version       Int                   @default(1)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  allocation    Allocation            @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  carrier       Carrier               @relation(fields: [carrierId], references: [id], onDelete: Restrict)
+
+  @@index([carrierId, handoverDueAt, status])
+  @@index([allocationId])
+  @@map("carrier_shipments")
+}
+
+model CarrierCommandReplay {
+  actorId     String @map("actor_id") @db.Uuid
+  command     String @db.VarChar(60)
+  key         String @db.VarChar(100)
+  payloadHash String @map("payload_hash") @db.VarChar(64)
+  response    Json
+
+  @@id([actorId, command, key])
+  @@map("carrier_command_replays")
 }

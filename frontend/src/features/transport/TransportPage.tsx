@@ -13,6 +13,7 @@ import {
   StatusBadge,
   TRIP_STATUS_LABELS,
 } from "../../shared/ui/ops-ui";
+import { CarrierHandoverPanel } from "./CarrierHandoverPanel";
 import {
   transportApi,
   type BusyInterval,
@@ -128,6 +129,7 @@ interface DeliveryDraft {
 
 export function TransportPage({ role }: { role: Role }) {
   const coordinator = role === "COORDINATOR";
+  const [transportTab, setTransportTab] = useState<"trips" | "carrier">("trips");
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -537,7 +539,7 @@ export function TransportPage({ role }: { role: Role }) {
       ),
     ) ?? false;
 
-  if (loading)
+  if (loading && (!coordinator || transportTab === "trips"))
     return (
       <section className="ops-card" role="status">
         Đang tải điều phối vận chuyển…
@@ -554,11 +556,45 @@ export function TransportPage({ role }: { role: Role }) {
           <h1 id="transport-title">Điều phối chuyến giao</h1>
           <p>
             {coordinator
-              ? "Quản lý đội xe, hồ sơ tài xế, ghép lô hàng xuất kho vào chuyến và theo dõi tiến độ giao."
+              ? "Quản lý đội xe, hồ sơ tài xế, ghép lô hàng xuất kho vào chuyến hoặc bàn giao đối tác Carrier."
               : "Tiếp nhận lộ trình chuyến giao được phân công và ghi nhận kết quả thực tế tại điểm nhận."}
           </p>
         </div>
+        {coordinator && (
+          <div role="tablist" aria-label="Chế độ vận chuyển">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={transportTab === "trips"}
+              className={
+                transportTab === "trips"
+                  ? "primary-button compact"
+                  : "secondary-button"
+              }
+              onClick={() => setTransportTab("trips")}
+            >
+              Chuyến giao nội bộ
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={transportTab === "carrier"}
+              className={
+                transportTab === "carrier"
+                  ? "primary-button compact"
+                  : "secondary-button"
+              }
+              onClick={() => setTransportTab("carrier")}
+            >
+              Vận đơn & bàn giao (Carrier)
+            </button>
+          </div>
+        )}
       </div>
+      {coordinator && transportTab === "carrier" ? (
+        <CarrierHandoverPanel />
+      ) : (
+        <>
       {error && (
         <div className="form-error" role="alert">
           {error}
@@ -1311,6 +1347,8 @@ export function TransportPage({ role }: { role: Role }) {
           )}
         </div>
       </section>
+        </>
+      )}
     </section>
   );
 }

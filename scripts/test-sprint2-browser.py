@@ -18,13 +18,13 @@ def fixture(page):
         "unit_weight_kg": "0.500",
     }, 201)
     warehouses = []
-    for ordinal in ("a", "b"):
+    for ordinal, quantity in (("a", 3), ("b", 2)):
         warehouse = request(page, "POST", "/warehouses", {
             "warehouse_code": "browser-s2-" + RUN + "-" + ordinal,
             "name": "Kho phân bổ thử " + ordinal,
             "address": "Địa chỉ giả",
         }, 201)
-        request(page, "PUT", "/warehouses/" + warehouse["id"] + "/inventory/" + product["id"], {"quantity": 3})
+        request(page, "PUT", "/warehouses/" + warehouse["id"] + "/inventory/" + product["id"], {"quantity": quantity})
         warehouses.append(warehouse)
     order = request(page, "POST", "/orders", {
         "order_code": "browser-s2-" + RUN,
@@ -43,11 +43,10 @@ with sync_playwright() as playwright:
     coordinator.goto(BASE + "/fulfillment")
     expect(coordinator.get_by_role("heading", name="Phân bổ & thực hiện đơn")).to_be_visible()
     coordinator.get_by_label("Đơn hàng đã xác nhận").select_option(order["id"])
-    coordinator.get_by_label("Kho dòng 1", exact=True).select_option(first["id"])
-    coordinator.get_by_label("Số lượng dòng 1", exact=True).fill("3")
-    coordinator.get_by_role("button", name=re.compile("Thêm dòng chia kho")).click()
-    coordinator.get_by_label("Kho dòng 2", exact=True).select_option(second["id"])
-    coordinator.get_by_label("Số lượng dòng 2", exact=True).fill("2")
+    expect(coordinator.get_by_label("Kho dòng 1", exact=True)).to_have_value(first["id"])
+    expect(coordinator.get_by_label("Số lượng dòng 1", exact=True)).to_have_value("3")
+    expect(coordinator.get_by_label("Kho dòng 2", exact=True)).to_have_value(second["id"])
+    expect(coordinator.get_by_label("Số lượng dòng 2", exact=True)).to_have_value("2")
     coordinator.get_by_role("button", name="Duyệt & giữ hàng").click()
     expect(coordinator.get_by_text(re.compile("Đã duyệt phương án"))).to_be_visible()
 

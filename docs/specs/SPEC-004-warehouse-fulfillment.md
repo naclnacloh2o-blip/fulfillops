@@ -12,6 +12,7 @@
 
 - Actor chính là điều phối viên, kích hoạt khi cần đưa đơn đã xác nhận vào xử lý.
 - Tiền điều kiện gồm quyền coordinator, đơn CONFIRMED và chưa có phân bổ hiệu lực. Người duyệt xem tồn khả dụng theo kho.
+- Màn hình điền phương án dự thảo cho từng dòng theo tồn khả dụng. Ưu tiên kho đầu tiên đủ cho cả dòng. Nếu từng kho đều thiếu, lấy lần lượt từ các kho có tồn khả dụng đã biết cho đến khi đủ. Khi phương án còn thiếu, hiển thị số chưa phân bổ và chặn duyệt đến khi tổng mỗi dòng khớp số đặt. Điều phối viên có thể chỉnh phương án trước khi duyệt.
 - Luồng chính chọn kho và số lượng cho mỗi dòng đơn. Tổng số trên mọi kho khớp chính xác số lượng từng dòng. Duyệt tạo một Allocation và một WarehouseTask theo từng cặp đơn/kho, ghi các dòng phân bổ, tăng reserved, version và ghi RESERVE, audit trong một giao dịch.
 - Luồng thay thế dùng nhiều kho cho một dòng hoặc nhiều dòng cùng kho. Kho vô hiệu, dòng lạ, số lượng sai hoặc trùng cùng dòng/kho bị từ chối. Thiếu tồn, trạng thái thay đổi hoặc duyệt đồng thời bị từ chối toàn bộ.
 - Hậu điều kiện là phương án được giữ đủ hoặc mọi số dư và phân bổ giữ nguyên khi lỗi.
@@ -60,5 +61,5 @@ GET danh sách và duyệt trả `{items:[...]}`. Cập nhật tác vụ trả �
 | AC-FR020-01 | Nhân viên chỉ đọc kho mình, chỉ xử lý tác vụ được gán. Điều phối viên gán đúng kho, không thể điều chuyển nhân viên đang giữ tác vụ mở và xử lý sai lệch có lý do | TC-043 |
 | AC-FR021-01 | Chỉ READY được xuất. Xuất hai lần chỉ ghi DEDUCT một lần, giảm on-hand và reserved đúng lượng | TC-044 |
 | AC-FR022-01 | Hủy trước xuất trả lượng giữ. Hủy sau bất kỳ xuất nào bị từ chối và giữ nguyên trạng thái | TC-045 |
-| AC-FR020-02 | UI điều phối phục vụ từ chọn đơn, chia kho, duyệt, phân công đến theo dõi. Nhân viên thao tác quy trình đúng quyền | TC-046 |
+| AC-FR020-02 | UI điền phương án chia kho từ tồn khả dụng, báo số lượng chưa phân bổ và chặn duyệt phương án thiếu. Điều phối viên có thể chỉnh, duyệt, phân công và theo dõi. Nhân viên thao tác đúng quyền | TC-046 |
 | AC-FR019-03 | Nâng phiên bản giữ nguyên tồn, snapshot và nguồn gốc S1, không tạo phân bổ hoặc tác vụ giả | TC-047 |

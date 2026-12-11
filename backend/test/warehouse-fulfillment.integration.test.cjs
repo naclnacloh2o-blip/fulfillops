@@ -310,6 +310,10 @@ test("TC-043 TC-044 TC-045: roles, discrepancy, one-time issue, release on cance
     "STAFF_HAS_ACTIVE_TASKS",
   );
   assert.equal(
+    (await patch(staffPath, co, { warehouse_id: null }, 409)).code,
+    "STAFF_HAS_ACTIVE_TASKS",
+  );
+  assert.equal(
     (await rows("SELECT warehouse_id FROM users WHERE id=$1", [staff.id]))[0]
       .warehouse_id,
     first.id,
@@ -354,6 +358,21 @@ test("TC-043 TC-044 TC-045: roles, discrepancy, one-time issue, release on cance
   assert.equal(
     issues.find(({ status }) => status === 200).data.status,
     "ISSUED",
+  );
+  const unassigned = await patch(staffPath, co, { warehouse_id: null });
+  assert.equal(unassigned.warehouse_id, null);
+  assert.deepEqual(
+    (
+      await rows(
+        "SELECT actor_id, before_state, after_state FROM audit_logs WHERE entity_type='USER' AND entity_id=$1 AND action='WAREHOUSE_STAFF_ASSIGNED' AND after_state->>'warehouse_id' IS NULL ORDER BY created_at DESC LIMIT 1",
+        [staff.id],
+      )
+    )[0],
+    {
+      actor_id: co.id,
+      before_state: { warehouse_id: first.id },
+      after_state: { warehouse_id: null },
+    },
   );
   assert.deepEqual(await stock(first.id, product.id), {
     quantity: 6,

@@ -28,6 +28,21 @@ export interface AdminUserPage {
   };
 }
 
+export interface AdminCarrier {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminCarrierPage {
+  items: AdminCarrier[];
+  pagination: AdminUserPage["pagination"];
+}
+
 function query(values: Record<string, string | number | boolean | undefined>) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {
@@ -70,4 +85,10 @@ export const adminApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  listCarriers: (filters: { q?: string; active?: string; page?: number }, signal?: AbortSignal) =>
+    request<AdminCarrierPage>(`/api/admin/carriers${query({ page: 1, page_size: 20, ...filters })}`, { signal }),
+  createCarrier: (payload: { code: string; name: string }) =>
+    request<AdminCarrier>("/api/admin/carriers", { method: "POST", body: JSON.stringify(payload) }),
+  updateCarrier: (id: string, payload: { name?: string; active?: boolean; expected_version: number }) =>
+    request<AdminCarrier>(`/api/admin/carriers/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) }),
 };

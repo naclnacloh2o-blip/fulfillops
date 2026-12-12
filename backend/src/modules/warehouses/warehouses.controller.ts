@@ -11,15 +11,15 @@ export class WarehousesController {
   @Authorized("COORDINATOR") @Post()
   create(@Req() request: AuthRequest, @Body() body: unknown) {
     assertJsonContentType(request.headers);
-    return this.warehousesService.create(validateWarehouseBody(body, false));
+    return this.warehousesService.create(validateWarehouseBody(body, false), request.auth!.user.id);
   }
   @Authorized("COORDINATOR", "WAREHOUSE_STAFF") @Get()
-  findAll(@Query() query: Record<string, unknown>) { return this.warehousesService.findAll(validateWarehouseListQuery(query)); }
+  findAll(@Req() request: AuthRequest, @Query() query: Record<string, unknown>) { return this.warehousesService.findAll(validateWarehouseListQuery(query), request.auth!.user); }
   @Authorized("COORDINATOR", "WAREHOUSE_STAFF") @Get(":id")
-  findOne(@Param("id") id: string) { return this.warehousesService.findOne(validateWarehouseId(id)); }
+  findOne(@Req() request: AuthRequest, @Param("id") id: string) { return this.warehousesService.findOne(validateWarehouseId(id), request.auth!.user); }
   @Authorized("COORDINATOR") @Patch(":id")
   update(@Req() request: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
     assertJsonContentType(request.headers);
-    return this.warehousesService.update(validateWarehouseId(id), validateWarehouseBody(body, true));
+    return this.warehousesService.update(validateWarehouseId(id), validateWarehouseBody(body, true), request.auth!.user.id);
   }
 }

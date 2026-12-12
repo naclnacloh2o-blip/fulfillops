@@ -35,6 +35,7 @@ export interface InventoryItem {
   unit: string;
   quantity: number;
   reserved_quantity: number;
+  available_quantity?: number;
   version: number;
   updated_at?: string;
 }
@@ -77,7 +78,7 @@ export const catalogApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  updateProduct: (id: string, payload: Partial<Omit<Product, "id">>) =>
+  updateProduct: (id: string, payload: Partial<Omit<Product, "id">> & { acknowledge_warnings?: boolean }) =>
     request<Product>(`/api/products/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
@@ -91,7 +92,7 @@ export const catalogApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  updateWarehouse: (id: string, payload: Partial<Omit<Warehouse, "id">>) =>
+  updateWarehouse: (id: string, payload: Partial<Omit<Warehouse, "id">> & { acknowledge_warnings?: boolean }) =>
     request<Warehouse>(`/api/warehouses/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
@@ -106,7 +107,7 @@ export const catalogApi = {
   updateInventory: (
     warehouseId: string,
     productId: string,
-    payload: { quantity: number; expected_version?: number; reason?: string },
+    payload: { quantity: number; expected_version?: number; reason: string },
   ) =>
     request<InventoryItem>(
       `/api/warehouses/${encodeURIComponent(warehouseId)}/inventory/${encodeURIComponent(productId)}`,

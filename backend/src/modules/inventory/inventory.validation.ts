@@ -57,10 +57,38 @@ export function validateInventoryListQuery(
   return { page, page_size: pageSize, product_code: productCode };
 }
 
+const MOVEMENT_TYPES = new Set(["INIT", "ADJUST", "RESERVE", "RELEASE", "DEDUCT", "RETURN"]);
+
+export function validateMovementListQuery(raw: Record<string, unknown>) {
+  const allowed = new Set(["page", "page_size", "movement_type", "from", "to"]);
+  for (const key of Object.keys(raw)) {
+    if (!allowed.has(key)) throw apiError(400, "INVALID_QUERY", "Tham số truy vấn không được hỗ trợ.", [{ field: key, reason: "unknown_query_param" }]);
+  }
+  const page = raw.page === undefined ? 1 : parsePositiveInteger(raw.page, MAX_INT32);
+  const pageSize = raw.page_size === undefined ? 20 : parsePositiveInteger(raw.page_size, 100);
+  if (page === null || pageSize === null) throw apiError(400, "INVALID_PAGINATION", "Tham số phân trang không hợp lệ.");
+  let movementType: string | undefined;
+  if (raw.movement_type !== undefined) {
+    if (typeof raw.movement_type !== "string" || !MOVEMENT_TYPES.has(raw.movement_type)) throw apiError(400, "INVALID_QUERY", "Loại biến động không hợp lệ.");
+    movementType = raw.movement_type;
+  }
+  const parseInstant = (value: unknown, field: string) => {
+    if (value === undefined) return undefined;
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(value)) throw apiError(400, "INVALID_QUERY", `Mốc ${field} phải là ISO-8601.`);
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) throw apiError(400, "INVALID_QUERY", `Mốc ${field} phải là ISO-8601.`);
+    return parsed;
+  };
+  const from = parseInstant(raw.from, "from");
+  const to = parseInstant(raw.to, "to");
+  if (from && to && from >= to) throw apiError(400, "INVALID_QUERY", "Khoảng thời gian không hợp lệ.");
+  return { page, page_size: pageSize, movement_type: movementType, from, to };
+}
+
 export interface SetInventoryInput {
   quantity: number;
   expected_version?: number;
-  reason?: string;
+  reason: string;
 }
 
 export function validateSetInventoryBody(raw: unknown): SetInventoryInput {
@@ -91,7 +119,7 @@ export function validateSetInventoryBody(raw: unknown): SetInventoryInput {
       { field: "quantity", reason: "invalid_quantity" },
     ]);
   }
-  const result: SetInventoryInput = { quantity: record.quantity };
+  const result = { quantity: record.quantity } as SetInventoryInput;
   if (record.expected_version !== undefined) {
     if (
       typeof record.expected_version !== "number" ||
@@ -124,6 +152,10 @@ export function validateSetInventoryBody(raw: unknown): SetInventoryInput {
       );
     }
     result.reason = trimmedReason;
+  } else {
+    throw apiError(422, "VALIDATION_FAILED", "Lý do kiểm kê là bắt buộc.", [
+      { field: "reason", reason: "required" },
+    ]);
   }
   return result;
 }

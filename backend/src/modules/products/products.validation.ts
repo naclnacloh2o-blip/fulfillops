@@ -12,6 +12,7 @@ export interface ProductWriteInput {
   current_unit_price_vnd?: string;
   unit_weight_kg?: string | null;
   active?: boolean;
+  acknowledge_warnings?: boolean;
 }
 
 export interface ProductListQuery {
@@ -76,7 +77,7 @@ export function validateProductId(id: string): string {
 export function validateProductBody(raw: unknown, partial: boolean): ProductWriteInput {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) validationError([{ field: "body", reason: "must_be_object" }]);
   const record = raw as Record<string, unknown>;
-  const allowed = new Set(["product_code", "name", "unit", "current_unit_price_vnd", "unit_weight_kg", ...(partial ? ["active"] : [])]);
+  const allowed = new Set(["product_code", "name", "unit", "current_unit_price_vnd", "unit_weight_kg", ...(partial ? ["active", "acknowledge_warnings"] : [])]);
   const details: { field: string; reason: string }[] = [];
   for (const key of Object.keys(record)) if (!allowed.has(key)) details.push({ field: key, reason: "unknown_field" });
   if (partial && Object.keys(record).length === 0) details.push({ field: "body", reason: "must_not_be_empty" });
@@ -120,6 +121,9 @@ export function validateProductBody(raw: unknown, partial: boolean): ProductWrit
   }
   if ("active" in record) {
     if (typeof record.active !== "boolean") details.push({ field: "active", reason: "must_be_boolean" }); else result.active = record.active;
+  }
+  if ("acknowledge_warnings" in record) {
+    if (record.acknowledge_warnings !== true) details.push({ field: "acknowledge_warnings", reason: "must_be_true" }); else result.acknowledge_warnings = true;
   }
   if (details.length > 0) validationError(details);
   return result;

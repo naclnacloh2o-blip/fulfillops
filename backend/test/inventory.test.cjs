@@ -37,12 +37,13 @@ test("validation chuẩn hóa product_code và chỉ nhận quantity nguyên kh�
     page_size: 20,
     product_code: "nuoc001",
   });
-  assert.deepEqual(validateSetInventoryBody({ quantity: 0 }), { quantity: 0 });
+  assert.deepEqual(validateSetInventoryBody({ quantity: 0, reason: "Kiểm kê" }), { quantity: 0, reason: "Kiểm kê" });
   for (const body of [
     { quantity: -1 },
     { quantity: 1.5 },
     { quantity: "0" },
     { quantity: 0, extra: true },
+    { quantity: 0 },
   ]) {
     assert.throws(
       () => validateSetInventoryBody(body),
@@ -88,7 +89,17 @@ test("TC-012: lọc sản phẩm phân biệt thiếu bản ghi UNKNOWN với b�
   assert.equal(known.items[0].quantity, 0);
 });
 
-test("ghi tồn dùng upsert, giữ quantity 0 và từ chối tham chiếu inactive", async () => {
+test("UC-08: nhân viên kho bị chặn khi đọc tồn kho khác", async () => {
+  const service = new InventoryService({
+    user: { findUnique: async () => ({ warehouseId: "99999999-9999-4999-8999-999999999999" }) },
+  });
+  await assert.rejects(
+    () => service.listInventory(WAREHOUSE_ID, {}, { id: "11111111-1111-4111-8111-111111111111", role: "WAREHOUSE_STAFF" }),
+    (error) => error.getStatus() === 403 && error.getResponse().code === "WAREHOUSE_SCOPE_FORBIDDEN",
+  );
+});
+
+test("ghi tồn dùng upsert, giữ quantity 0 và cho phép kiểm kê tham chiếu inactive", async () => {
   let upsertArgs = null;
   const lockCalls = [];
   let productActive = true;
@@ -124,6 +135,7 @@ test("ghi tồn dùng upsert, giữ quantity 0 và từ chối tham chiếu inac
   const service = new InventoryService(database);
   const result = await service.setInventory(WAREHOUSE_ID, PRODUCT_ID, {
     quantity: 0,
+    reason: "Kiểm kê lần đầu",
   });
   assert.equal(result.quantity, 0);
   assert.deepEqual(upsertArgs.where, {
@@ -137,13 +149,8 @@ test("ghi tồn dùng upsert, giữ quantity 0 và từ chối tham chiếu inac
 
   productActive = false;
   upsertArgs = null;
-  await assert.rejects(
-    () => service.setInventory(WAREHOUSE_ID, PRODUCT_ID, { quantity: 1 }),
-    (error) =>
-      error.getStatus() === 422 &&
-      error.getResponse().code === "PRODUCT_INACTIVE",
-  );
-  assert.equal(upsertArgs, null);
+  await service.setInventory(WAREHOUSE_ID, PRODUCT_ID, { quantity: 1, reason: "Kiểm kê sản phẩm ngừng hoạt động" });
+  assert.equal(upsertArgs.create.quantity, 1);
 });
 
 test("TC-013 & TC-014: ghi tồn lưu sổ cái InventoryMovement và chặn Lost Update bằng expected_version", async () => {

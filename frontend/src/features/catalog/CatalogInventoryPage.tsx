@@ -107,6 +107,24 @@ export function CatalogInventoryPage({
   const pairReady = loadedPair?.key === pairKey;
   const pairInventory = pairReady ? loadedPair.item : null;
 
+  async function updateProductWithWarning(id: string, payload: Partial<Product>) {
+    try { return await catalogApi.updateProduct(id, payload); }
+    catch (error) {
+      if (!(error instanceof ApiError) || error.code !== "CATALOG_CONFIRMATION_REQUIRED") throw error;
+      if (!window.confirm(`${error.message}\n\nHệ thống giữ nguyên số lượng tồn và snapshot đơn hàng. Tiếp tục?`)) throw error;
+      return catalogApi.updateProduct(id, { ...payload, acknowledge_warnings: true });
+    }
+  }
+
+  async function updateWarehouseWithWarning(id: string, payload: Partial<Warehouse>) {
+    try { return await catalogApi.updateWarehouse(id, payload); }
+    catch (error) {
+      if (!(error instanceof ApiError) || error.code !== "CATALOG_CONFIRMATION_REQUIRED") throw error;
+      if (!window.confirm(`${error.message}\n\nCác nghiệp vụ cũ vẫn được tiếp tục xử lý. Tiếp tục?`)) throw error;
+      return catalogApi.updateWarehouse(id, { ...payload, acknowledge_warnings: true });
+    }
+  }
+
   useEffect(() => {
     setPage(1);
     setProductId("");
@@ -249,7 +267,7 @@ export function CatalogInventoryPage({
         current_unit_price_vnd: productForm.current_unit_price_vnd,
         unit_weight_kg: productForm.unit_weight_kg || null,
       };
-      if (editProductId) await catalogApi.updateProduct(editProductId, payload);
+      if (editProductId) await updateProductWithWarning(editProductId, payload);
       else await catalogApi.createProduct(payload);
       setProductForm(null);
       setEditProductId(null);
@@ -266,7 +284,7 @@ export function CatalogInventoryPage({
     setBusy(true);
     setError("");
     try {
-      await catalogApi.updateProduct(product.id, { active: false });
+      await updateProductWithWarning(product.id, { active: false });
       setNotice("Đã ngừng kinh doanh sản phẩm.");
       await loadProducts(mode === "inventory");
     } catch (err) {
@@ -285,7 +303,7 @@ export function CatalogInventoryPage({
     setError("");
     try {
       if (editWarehouseId)
-        await catalogApi.updateWarehouse(editWarehouseId, warehouseForm);
+        await updateWarehouseWithWarning(editWarehouseId, warehouseForm);
       else await catalogApi.createWarehouse(warehouseForm);
       setWarehouseForm(null);
       setEditWarehouseId(null);
@@ -302,7 +320,7 @@ export function CatalogInventoryPage({
     setBusy(true);
     setError("");
     try {
-      await catalogApi.updateWarehouse(warehouse.id, { active: false });
+      await updateWarehouseWithWarning(warehouse.id, { active: false });
       setNotice("Đã tạm ngừng hoạt động kho.");
       await loadWarehouses();
     } catch (err) {
@@ -321,10 +339,9 @@ export function CatalogInventoryPage({
     const payload: {
       quantity: number;
       expected_version?: number;
-      reason?: string;
-    } = { quantity: Number(quantity) };
+      reason: string;
+    } = { quantity: Number(quantity), reason: reason.trim() };
     payload.expected_version = pairInventory?.version ?? 0;
-    if (reason.trim()) payload.reason = reason.trim();
     try {
       await catalogApi.updateInventory(warehouseId, productId, payload);
       setNotice("Đã cập nhật tồn kho.");
@@ -1057,8 +1074,10 @@ export function CatalogInventoryPage({
                     />
                   </label>
                   <label className="ops-field--span-2">
-                    Ghi chú kiểm kê / điều chỉnh (tùy chọn)
+                    Lý do kiểm kê / điều chỉnh
                     <input
+                      aria-label="Lý do kiểm kê"
+                      required
                       placeholder="Ví dụ: Kiểm kê định kỳ cuối ca trực"
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}

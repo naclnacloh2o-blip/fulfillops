@@ -2,7 +2,7 @@ import { apiError } from "../auth/api-error";
 
 const CODE_PATTERN = /^[a-z0-9_-]{1,50}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export interface WarehouseWriteInput { warehouse_code?: string; name?: string; address?: string; active?: boolean }
+export interface WarehouseWriteInput { warehouse_code?: string; name?: string; address?: string; active?: boolean; acknowledge_warnings?: boolean }
 export interface WarehouseListQuery { page: number; page_size: number; active?: boolean; q?: string }
 
 function fail(details: { field: string; reason: string }[]): never { throw apiError(422, "VALIDATION_FAILED", "Dữ liệu kho không hợp lệ.", details); }
@@ -38,7 +38,7 @@ export function validateWarehouseListQuery(raw: Record<string, unknown>): Wareho
 export function validateWarehouseBody(raw: unknown, partial: boolean): WarehouseWriteInput {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail([{ field: "body", reason: "must_be_object" }]);
   const record = raw as Record<string, unknown>;
-  const allowed = new Set(["warehouse_code", "name", "address", ...(partial ? ["active"] : [])]);
+  const allowed = new Set(["warehouse_code", "name", "address", ...(partial ? ["active", "acknowledge_warnings"] : [])]);
   const details: { field: string; reason: string }[] = [];
   for (const key of Object.keys(record)) if (!allowed.has(key)) details.push({ field: key, reason: "unknown_field" });
   if (partial && Object.keys(record).length === 0) details.push({ field: "body", reason: "must_not_be_empty" });
@@ -56,6 +56,9 @@ export function validateWarehouseBody(raw: unknown, partial: boolean): Warehouse
   }
   if ("active" in record) {
     if (typeof record.active !== "boolean") details.push({ field: "active", reason: "must_be_boolean" }); else result.active = record.active;
+  }
+  if ("acknowledge_warnings" in record) {
+    if (record.acknowledge_warnings !== true) details.push({ field: "acknowledge_warnings", reason: "must_be_true" }); else result.acknowledge_warnings = true;
   }
   if (details.length) fail(details);
   return result;

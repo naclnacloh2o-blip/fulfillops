@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import React, { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../../shared/api/client";
 import { EmptyState, StatusBadge } from "../../shared/ui/ops-ui";
 import type { Role } from "../auth/auth-api";

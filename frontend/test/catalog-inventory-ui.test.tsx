@@ -211,9 +211,12 @@ test("TC-036 inventory: phân biệt 0/unknown và gửi optimistic version", as
   fireEvent.change(screen.getByLabelText("Số lượng tồn mới"), {
     target: { value: "4" },
   });
+  fireEvent.change(screen.getByLabelText("Lý do kiểm kê"), {
+    target: { value: "Kiểm kê cuối ca" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Cập nhật tồn kho" }));
   await waitFor(() =>
-    assert.deepEqual(puts[0], { quantity: 4, expected_version: 3 }),
+    assert.deepEqual(puts[0], { quantity: 4, expected_version: 3, reason: "Kiểm kê cuối ca" }),
   );
   fireEvent.change(screen.getByLabelText("Sản phẩm cần cập nhật"), {
     target: { value: "p2" },

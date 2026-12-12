@@ -19,6 +19,7 @@ const { ProductsService } = built("products", "products.service");
 const { ProductsController } = built("products", "products.controller");
 const { validateWarehouseBody, validateWarehouseListQuery } = built("warehouses", "warehouses.validation");
 const { WarehousesController } = built("warehouses", "warehouses.controller");
+const { WarehousesService } = built("warehouses", "warehouses.service");
 
 test("product validation chuẩn hóa code, giữ giá 0 và từ chối PATCH rỗng", () => {
   const input = validateProductBody({
@@ -94,4 +95,75 @@ test("endpoint ghi catalog từ chối content type không phải JSON trước 
   assert.throws(() => products.create(request, {}), (error) => error.getStatus() === 415 && error.getResponse().code === "UNSUPPORTED_MEDIA_TYPE");
   assert.throws(() => warehouses.update(request, "22222222-2222-4222-8222-222222222222", {}), (error) => error.getStatus() === 415 && error.getResponse().code === "UNSUPPORTED_MEDIA_TYPE");
   assert.equal(calls, 0);
+});
+
+test("UC-06: staff chỉ nhận kho được phân công", async () => {
+  let where;
+  const service = new WarehousesService({
+    user: { findUnique: async () => ({ warehouseId: "22222222-2222-4222-8222-222222222222" }) },
+    warehouse: {
+      findMany: async (args) => { where = args.where; return []; },
+      count: async () => 0,
+    },
+  });
+  await service.findAll({ page: 1, page_size: 20 }, { id: "11111111-1111-4111-8111-111111111111", role: "WAREHOUSE_STAFF" });
+  assert.equal(where.id, "22222222-2222-4222-8222-222222222222");
+  await assert.rejects(() => service.findOne("33333333-3333-4333-8333-333333333333", { id: "11111111-1111-4111-8111-111111111111", role: "WAREHOUSE_STAFF" }), (error) => error.getStatus() === 403);
+});
+
+test("UC-07: đổi đơn vị khi còn tồn yêu cầu xác nhận cảnh báo", async () => {
+  const calls = [];
+  const tx = {
+    $queryRaw: async () => { calls.push("lock"); },
+    product: { findUnique: async () => { calls.push("read"); return { id: "11111111-1111-4111-8111-111111111111", productCode: "sp1", name: "SP", unit: "cai", currentUnitPriceVnd: 1n, unitWeightKg: null, active: true }; } },
+    inventory: { aggregate: async () => { calls.push("stock"); return { _sum: { quantity: 5, reservedQuantity: 1 } }; } },
+  };
+  const service = new ProductsService({
+    $transaction: async (callback) => callback(tx),
+  });
+  await assert.rejects(
+    () => service.update("11111111-1111-4111-8111-111111111111", { unit: "hop" }),
+    (error) => error.getStatus() === 409 && error.getResponse().code === "CATALOG_CONFIRMATION_REQUIRED",
+  );
+  assert.deepEqual(calls, ["lock", "read", "stock"]);
+});
+
+test("UC-07: ngừng kho khóa và đọc lại trạng thái trước khi kiểm tra tồn/nghiệp vụ", async () => {
+  const calls = [];
+  const tx = {
+    $queryRaw: async () => { calls.push("lock"); },
+    warehouse: {
+      findUnique: async () => {
+        calls.push("read");
+        return {
+          id: "22222222-2222-4222-8222-222222222222",
+          warehouseCode: "kho-01",
+          name: "Kho 01",
+          address: "Hà Nội",
+          active: true,
+        };
+      },
+    },
+    inventory: {
+      aggregate: async () => {
+        calls.push("stock");
+        return { _sum: { quantity: 0, reservedQuantity: 0 } };
+      },
+    },
+    allocation: {
+      count: async () => {
+        calls.push("work");
+        return 1;
+      },
+    },
+  };
+  const service = new WarehousesService({
+    $transaction: async (callback) => callback(tx),
+  });
+  await assert.rejects(
+    () => service.update("22222222-2222-4222-8222-222222222222", { active: false }),
+    (error) => error.getStatus() === 409 && error.getResponse().code === "CATALOG_CONFIRMATION_REQUIRED",
+  );
+  assert.deepEqual(calls.slice(0, 2), ["lock", "read"]);
+  assert.deepEqual(new Set(calls.slice(2)), new Set(["stock", "work"]));
 });

@@ -11,10 +11,11 @@ export class InventoryController {
   @Get()
   @Authorized("COORDINATOR", "WAREHOUSE_STAFF")
   async listInventory(
+    @Req() request: AuthRequest,
     @Param("warehouseId") warehouseId: string,
     @Query() query: Record<string, unknown>,
   ) {
-    return this.inventoryService.listInventory(warehouseId, query);
+    return this.inventoryService.listInventory(warehouseId, query, request.auth!.user);
   }
 
   @Get(":productId/movements")

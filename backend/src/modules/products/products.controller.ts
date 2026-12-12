@@ -12,7 +12,7 @@ export class ProductsController {
   @Authorized("COORDINATOR") @Post()
   create(@Req() request: AuthRequest, @Body() body: unknown) {
     assertJsonContentType(request.headers);
-    return this.productsService.create(validateProductBody(body, false));
+    return this.productsService.create(validateProductBody(body, false), request.auth!.user.id);
   }
 
   @Authorized("COORDINATOR", "WAREHOUSE_STAFF") @Get()
@@ -28,6 +28,6 @@ export class ProductsController {
   @Authorized("COORDINATOR") @Patch(":id")
   update(@Req() request: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
     assertJsonContentType(request.headers);
-    return this.productsService.update(validateProductId(id), validateProductBody(body, true));
+    return this.productsService.update(validateProductId(id), validateProductBody(body, true), request.auth!.user.id);
   }
 }

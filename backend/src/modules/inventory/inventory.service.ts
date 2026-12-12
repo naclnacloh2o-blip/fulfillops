@@ -5,6 +5,7 @@ import { apiError } from "../auth/api-error";
 import {
   assertUuid,
   validateInventoryListQuery,
+  validateMovementListQuery,
   validateSetInventoryBody,
 } from "./inventory.validation";
 
@@ -26,6 +27,7 @@ function projectInventory(item: InventoryWithProduct) {
     unit: item.product.unit,
     quantity: item.quantity,
     reserved_quantity: item.reservedQuantity,
+    available_quantity: item.quantity - item.reservedQuantity,
     version: item.version,
     updated_by: item.updatedById,
     updated_at: item.updatedAt.toISOString(),
@@ -39,9 +41,16 @@ export class InventoryService {
   async listInventory(
     rawWarehouseId: string,
     rawQuery: Record<string, unknown>,
+    actor?: { id: string; role: string },
   ) {
     const warehouseId = assertUuid(rawWarehouseId);
     const query = validateInventoryListQuery(rawQuery);
+    if (actor?.role === "WAREHOUSE_STAFF") {
+      const staff = await this.database.user.findUnique({ where: { id: actor.id }, select: { warehouseId: true } });
+      if (!staff?.warehouseId || staff.warehouseId !== warehouseId) {
+        throw apiError(403, "WAREHOUSE_SCOPE_FORBIDDEN", "Bạn chỉ được xem tồn kho thuộc kho được phân công.");
+      }
+    }
     const warehouse = await this.database.warehouse.findUnique({
       where: { id: warehouseId },
       select: { id: true },
@@ -100,7 +109,7 @@ export class InventoryService {
   ) {
     const warehouseId = assertUuid(rawWarehouseId);
     const productId = assertUuid(rawProductId);
-    const { page, page_size } = validateInventoryListQuery(rawQuery, false);
+    const { page, page_size, movement_type, from, to } = validateMovementListQuery(rawQuery);
     const [warehouse, product] = await Promise.all([
       this.database.warehouse.findUnique({ where: { id: warehouseId }, select: { id: true } }),
       this.database.product.findUnique({ where: { id: productId }, select: { id: true } }),
@@ -108,7 +117,12 @@ export class InventoryService {
     if (!warehouse) throw apiError(404, "WAREHOUSE_NOT_FOUND", "Không tìm thấy kho.");
     if (!product) throw apiError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.");
 
-    const where = { warehouseId, productId };
+    const where = {
+      warehouseId,
+      productId,
+      ...(movement_type ? { movementType: movement_type as any } : {}),
+      ...(from || to ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lt: to } : {}) } } : {}),
+    };
     const [movements, total] = await this.database.$transaction([
       this.database.inventoryMovement.findMany({
         where,
@@ -158,13 +172,6 @@ export class InventoryService {
       if (warehouses.length === 0) {
         throw apiError(404, "WAREHOUSE_NOT_FOUND", "Không tìm thấy kho.");
       }
-      if (!warehouses[0].active) {
-        throw apiError(
-          422,
-          "WAREHOUSE_INACTIVE",
-          "Không thể ghi tồn cho kho đã ngừng hoạt động.",
-        );
-      }
 
       const products = await tx.$queryRaw<Array<{ id: string; active: boolean }>>`
         SELECT id, active
@@ -174,13 +181,6 @@ export class InventoryService {
       `;
       if (products.length === 0) {
         throw apiError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.");
-      }
-      if (!products[0].active) {
-        throw apiError(
-          422,
-          "PRODUCT_INACTIVE",
-          "Không thể ghi tồn cho sản phẩm đã ngừng hoạt động.",
-        );
       }
 
       const existing = await tx.inventory.findUnique({
@@ -240,7 +240,7 @@ export class InventoryService {
           deltaReserved: 0,
           afterReserved: beforeReserved,
           referenceType: "MANUAL",
-          reason: input.reason ?? null,
+          reason: input.reason,
           actorId,
         },
       });

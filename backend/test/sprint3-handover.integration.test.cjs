@@ -67,7 +67,7 @@ test("TC-044 TC-045 TC-047 TC-049 TC-050: READY keeps stock and handover deducts
   const carrier = (
     await db.query(
       `INSERT INTO carriers(code,name,active) VALUES($1,$2,true) RETURNING id`,
-      [`S3_${key}`, "Đối tác Sprint 3"],
+      [`S3_${key.toUpperCase()}`, "Đối tác Sprint 3"],
     )
   ).rows[0];
   const shipmentResult = await send("/carrier-demo/shipments", {

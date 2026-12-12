@@ -1,6 +1,6 @@
 # Điều phối thực hiện đơn hàng — Nghiệm thu tích hợp Sprint 3
 
-Ngày chạy 12/12/2026 (giờ Việt Nam). Nhánh triển khai `sprint-3`. Mốc bắt đầu `762c6cc`, đối chiếu `main` tại `63879ba` và commit của tag `sprint-2` tại `535777a`. Các commit ban đầu giữ nguyên tác giả. Hai chỉnh sửa hồ sơ đang làm nằm ngoài các commit kỹ thuật.
+Ngày chạy 12/12/2026 (giờ Việt Nam). Nhánh triển khai `sprint-3`. Mốc bắt đầu `762c6cc`, đối chiếu `main` tại `63879ba` và commit của tag `sprint-2` tại `535777a`. Các commit ban đầu giữ nguyên tác giả. Các chỉnh sửa SRS và hồ sơ song song nằm ngoài các commit kỹ thuật.
 
 ## Thay đổi cần đồng bộ vào hồ sơ
 
@@ -56,7 +56,7 @@ npm run test:sprint3
 
 ## Kết quả thực chạy
 
-Mã được kiểm `4a3e2c442a743d11acd10be25dae8324badc6299`. Commit kế tiếp chỉ ghi báo cáo. Không có thay đổi Prisma sau nền `762c6cc`. Bản dựng cài đủ chín migration trên PostgreSQL mới và kiểm tra nâng cấp riêng từ schema lịch sử bằng fixture.
+Mã được kiểm `4a3e2c442a743d11acd10be25dae8324badc6299`. Các commit ghi báo cáo và hướng dẫn demo giữ cùng mã ứng dụng đã kiểm. Không có thay đổi Prisma sau nền `762c6cc`. Bản dựng cài đủ chín migration trên PostgreSQL mới và kiểm tra nâng cấp riêng từ schema lịch sử bằng fixture.
 
 | Lệnh hoặc bằng chứng | Phạm vi | Mong đợi và kết quả thực tế | Kết quả |
 | --- | --- | --- | --- |
@@ -69,8 +69,8 @@ Mã được kiểm `4a3e2c442a743d11acd10be25dae8324badc6299`. Commit kế ti�
 | `test/sprint3-orders.integration.test.cjs` | TC-005–007, TC-025/026/029–038, NFR-03–06 | Đơn thiếu một kho giữ `DRAFT`, tranh tồn chỉ một đơn thắng, lỗi audit rollback, và lô/vận đơn cũ bị hủy đồng bộ khi phân bổ lại. API chỉ trả tác vụ và dữ liệu đơn cần thiết cho người được giao. | PASS trên nhánh đã thử. TC-035 còn phần mốc khóa điện thoại/địa chỉ chờ TV1. |
 | `test/sprint3-handover*.integration.test.cjs` | TC-044/045/047–050, TC-060 | READY giữ số dư, giao song song chỉ ghi một `DEDUCT`, đua hủy chỉ phát sinh một trong `DEDUCT` hoặc `RELEASE`. Audit lỗi trả lô về READY và vận đơn nháp. Lô `ISSUED` có `DEDUCT` từ trước vẫn giữ nguyên số dư và số dòng sổ khi bàn giao. | PASS |
 | `test/reconciliation.integration.test.cjs` | TC-051/053–059 | Chặn sai vai trò và ghi kết quả trùng. Chỉ kho gốc nhận hoàn. Nhận nhiều đợt tốt/hỏng có lý do, phát lại cùng khóa giữ cùng mã phiếu, hai yêu cầu vượt số hoàn chỉ một yêu cầu thắng. Trần giao bổ sung đúng từng dòng và đóng thiếu bị chặn khi còn việc hoặc hàng ngoài kho. | PASS trên nhánh đã thử. TC-059 nhánh chứng cứ thất lạc chờ TV1. |
-| `test/sprint3-csv-http.integration.test.cjs`, phép đo trong `test/sprint3-orders.integration.test.cjs` | TC-027/028/060, NFR-07/08 | Nhập CSV 5.000 dòng trong 7.252 giây so với ngưỡng 30 giây. Đánh giá đáp ứng p95 42,9 ms trên 30 yêu cầu HTTP, dữ liệu thử 12 kho × 24 mặt hàng, ngưỡng 5 giây. | PASS trên dữ liệu mẫu |
-| `python3 scripts/test-sprint3-integration-browser.py` | Luồng qua UI và API, UC-02/11/14/16/18–23/25, TC-052 | Đơn `s3-browser-9f18e73909`, ID `8e80a66c-467f-4145-90a8-24d972051afa`. Hai mặt hàng mỗi dòng 1. Giữ hàng và soạn đến READY, bàn giao, ghi PARTIAL 1/2, nhận 1 hàng hỏng tại kho gốc rồi đóng `CLOSED_SHORT`; lượng ngoài kho còn 0. Staff bị chặn ở màn hình quản trị đối tác. Ảnh `sprint-3-ready.png` và `sprint-3-closed-short.png`. | PASS |
+| `test/sprint3-csv-http.integration.test.cjs`, phép đo trong `test/sprint3-orders.integration.test.cjs` | TC-027/028/060, NFR-07/08 | Nhập CSV 5.000 dòng trong 7,252 giây so với ngưỡng 30 giây. Đánh giá đáp ứng p95 42,9 ms trên 30 yêu cầu HTTP, dữ liệu thử 12 kho × 24 mặt hàng, ngưỡng 5 giây. | PASS trên dữ liệu mẫu |
+| `python3 scripts/test-sprint3-integration-browser.py` | Luồng qua UI và API, UC-02/11/14/16/18–23/25, TC-052 | Đơn `s3-browser-9f18e73909`, ID `8e80a66c-467f-4145-90a8-24d972051afa`. Hai mặt hàng mỗi dòng 1. Giữ hàng và soạn đến READY, bàn giao, ghi PARTIAL 1/2, nhận 1 hàng hỏng tại kho gốc rồi đóng `CLOSED_SHORT`; lượng ngoài kho còn 0. Staff bị chặn ở màn hình quản trị đối tác. [Ảnh READY](minh-chung/sprint-3-ready.png) · [Ảnh CLOSED_SHORT](minh-chung/sprint-3-closed-short.png). | PASS |
 
 ### Hồi quy hợp đồng cũ và phần chưa xác minh
 

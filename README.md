@@ -2,7 +2,7 @@
 
 Hỗ trợ doanh nghiệp nhiều kho tiếp nhận đơn, kiểm tra và phân bổ tồn kho, theo dõi đơn đến khi giao hàng.
 
-Luồng Sprint 2 theo dõi đơn đến khi bên vận chuyển nhận hàng. Sprint 3 dự kiến ghi nhận kết quả giao theo từng mặt hàng bằng luồng giả lập.
+Sprint 3 theo dõi đơn từ lúc xác nhận và giữ đủ hàng tại một kho đến bàn giao, giao hàng giả lập và đối soát phần chưa giao.
 
 Dự án của **Nhóm 14** gồm ba sprint. Mốc Sprint 2 đã tích hợp trên `main` và được ghi bằng tag [`sprint-2`](https://github.com/naclnacloh2o-blip/fulfillops/tree/sprint-2).
 
@@ -10,9 +10,9 @@ Dự án của **Nhóm 14** gồm ba sprint. Mốc Sprint 2 đã tích hợp tr�
 | --- | --- | --- |
 | **Sprint 1** | Đăng nhập và phân quyền cơ bản. Quản lý sản phẩm, kho và tồn. Tạo đơn, nhập CSV và kiểm tra khả năng đáp ứng. | Đã tích hợp |
 | **Sprint 2** | Phân bổ và giữ hàng theo kho, giao việc cho nhân viên kho, lập vận đơn nháp và xác nhận bàn giao đối tác. | Đã tích hợp. Xem kết quả theo từng lượt kiểm thử trong báo cáo Sprint 2. |
-| **Sprint 3** | Chuẩn hóa xác nhận đơn và giữ hàng tại một kho. Hoàn thiện phân quyền, bàn giao, giao hàng giả lập, hàng hoàn và đối soát đơn giao thiếu. | Đang hoàn thiện |
+| **Sprint 3** | Chuẩn hóa xác nhận đơn và giữ hàng tại một kho. Hoàn thiện phân quyền, bàn giao, giao hàng giả lập, hàng hoàn và đối soát đơn giao thiếu. | Đã chạy nghiệm thu tích hợp trên nhánh `sprint-3`. Năm quyết định nghiệp vụ chờ TV1 duyệt. |
 
-[Checklist Sprint 2](docs/sprint-2.md) · [Mục lục tài liệu và BO/BP/BR](docs/README.md) · [Phân công thành viên](docs/phan-cong.md)
+[Nghiệm thu tích hợp Sprint 3](docs/sprint-3/ket-qua-kiem-thu-tich-hop.md) · [Checklist Sprint 2](docs/sprint-2.md) · [Mục lục tài liệu và BO/BP/BR](docs/README.md) · [Phân công thành viên](docs/phan-cong.md)
 
 ## Bắt đầu
 
@@ -30,15 +30,23 @@ docker compose run --rm backend npm run prisma:seed:catalog --workspace=@fulfill
 docker compose up --build
 ```
 
-Mở `http://localhost:5173`. Tài khoản local là `coordinator01`, `warehouse01` và `driver01`, dùng mật khẩu `FULFILLOPS_DEMO_PASSWORD` trong `.env`.
+Mở [giao diện local](http://localhost:5173). Tài khoản mẫu `coordinator01` và `warehouse01` dùng mật khẩu `FULFILLOPS_DEMO_PASSWORD` trong `.env`.
 
-## Luồng demo
+Khởi tạo Admin đầu tiên bằng tên đăng nhập và mật khẩu riêng cho môi trường local.
 
-1. Điều phối viên xem tồn khả dụng, tạo đơn hoặc nhập [CSV mẫu](docs/mau/order_import.csv) và xác nhận đơn.
-2. Điều phối viên chọn phương án phân bổ, duyệt giữ hàng và giao tác vụ kho. Nhân viên kho soạn, xác nhận sẵn sàng và xuất hàng theo luồng của Sprint 2.
-3. Điều phối viên lập vận đơn cho lô đã xuất và xác nhận bàn giao khi đối tác nhận đủ từng mặt hàng. [Kịch bản kiểm thử Sprint 2](docs/testing/test-cases-sprint-2.md) · [Quy tắc vận đơn và bàn giao](docs/specs/tv8-uc033-034-carrier-handover.md)
+```sh
+docker compose run --rm -e ADMIN_BOOTSTRAP_USERNAME -e ADMIN_BOOTSTRAP_PASSWORD backend npm run admin:bootstrap --workspace=@fulfillops/backend
+```
 
-Để chạy bước bàn giao, chuẩn bị dữ liệu thử có ít nhất một đối tác đang hoạt động và có hạn mức lô theo ngày. Luồng vận đơn Sprint 2 dùng dữ liệu đối tác đã có sẵn.
+Đặt hai biến `ADMIN_BOOTSTRAP_USERNAME` và `ADMIN_BOOTSTRAP_PASSWORD` trong môi trường shell trước khi chạy lệnh.
+
+## Luồng demo Sprint 3
+
+1. Admin mở **Đối tác vận chuyển** và tạo một đối tác đang hoạt động.
+2. Điều phối viên tạo đơn nháp hoặc nhập [CSV mẫu](docs/mau/order_import.csv). Kiểm tra khả năng đáp ứng, chọn một kho đủ mọi dòng rồi **Xác nhận và giữ hàng**.
+3. Điều phối viên gán nhân viên vào kho và phân công nhiệm vụ. Nhân viên kho bắt đầu soạn rồi đánh dấu **Sẵn sàng bàn giao**.
+4. Điều phối viên lập vận đơn nháp, nhập số đối tác thực nhận theo từng mặt hàng và xác nhận bàn giao. Hệ thống trừ tồn tại bước này.
+5. Điều phối viên ghi số khách nhận trong biểu mẫu giả lập. Khi giao thiếu, kho gốc xác nhận hàng tốt hoặc hỏng thực nhận. Sau khi đối soát, điều phối viên có thể xử lý giao bổ sung hoặc đóng giao thiếu.
 
 ## Kiểm tra trước khi tạo Pull Request
 
@@ -54,8 +62,6 @@ npm run test:unit --workspace=@fulfillops/backend
 
 ## Kiểm thử phát hành
 
-Dùng PostgreSQL thử riêng theo [hướng dẫn Backend](backend/README.md). Xem [kết quả đã ghi nhận ở mốc Sprint 2](docs/testing/acceptance-report-sprint-2.md) và [ca kiểm thử Sprint 2](docs/testing/test-cases-sprint-2.md).
+Dùng PostgreSQL thử riêng đã migrate và seed. Chạy `npm run test:sprint3` để kiểm API Sprint 3 hoặc `npm run test:release` để chạy thêm backend unit và frontend. Xem cách cấu hình, ca Chromium và kết quả theo commit trong [báo cáo nghiệm thu tích hợp Sprint 3](docs/sprint-3/ket-qua-kiem-thu-tich-hop.md).
 
-### Chạy nghiệm thu Sprint 1
-
-Khi API, giao diện và PostgreSQL thử đã sẵn sàng, chạy `npm run test:sprint1`. Xem [báo cáo Sprint 1](docs/testing/acceptance-report-sprint-1.md).
+Bộ nghiệm thu Sprint 1/2 dùng các hợp đồng API tại mốc lịch sử tương ứng. [Báo cáo Sprint 1](docs/testing/acceptance-report-sprint-1.md) · [Báo cáo Sprint 2](docs/testing/acceptance-report-sprint-2.md)

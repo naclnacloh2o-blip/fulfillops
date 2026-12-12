@@ -63,7 +63,7 @@ export const fulfillmentApi = {
     request<{ items: FulfillmentStaff[] }>(
       `/api/fulfillment/staff${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`,
     ),
-  assignStaffWarehouse: (staffId: string, warehouseId: string) =>
+  assignStaffWarehouse: (staffId: string, warehouseId: string | null) =>
     request<FulfillmentStaff>(
       `/api/fulfillment/staff/${encodeURIComponent(staffId)}`,
       {

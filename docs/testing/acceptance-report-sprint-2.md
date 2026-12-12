@@ -31,3 +31,12 @@ Rà soát riêng của làn giao diện phát hiện thiếu assertion cho audit
 | 10 | Implementation và Testing | PASS | Các lượt thực thi ở trên xác nhận số dư, version, movement, task, audit và kết quả UI. |
 
 Phạm vi đánh giá là Sprint 2 trên môi trường kiểm thử cục bộ. Chứng cứ đối chiếu ở [SPEC-004](../specs/SPEC-004-warehouse-fulfillment.md), [TC](test-cases-sprint-2.md), [RTM](../specs/traceability-matrix.md), [backend](../../backend/src/modules/fulfillment/fulfillment.service.ts), [API test](../../backend/test/warehouse-fulfillment.integration.test.cjs) và [Chromium](../../scripts/test-sprint2-browser.py).
+
+## Kiểm tra bổ sung nhánh TV7 · 11/12/2026
+
+| Lệnh | Kết quả đã quan sát |
+| --- | --- |
+| `npm run test:ui --workspace=@fulfillops/frontend` | 19 đạt, 0 lỗi, 1 bỏ qua; gồm UI TC-046 và bỏ gán kho cho nhân viên. |
+| `npm run setup`, `npm run check`, `npm run lint` | Prisma Client được sinh; type-check frontend/backend và lint đạt. |
+| `node --check backend/test/warehouse-fulfillment.integration.test.cjs`, `git diff --check` | Đạt. |
+| `node --test backend/test/warehouse-fulfillment.integration.test.cjs` | Chưa chạy trong lượt này: thiếu cấu hình PostgreSQL test riêng (`AUTH_TEST_BASE_URL`, `AUTH_TEST_DATABASE_URL`, `FULFILLOPS_TEST_ALLOW_WRITES`). TC-043 có bổ sung kiểm tra API cấm bỏ gán khi còn tác vụ mở và cho phép bỏ gán sau khi xuất; cần chạy lại trên database test để xác nhận. |

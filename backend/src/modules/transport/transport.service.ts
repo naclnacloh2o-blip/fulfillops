@@ -827,6 +827,7 @@ export class TransportService {
                 allocation: {
                   include: {
                     task: true,
+                    shipments: { select: { status: true } },
                     tripMemberships: {
                       where: { removedAt: null },
                       include: { trip: true },
@@ -874,6 +875,7 @@ export class TransportService {
     );
     let fulfillment = "UNALLOCATED";
     if (order.status === "CANCELLED") fulfillment = "CANCELLED";
+    else if (order.closedShortAt) fulfillment = "CLOSED_SHORT";
     else if (
       items.length > 0 &&
       items.every((item) => item.delivered_quantity === item.ordered_quantity)
@@ -881,7 +883,7 @@ export class TransportService {
       fulfillment = "DELIVERED";
     else if (
       activeAllocations.some((allocation) =>
-        allocation.tripMemberships.some(
+        allocation.shipments.some((shipment) => shipment.status === "HANDED_OVER") || allocation.tripMemberships.some(
           (membership) => membership.trip.status === "IN_TRANSIT",
         ),
       )
@@ -897,7 +899,7 @@ export class TransportService {
       fulfillment = "EXCEPTION";
     else if (
       activeAllocations.length > 0 &&
-      activeAllocations.every((allocation) => allocation.status === "ISSUED")
+      activeAllocations.every((allocation) => allocation.task?.status === "READY" || allocation.status === "ISSUED")
     )
       fulfillment = "READY_FOR_TRANSPORT";
     else if (activeAllocations.length > 0) fulfillment = "PREPARING";

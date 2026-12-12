@@ -142,8 +142,7 @@ export function validateApproval(raw: unknown): { lines: ApprovalLineInput[] } {
   return { lines };
 }
 
-export type TaskAction =
-  "assign" | "start" | "ready" | "report" | "resume" | "issue";
+export type TaskAction = "assign" | "start" | "ready" | "report" | "resume";
 
 export function validateTaskAction(raw: unknown): {
   action: TaskAction;
@@ -158,7 +157,6 @@ export function validateTaskAction(raw: unknown): {
     "ready",
     "report",
     "resume",
-    "issue",
   ];
   if (
     typeof body.action !== "string" ||

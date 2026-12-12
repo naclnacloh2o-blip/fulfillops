@@ -22,8 +22,6 @@ import { transportUuid } from "./transport.validation";
 
 type Tx = Prisma.TransactionClient;
 
-const COMMITTED = ["DRAFT", "HANDED_OVER", "RESULT_RECORDED"] as const;
-
 const SHIPMENT_INCLUDE = {
   carrier: true,
   allocation: {
@@ -43,6 +41,7 @@ const SHIPMENT_INCLUDE = {
           { id: "asc" as const },
         ],
       },
+      task: true,
     },
   },
 } satisfies Prisma.CarrierShipmentInclude;
@@ -165,14 +164,16 @@ export class CarrierShipmentService {
   ): Promise<void> {
     const shipment = await tx.carrierShipment.findUnique({
       where: { id },
-      select: { allocation: { select: { orderId: true } } },
+      select: { allocationId: true, allocation: { select: { orderId: true } } },
     });
     if (!shipment) {
       throw apiError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy vận đơn.");
     }
     await tx.$queryRaw`SELECT id FROM orders WHERE id = ${shipment.allocation.orderId}::uuid FOR UPDATE`;
     await this.verifyCoordinatorActor(tx, actorId);
+    await tx.$queryRaw`SELECT id FROM allocations WHERE id = ${shipment.allocationId}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM "carrier_shipments" WHERE id = ${id}::uuid FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM warehouse_tasks WHERE allocation_id = ${shipment.allocationId}::uuid FOR UPDATE`;
   }
 
   private async loadShipment(tx: Tx, id: string): Promise<ShipmentRow> {
@@ -196,7 +197,10 @@ export class CarrierShipmentService {
     }
   }
 
-  private ensureBeforeOrderDeadline(due: Date, orderDeadline: Date | null): void {
+  private ensureBeforeOrderDeadline(
+    due: Date,
+    orderDeadline: Date | null,
+  ): void {
     if (orderDeadline && due >= orderDeadline) {
       throw apiError(
         409,
@@ -206,43 +210,62 @@ export class CarrierShipmentService {
     }
   }
 
-  private async checkCapacity(
-    tx: Tx,
-    carrierId: string,
-    due: Date,
-    excludingShipmentId?: string,
-  ) {
-    const range = vietnamBusinessRange(due);
+  private async assertActiveCarrier(tx: Tx, carrierId: string) {
     const carrier = await tx.carrier.findUnique({ where: { id: carrierId } });
     if (!carrier) {
       throw apiError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy Carrier.");
     }
-    const committed = await tx.carrierShipment.count({
-      where: {
-        carrierId,
-        handoverDueAt: { gte: range.start, lt: range.end },
-        status: { in: [...COMMITTED] },
-        ...(excludingShipmentId ? { id: { not: excludingShipmentId } } : {}),
-      },
-    });
     if (!carrier.active) {
       throw apiError(409, "CARRIER_INACTIVE", "Carrier đã ngừng hoạt động.");
     }
-    if (carrier.dailyLotLimit === null) {
-      throw apiError(
-        409,
-        "CARRIER_CAPACITY_NOT_CONFIGURED",
-        "Carrier chưa cấu hình giới hạn ngày.",
+  }
+
+  private async assertLegacyDeduct(
+    tx: Tx,
+    allocation: {
+      id: string;
+      warehouseId: string;
+      items: readonly { quantity: number; orderItem: { productId: string } }[];
+    },
+  ): Promise<void> {
+    const expected = new Map<string, number>();
+    for (const item of allocation.items) {
+      expected.set(
+        item.orderItem.productId,
+        (expected.get(item.orderItem.productId) ?? 0) + item.quantity,
       );
     }
-    if (committed >= carrier.dailyLotLimit) {
-      throw apiError(
-        409,
-        "CARRIER_DAILY_CAPACITY_EXCEEDED",
-        "Carrier đã hết chỗ trong ngày.",
+    const movements = await tx.inventoryMovement.findMany({
+      where: {
+        movementType: "DEDUCT",
+        referenceType: "ALLOCATION",
+        referenceId: allocation.id,
+        warehouseId: allocation.warehouseId,
+      },
+      select: { productId: true, deltaOnHand: true, deltaReserved: true },
+    });
+    const actual = new Map<string, number>();
+    for (const movement of movements) {
+      if (movement.deltaOnHand >= 0 || movement.deltaOnHand !== movement.deltaReserved) {
+        throw apiError(409, "LEGACY_DEDUCT_UNVERIFIED", "Sổ kho ghi nhận dữ liệu trừ tồn lịch sử không hợp lệ.");
+      }
+      actual.set(
+        movement.productId,
+        (actual.get(movement.productId) ?? 0) - movement.deltaOnHand,
       );
     }
-    return { carrier, committed, range };
+    if (
+      expected.size !== actual.size ||
+      [...expected].some(
+        ([productId, quantity]) => actual.get(productId) !== quantity,
+      )
+    ) {
+      throw apiError(
+        409,
+        "LEGACY_DEDUCT_PROOF_MISSING",
+        "Lô ISSUED lịch sử không có đủ bằng chứng đã trừ tồn.",
+      );
+    }
   }
 
   private async findReplay(
@@ -271,7 +294,7 @@ export class CarrierShipmentService {
   async eligibleAllocations(raw: Record<string, unknown>) {
     const query = validateEligibleAllocationsQuery(raw);
     const where: Prisma.AllocationWhereInput = {
-      status: "ISSUED",
+      status: { in: ["HELD", "ISSUED"] },
       deliveryAttempts: { none: {} },
       shipments: { none: { status: { not: "CANCELLED" } } },
       tripMemberships: {
@@ -281,7 +304,11 @@ export class CarrierShipmentService {
       ...(query.q
         ? {
             OR: [
-              { order: { orderCode: { contains: query.q, mode: "insensitive" } } },
+              {
+                order: {
+                  orderCode: { contains: query.q, mode: "insensitive" },
+                },
+              },
               {
                 warehouse: {
                   warehouseCode: { contains: query.q, mode: "insensitive" },
@@ -327,7 +354,7 @@ export class CarrierShipmentService {
       this.db.allocation.findMany({
         where,
         include,
-        orderBy: [{ issuedAt: "asc" }, { id: "asc" }],
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         skip: (query.page - 1) * query.page_size,
         take: query.page_size,
       }),
@@ -362,55 +389,29 @@ export class CarrierShipmentService {
   async eligibleCarriers(raw: Record<string, unknown>) {
     const query = validateEligibleCarriers(raw);
     const range = vietnamBusinessRange(query.handover_due_at);
-    const [carriers, total, grouped, allCarriers] = await Promise.all([
+    const [carriers, total] = await Promise.all([
       this.db.carrier.findMany({
         orderBy: [{ code: "asc" }, { id: "asc" }],
         skip: (query.page - 1) * query.page_size,
         take: query.page_size,
       }),
       this.db.carrier.count(),
-      this.db.carrierShipment.groupBy({
-        by: ["carrierId"],
-        where: {
-          handoverDueAt: { gte: range.start, lt: range.end },
-          status: { in: [...COMMITTED] },
-        },
-        _count: { _all: true },
-      }),
-      this.db.carrier.findMany({
-        select: { id: true, active: true, dailyLotLimit: true },
-      }),
     ]);
-    const counts = new Map(
-      grouped.map((item) => [item.carrierId, item._count._all]),
-    );
     const toChoice = (carrier: (typeof carriers)[number]) => {
-      const committed = counts.get(carrier.id) ?? 0;
       const reasons: string[] = [];
       if (!carrier.active) reasons.push("CARRIER_INACTIVE");
-      if (carrier.dailyLotLimit === null) {
-        reasons.push("CARRIER_CAPACITY_NOT_CONFIGURED");
-      } else if (committed >= carrier.dailyLotLimit) {
-        reasons.push("CARRIER_DAILY_CAPACITY_EXCEEDED");
-      }
       return {
         ...carrierSummary(carrier),
         business_date: range.date,
-        committed_count: committed,
-        remaining_capacity:
-          carrier.dailyLotLimit === null
-            ? null
-            : Math.max(0, carrier.dailyLotLimit - committed),
+        committed_count: null,
+        remaining_capacity: null,
         eligible: reasons.length === 0,
         exclusion_reasons: reasons,
       };
     };
-    const eligibleTotal = allCarriers.filter(
-      (carrier) =>
-        carrier.active &&
-        carrier.dailyLotLimit !== null &&
-        (counts.get(carrier.id) ?? 0) < carrier.dailyLotLimit,
-    ).length;
+    const eligibleTotal = await this.db.carrier.count({
+      where: { active: true },
+    });
     return {
       items: carriers.map(toChoice),
       page: query.page,
@@ -466,6 +467,7 @@ export class CarrierShipmentService {
             shipments: true,
             deliveryAttempts: true,
             tripMemberships: { include: { trip: true } },
+            items: { include: { orderItem: true } },
           },
         });
         if (!allocation) {
@@ -479,12 +481,15 @@ export class CarrierShipmentService {
           input.handover_due_at,
           allocation.order.expectedDeliveryAt,
         );
-        if (allocation.status !== "ISSUED") {
+        if (allocation.status !== "HELD" && allocation.status !== "ISSUED") {
           throw apiError(
             409,
-            "ALLOCATION_NOT_ISSUED",
-            "Lô chưa được xuất kho.",
+            "ALLOCATION_NOT_AVAILABLE_FOR_SHIPMENT",
+            "Lô không còn hợp lệ để lập vận đơn.",
           );
+        }
+        if (allocation.status === "ISSUED") {
+          await this.assertLegacyDeduct(tx, allocation);
         }
         if (allocation.shipments.some((s) => s.status !== "CANCELLED")) {
           throw apiError(409, "SHIPMENT_ALREADY_EXISTS", "Lô đã có vận đơn.");
@@ -495,8 +500,8 @@ export class CarrierShipmentService {
             const start = membership.trip.startedAt;
             return Boolean(
               start &&
-                membership.addedAt <= start &&
-                (!membership.removedAt || membership.removedAt >= start),
+              membership.addedAt <= start &&
+              (!membership.removedAt || membership.removedAt >= start),
             );
           });
         if (dispatchedByLegacyTrip) {
@@ -506,7 +511,7 @@ export class CarrierShipmentService {
             "Lô đã được điều phối theo chuyến cũ.",
           );
         }
-        await this.checkCapacity(tx, input.carrier_id, input.handover_due_at);
+        await this.assertActiveCarrier(tx, input.carrier_id);
 
         const trackingCode = `DEMO-${vietnamBusinessDate(new Date()).replaceAll("-", "")}-${randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`;
         const created = await tx.carrierShipment.create({
@@ -664,24 +669,7 @@ export class CarrierShipmentService {
       ].sort()) {
         await this.lockCarrier(tx, carrierId);
       }
-      if (
-        targetCarrier !== before.carrierId ||
-        vietnamBusinessDate(targetDue) !==
-          vietnamBusinessDate(before.handoverDueAt)
-      ) {
-        await this.checkCapacity(tx, targetCarrier, targetDue, id);
-      } else {
-        const carrier = await tx.carrier.findUnique({
-          where: { id: targetCarrier },
-        });
-        if (!carrier?.active) {
-          throw apiError(
-            409,
-            "CARRIER_INACTIVE",
-            "Carrier đã ngừng hoạt động.",
-          );
-        }
-      }
+      await this.assertActiveCarrier(tx, targetCarrier);
       const updated = await tx.carrierShipment.update({
         where: { id },
         data: {
@@ -756,16 +744,98 @@ export class CarrierShipmentService {
         throw apiError(409, "CARRIER_INACTIVE", "Carrier đã ngừng hoạt động.");
       }
       const now = new Date();
-      if (
-        vietnamBusinessDate(before.handoverDueAt) !== vietnamBusinessDate(now)
-      ) {
+      if (!before.allocation.task) {
         throw apiError(
           409,
-          "HANDOVER_BUSINESS_DATE_PASSED",
-          "Chỉ có thể bàn giao trong ngày kế hoạch.",
+          "WAREHOUSE_TASK_NOT_FOUND",
+          "Lô chưa có công việc kho để xác nhận bàn giao.",
         );
       }
       assertHandoverMatchesAllocation(before.allocation.items, input.lines);
+
+      if (before.allocation.status === "HELD") {
+        if (before.allocation.task.status !== "READY") {
+          throw apiError(
+            409,
+            "WAREHOUSE_TASK_NOT_READY",
+            "Công việc kho chưa sẵn sàng bàn giao.",
+          );
+        }
+        const quantities = new Map<string, number>();
+        for (const item of before.allocation.items) {
+          quantities.set(
+            item.orderItem.productId,
+            (quantities.get(item.orderItem.productId) ?? 0) + item.quantity,
+          );
+        }
+        const lines = [...quantities]
+          .map(([productId, quantity]) => ({ productId, quantity }))
+          .sort((a, b) => a.productId.localeCompare(b.productId));
+        for (const line of lines) {
+          await tx.$queryRaw`SELECT id FROM inventories WHERE warehouse_id = ${before.allocation.warehouse.id}::uuid AND product_id = ${line.productId}::uuid FOR UPDATE`;
+        }
+        for (const line of lines) {
+          const inventory = await tx.inventory.findUnique({
+            where: {
+              warehouseId_productId: {
+                warehouseId: before.allocation.warehouse.id,
+                productId: line.productId,
+              },
+            },
+          });
+          if (
+            !inventory ||
+            inventory.quantity < line.quantity ||
+            inventory.reservedQuantity < line.quantity
+          ) {
+            throw apiError(
+              409,
+              "RESERVATION_INTEGRITY_CONFLICT",
+              "Số dư tồn không còn khớp lượng đã giữ.",
+            );
+          }
+          const afterOnHand = inventory.quantity - line.quantity;
+          const afterReserved = inventory.reservedQuantity - line.quantity;
+          await tx.inventory.update({
+            where: { id: inventory.id },
+            data: {
+              quantity: afterOnHand,
+              reservedQuantity: afterReserved,
+              version: { increment: 1 },
+              updatedById: actorId,
+            },
+          });
+          await tx.inventoryMovement.create({
+            data: {
+              warehouseId: before.allocation.warehouse.id,
+              productId: line.productId,
+              movementType: "DEDUCT",
+              beforeOnHand: inventory.quantity,
+              deltaOnHand: -line.quantity,
+              afterOnHand,
+              beforeReserved: inventory.reservedQuantity,
+              deltaReserved: -line.quantity,
+              afterReserved,
+              referenceType: "ALLOCATION",
+              referenceId: before.allocation.id,
+              reason: "Bàn giao đủ hàng cho đối tác vận chuyển",
+              actorId,
+            },
+          });
+        }
+        await tx.allocation.update({
+          where: { id: before.allocation.id },
+          data: { status: "ISSUED", issuedAt: now },
+        });
+        await tx.warehouseTask.update({
+          where: { id: before.allocation.task.id },
+          data: { status: "ISSUED", issuedAt: now, version: { increment: 1 } },
+        });
+      } else if (before.allocation.status === "ISSUED") {
+        await this.assertLegacyDeduct(tx, { ...before.allocation, warehouseId: before.allocation.warehouse.id });
+      } else {
+        throw this.stateConflict();
+      }
 
       const updated = await tx.carrierShipment.update({
         where: { id },
@@ -817,12 +887,49 @@ export class CarrierShipmentService {
           "Dòng kiểm đếm không thuộc lô.",
         );
       }
+      const expected = new Map(
+        shipment.allocation.items.map((item) => [item.id, item.quantity]),
+      );
+      const hasDiscrepancy =
+        input.lines.length > 0 &&
+        (input.lines.length !== expected.size ||
+          input.lines.some(
+            (line) =>
+              expected.get(line.allocation_item_id) !== line.actual_quantity,
+          ));
+      if (hasDiscrepancy) {
+        const task = shipment.allocation.task;
+        if (!task || shipment.allocation.status !== "HELD") {
+          throw this.stateConflict();
+        }
+        if (task.status !== "READY" && task.status !== "IN_PROGRESS") {
+          throw apiError(
+            409,
+            "WAREHOUSE_TASK_STATE_CONFLICT",
+            "Công việc kho không thể ghi nhận sai lệch ở trạng thái hiện tại.",
+          );
+        }
+        await tx.warehouseTask.update({
+          where: { id: task.id },
+          data: {
+            status: "BLOCKED",
+            reason: input.reason,
+            version: { increment: 1 },
+          },
+        });
+      }
       await writeAuditLog(tx, {
         actorId,
         action: "CARRIER_HANDOVER_REJECTED",
         entityType: "CARRIER_SHIPMENT",
         entityId: id,
-        afterState: { status: "DRAFT", rejected_lines: input.lines },
+        afterState: {
+          status: "DRAFT",
+          task_status: hasDiscrepancy
+            ? "BLOCKED"
+            : shipment.allocation.task?.status,
+          rejected_lines: input.lines,
+        },
         reason: input.reason,
       });
       return shipmentView(shipment);

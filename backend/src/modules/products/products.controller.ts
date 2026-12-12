@@ -16,10 +16,14 @@ export class ProductsController {
   }
 
   @Authorized("COORDINATOR", "WAREHOUSE_STAFF") @Get()
-  findAll(@Query() query: Record<string, unknown>) { return this.productsService.findAll(validateProductListQuery(query)); }
+  findAll(@Req() request: AuthRequest, @Query() query: Record<string, unknown>) {
+    return this.productsService.findAll(validateProductListQuery(query), request.auth!.user.role === "COORDINATOR");
+  }
 
   @Authorized("COORDINATOR", "WAREHOUSE_STAFF") @Get(":id")
-  findOne(@Param("id") id: string) { return this.productsService.findOne(validateProductId(id)); }
+  findOne(@Req() request: AuthRequest, @Param("id") id: string) {
+    return this.productsService.findOne(validateProductId(id), request.auth!.user.role === "COORDINATOR");
+  }
 
   @Authorized("COORDINATOR") @Patch(":id")
   update(@Req() request: AuthRequest, @Param("id") id: string, @Body() body: unknown) {

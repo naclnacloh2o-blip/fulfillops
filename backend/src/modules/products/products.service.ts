@@ -25,7 +25,7 @@ export class ProductsService {
     }
   }
 
-  async findAll(query: ProductListQuery) {
+  async findAll(query: ProductListQuery, includePrice: boolean) {
     const where = {
       ...(query.active !== undefined ? { active: query.active } : {}),
       ...(query.q ? { OR: [
@@ -37,13 +37,13 @@ export class ProductsService {
       this.db.product.findMany({ where, orderBy: [{ productCode: "asc" }, { id: "asc" }], skip: (query.page - 1) * query.page_size, take: query.page_size }),
       this.db.product.count({ where }),
     ]);
-    return { items: items.map(projectProduct), pagination: { page: query.page, page_size: query.page_size, total_items: total, total_pages: Math.ceil(total / query.page_size) } };
+    return { items: items.map((item) => projectProduct(item, includePrice)), pagination: { page: query.page, page_size: query.page_size, total_items: total, total_pages: Math.ceil(total / query.page_size) } };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, includePrice: boolean) {
     const product = await this.db.product.findUnique({ where: { id } });
     if (!product) throw apiError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.");
-    return projectProduct(product);
+    return projectProduct(product, includePrice);
   }
 
   async update(id: string, dto: ProductWriteInput) {

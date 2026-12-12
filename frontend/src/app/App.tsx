@@ -12,10 +12,12 @@ import { CatalogInventoryPage } from "../features/catalog/CatalogInventoryPage";
 import { FulfillmentPage } from "../features/fulfillment/FulfillmentPage";
 import { TransportPage } from "../features/transport/TransportPage";
 import { ControlPage } from "../features/control/ControlPage";
+import { AdminPage } from "../features/admin/AdminPage";
 import { ApiError, request } from "../shared/api/client";
 import { StatusBadge, SupplyChainShowcase } from "../shared/ui/ops-ui";
 
 const roleNames: Record<Role, string> = {
+  ADMIN: "Quản trị viên",
   COORDINATOR: "Điều phối viên",
   WAREHOUSE_STAFF: "Nhân viên kho",
   DRIVER: "Tài xế",
@@ -25,6 +27,14 @@ const featureSets: Record<
   Role,
   { icon: string; title: string; description: string; path: string }[]
 > = {
+  ADMIN: [
+    {
+      icon: "⚙",
+      title: "Tài khoản nội bộ",
+      description: "Tạo, tra cứu và cập nhật quyền truy cập của nhân sự.",
+      path: "/admin/users",
+    },
+  ],
   COORDINATOR: [
     {
       icon: "▧",
@@ -228,8 +238,7 @@ function Login({
           <span className="eyebrow">XÁC THỰC NHÂN SỰ</span>
           <h2>Đăng nhập hệ thống</h2>
           <p className="login-intro">
-            Dùng tài khoản được cấp cho điều phối viên, nhân viên kho hoặc
-            tài xế.
+            Dùng tài khoản nội bộ được cấp theo vai trò công việc.
           </p>
           {notice && (
             <div className="notice" role="status">
@@ -585,6 +594,8 @@ function Workspace({
             <TransportPage role={session.user.role} />
           ) : path === "/control" && currentFeature ? (
             <ControlPage role={session.user.role} />
+          ) : path === "/admin/users" && currentFeature ? (
+            <AdminPage />
           ) : (
             <section className="connection-box">
               <span className="eyebrow">

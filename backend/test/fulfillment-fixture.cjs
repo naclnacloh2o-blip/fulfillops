@@ -57,13 +57,15 @@ function setup(after) {
     return result.data;
   }
 
-  async function login(username) {
+  async function login(
+    username,
+    password = process.env.FULFILLOPS_DEMO_PASSWORD ?? "FulfillOps-Demo-2026!",
+  ) {
     const result = await send("/auth/login", {
       method: "POST",
       body: {
         username,
-        password:
-          process.env.FULFILLOPS_DEMO_PASSWORD ?? "FulfillOps-Demo-2026!",
+        password,
       },
     });
     assert.equal(result.status, 200, JSON.stringify(result.data));

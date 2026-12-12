@@ -41,6 +41,16 @@ const page = (items: unknown[]) => ({
 
 afterEach(() => cleanup());
 
+test("TC-006: nhân viên kho tra cứu danh mục không có cột giá", async () => {
+  globalThis.fetch = async () => json(page([{
+    id: "p1", product_code: "SP-01", name: "Bàn phím", unit: "cai",
+    unit_weight_kg: null, active: true,
+  }]));
+  render(<CatalogInventoryPage mode="products" role="WAREHOUSE_STAFF" />);
+  assert.ok(await screen.findByText("SP-01"));
+  assert.equal(screen.queryByRole("columnheader", { name: "Đơn giá niêm yết" }), null);
+});
+
 test("TC-036 catalog: điều phối viên tìm kiếm, tạo và vô hiệu hóa sản phẩm", async () => {
   const requests: Array<{ path: string; method: string; body?: unknown }> = [];
   globalThis.fetch = async (input, init) => {

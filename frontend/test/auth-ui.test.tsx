@@ -115,6 +115,68 @@ test("khôi phục phiên qua me khi tải lại và hiển thị lỗi kết n�
   assert.ok(screen.getByRole("button", { name: /thử lại/i }));
 });
 
+test("Admin xem cảnh báo nhiệm vụ và cập nhật tài khoản theo version", async () => {
+  const adminSession = {
+    user: { id: "admin-1", username: "admin01", role: "ADMIN" },
+    session_expires_at: "2099-01-01T00:00:00.000Z",
+  };
+  let user = {
+    id: "user-1",
+    username: "warehouse01",
+    full_name: "Nhân viên kho",
+    role: "WAREHOUSE_STAFF",
+    warehouse_id: "warehouse-1",
+    warehouse_code: "HCM-01",
+    active: true,
+    last_login_at: null,
+    active_nonterminal_task_count: 2,
+    version: 4,
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+  };
+  let patchBody: Record<string, unknown> | null = null;
+  globalThis.fetch = async (input, init) => {
+    const path = String(input);
+    if (path === "/api/auth/me") return json(adminSession);
+    if (path.startsWith("/api/admin/users?") && !init?.method) {
+      return json({
+        items: [user],
+        pagination: {
+          page: 1,
+          page_size: 20,
+          total_items: 1,
+          total_pages: 1,
+        },
+      });
+    }
+    if (path === "/api/admin/users/user-1" && init?.method === "PATCH") {
+      patchBody = JSON.parse(String(init.body));
+      user = { ...user, full_name: "Nguyễn Văn Kho", version: 5 };
+      return json(user);
+    }
+    throw new Error(`unexpected request ${path}`);
+  };
+
+  render(<App />);
+  assert.ok(await screen.findByText(/Xin chào, admin01/));
+  fireEvent.click(screen.getByRole("link", { name: /^tài khoản nội bộ$/i }));
+  assert.ok(await screen.findByText("warehouse01"));
+  fireEvent.click(screen.getByRole("button", { name: "Xem / sửa" }));
+  assert.ok(await screen.findByText(/Còn 2 nhiệm vụ kho đang mở/));
+  const fullNameInputs = screen.getAllByLabelText("Họ tên");
+  fireEvent.change(fullNameInputs.at(-1)!, {
+    target: { value: "Nguyễn Văn Kho" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+  await waitFor(() =>
+    assert.deepEqual(patchBody, {
+      expected_version: 4,
+      full_name: "Nguyễn Văn Kho",
+    }),
+  );
+  assert.ok(await screen.findByText(/Đã cập nhật tài khoản/));
+});
+
 test(
   "React DOM kết nối Vite → NestJS → PostgreSQL với ba role",
   { skip: !process.env.AUTH_UI_REAL_BASE_URL },

@@ -26,6 +26,7 @@ export class AuthService {
         passwordHash: true,
         role: true,
         active: true,
+        version: true,
       },
     });
     const passwordMatches = await verifyPassword(
@@ -46,7 +47,13 @@ export class AuthService {
     const userAgent = metadata.userAgent?.trim().slice(0, 500) || null;
     const session = await this.database.$transaction(async (tx) => {
       const updated = await tx.user.updateMany({
-        where: { id: user.id, active: true },
+        where: {
+          id: user.id,
+          active: true,
+          version: user.version,
+          passwordHash: user.passwordHash,
+          role: user.role,
+        },
         data: { lastLoginAt: loggedInAt },
       });
       if (updated.count !== 1) {

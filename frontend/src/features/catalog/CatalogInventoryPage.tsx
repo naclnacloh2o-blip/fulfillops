@@ -621,9 +621,11 @@ export function CatalogInventoryPage({
                       <th scope="col">Mã hàng</th>
                       <th scope="col">Tên mặt hàng</th>
                       <th scope="col">Đơn vị</th>
-                      <th scope="col" className="num-col">
-                        Đơn giá niêm yết
-                      </th>
+                      {coordinator && (
+                        <th scope="col" className="num-col">
+                          Đơn giá niêm yết
+                        </th>
+                      )}
                       <th scope="col">Trạng thái</th>
                       {coordinator && (
                         <th scope="col" className="num-col">
@@ -640,12 +642,13 @@ export function CatalogInventoryPage({
                         </td>
                         <td>{p.name}</td>
                         <td>{p.unit}</td>
-                        <td className="num-col">
-                          {Number(p.current_unit_price_vnd).toLocaleString(
-                            "vi-VN",
-                          )}{" "}
-                          ₫
-                        </td>
+                        {coordinator && (
+                          <td className="num-col">
+                            {p.current_unit_price_vnd === undefined
+                              ? "—"
+                              : Number(p.current_unit_price_vnd).toLocaleString("vi-VN") + " ₫"}
+                          </td>
+                        )}
                         <td>
                           <StatusBadge
                             tone={p.active ? "success" : "danger"}
@@ -666,7 +669,7 @@ export function CatalogInventoryPage({
                                   name: p.name,
                                   unit: p.unit,
                                   current_unit_price_vnd:
-                                    p.current_unit_price_vnd,
+                                    p.current_unit_price_vnd ?? "",
                                   unit_weight_kg: p.unit_weight_kg ?? "",
                                 });
                               }}

@@ -12,6 +12,7 @@ enum UserRole {
   COORDINATOR
   WAREHOUSE_STAFF
   DRIVER
+  ADMIN
 
   @@map("user_role")
 }
@@ -151,6 +152,7 @@ model User {
   role                     UserRole
   warehouseId              String?             @map("warehouse_id") @db.Uuid
   active                   Boolean             @default(true)
+  version                  Int                 @default(1)
   lastLoginAt              DateTime?           @map("last_login_at") @db.Timestamptz(3)
   createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -255,6 +257,7 @@ model Inventory {
 }
 
 model Order {
+  closedShortAt      DateTime?    @map("closed_short_at") @db.Timestamptz(3)
   id                 String       @id @default(uuid()) @db.Uuid
   orderCode          String       @unique @map("order_code") @db.VarChar(50)
   recipientName      String       @map("recipient_name") @db.VarChar(200)
@@ -440,17 +443,20 @@ model TripAllocation {
 
 model DeliveryAttempt {
   id             String               @id @default(uuid()) @db.Uuid
-  tripId         String               @map("trip_id") @db.Uuid
+  tripId         String?              @map("trip_id") @db.Uuid
+  carrierShipmentId String?           @unique @map("carrier_shipment_id") @db.Uuid
   allocationId   String               @map("allocation_id") @db.Uuid
   idempotencyKey String               @map("idempotency_key") @db.VarChar(100)
   payloadHash    String               @map("payload_hash") @db.VarChar(64)
   sequence       Int
   reportedById   String               @map("reported_by") @db.Uuid
   reportedAt     DateTime             @default(now()) @map("reported_at") @db.Timestamptz(3)
-  trip           Trip                 @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  trip           Trip?                @relation(fields: [tripId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  carrierShipment CarrierShipment?    @relation(fields: [carrierShipmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   allocation     Allocation           @relation(fields: [allocationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   reportedBy     User                 @relation("DeliveryAttemptReporter", fields: [reportedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
   lines          DeliveryResultLine[]
+  returnReceipts ReturnReceipt[]
 
   @@unique([tripId, idempotencyKey])
   @@unique([tripId, sequence])
@@ -614,6 +620,7 @@ model RecommendationCandidate {
 model ReturnReceipt {
   id             String              @id @default(uuid()) @db.Uuid
   allocationId   String              @map("allocation_id") @db.Uuid
+  deliveryAttemptId String?           @map("delivery_attempt_id") @db.Uuid
   warehouseId    String              @map("warehouse_id") @db.Uuid
   idempotencyKey String              @map("idempotency_key") @db.VarChar(100)
   payloadHash    String              @map("payload_hash") @db.VarChar(64)
@@ -623,12 +630,14 @@ model ReturnReceipt {
   confirmedAt    DateTime            @default(now()) @map("confirmed_at") @db.Timestamptz(3)
   version        Int                 @default(1)
   allocation     Allocation          @relation(fields: [allocationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  deliveryAttempt DeliveryAttempt?    @relation(fields: [deliveryAttemptId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   warehouse      Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   confirmedBy    User                @relation("ReturnReceiptConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
   lines          ReturnReceiptLine[]
 
   @@unique([warehouseId, idempotencyKey])
   @@index([allocationId, confirmedAt])
+  @@index([deliveryAttemptId])
   @@map("return_receipts")
 }
 
@@ -637,6 +646,8 @@ model ReturnReceiptLine {
   receiptId        String         @map("receipt_id") @db.Uuid
   allocationItemId String         @map("allocation_item_id") @db.Uuid
   quantity         Int
+  notEligibleQuantity Int            @default(0) @map("not_eligible_quantity")
+  conditionReason  String?           @map("condition_reason") @db.VarChar(500)
   receipt          ReturnReceipt  @relation(fields: [receiptId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   allocationItem   AllocationItem @relation(fields: [allocationItemId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
@@ -682,6 +693,7 @@ model CarrierShipment {
   updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
   allocation    Allocation            @relation(fields: [allocationId], references: [id], onDelete: Restrict)
   carrier       Carrier               @relation(fields: [carrierId], references: [id], onDelete: Restrict)
+  deliveryAttempt DeliveryAttempt?
 
   @@index([carrierId, handoverDueAt, status])
   @@index([allocationId])

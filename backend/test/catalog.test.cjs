@@ -71,7 +71,7 @@ test("product list áp dụng filter, pagination và envelope contract", async (
   const service = new ProductsService({ product: {
     findMany: async (args) => { findArgs = args; return [record]; }, count: async () => 21,
   } });
-  const result = await service.findAll({ page: 2, page_size: 20, active: true, q: "nước" });
+  const result = await service.findAll({ page: 2, page_size: 20, active: true, q: "nước" }, true);
   assert.equal(findArgs.skip, 20);
   assert.equal(findArgs.take, 20);
   assert.equal(findArgs.where.active, true);

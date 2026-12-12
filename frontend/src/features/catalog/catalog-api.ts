@@ -15,7 +15,7 @@ export interface Product {
   product_code: string;
   name: string;
   unit: string;
-  current_unit_price_vnd: string;
+  current_unit_price_vnd?: string;
   unit_weight_kg: string | null;
   active: boolean;
 }
@@ -68,7 +68,10 @@ export const catalogApi = {
   listProducts: (params: { page: number; page_size: number; q?: string }) =>
     request<Page<Product>>(`/api/products?${query(params)}`),
   createProduct: (
-    payload: Omit<Product, "id" | "active"> & { active?: boolean },
+    payload: Omit<Product, "id" | "active" | "current_unit_price_vnd"> & {
+      active?: boolean;
+      current_unit_price_vnd: string;
+    },
   ) =>
     request<Product>("/api/products", {
       method: "POST",

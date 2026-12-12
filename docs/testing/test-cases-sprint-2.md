@@ -13,3 +13,10 @@
 | TC-046 | AC-FR020-02 | Điều phối viên mở điều phối kho, chọn đơn và chia kho, duyệt và gán. Nhân viên đăng nhập và thao tác đúng quyền. | UI gọi API theo hợp đồng, hiển thị lô, tiến độ, lý do và hạn chế theo vai trò. |
 | TC-047 | AC-FR019-03 | Dựng baseline S1 với đơn và tồn lịch sử rồi chạy migration cộng thêm S2. | Snapshot, nguồn, số dư và lịch sử ban đầu còn nguyên. Allocation và task mới rỗng. |
 | TC-048 | AC-FR019-02 | Hai kết nối giữ khóa cập nhật kho inactive và thử duyệt phân bổ vào kho đó. | Duyệt chờ khóa. Sau khi kho inactive, trả 409, không có allocation và số dư giữ nguyên. |
+
+## Kiểm tra bổ sung cho WBS 2.3
+
+- Đã kiểm trực tiếp hàm gợi ý bằng Node.js với sáu ca gồm chia đủ, chia thiếu, ưu tiên kho đủ, không có kho, tồn chưa khai báo hoặc bằng không, và nhiều mặt hàng. Sáu ca đạt.
+- Đã kiểm cú pháp kịch bản Chromium bằng Python. Hai ca UI của TC-046 và kịch bản Chromium cần chạy lại trên môi trường có dependencies và PostgreSQL thử.
+
+

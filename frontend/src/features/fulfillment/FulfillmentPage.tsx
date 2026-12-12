@@ -8,6 +8,7 @@ import {
   type OrderListItem,
 } from "../orders/orders-api";
 import { ApiError } from "../../shared/api/client";
+import { suggestAllocationDraft, type DraftLine } from "./allocation-draft";
 import {
   fulfillmentApi,
   type AllocationPlanLine,
@@ -15,13 +16,6 @@ import {
   type FulfillmentStaff,
   type TaskAction,
 } from "./fulfillment-api";
-
-interface DraftLine {
-  key: number;
-  orderItemId: string;
-  warehouseId: string;
-  quantity: string;
-}
 
 const taskLabels: Record<string, string> = {
   PENDING: "Chờ phân công",
@@ -191,24 +185,10 @@ export function FulfillmentPage({
           ),
         );
         if (allocationResponse.items.length === 0) {
-          const initial = detail.items.map((item, index) => {
-            const suitable = availabilityResponse.warehouses.find((warehouse) =>
-              warehouse.items.some(
-                (stock) =>
-                  stock.product_code === item.product_code_snapshot &&
-                  (stock.available_quantity ?? -1) >= item.quantity,
-              ),
-            );
-            return {
-              key: index + 1,
-              orderItemId: item.id,
-              warehouseId:
-                suitable?.warehouse_id ??
-                availabilityResponse.warehouses[0]?.warehouse_id ??
-                "",
-              quantity: String(item.quantity),
-            };
-          });
+          const initial = suggestAllocationDraft(
+            detail.items,
+            availabilityResponse.warehouses,
+          );
           setDraftLines(initial);
           setNextKey(initial.length + 1);
         } else setDraftLines([]);
@@ -247,7 +227,10 @@ export function FulfillmentPage({
       );
     }
     for (const item of order.items) {
-      if ((totals.get(item.id) ?? 0) !== item.quantity)
+      const assigned = totals.get(item.id) ?? 0;
+      if (assigned < item.quantity)
+        return `Mặt hàng ${item.product_code_snapshot} còn thiếu ${item.quantity - assigned} ${item.unit_snapshot} trong phương án.`;
+      if (assigned > item.quantity)
         return `Tổng phân bổ ${item.product_code_snapshot} phải bằng ${item.quantity}.`;
     }
     return "";
@@ -535,9 +518,13 @@ export function FulfillmentPage({
                               )
                             }
                           >
-                            {warehouses.map((warehouse) => (
-                              <option key={warehouse.id} value={warehouse.id}>
-                                {warehouse.warehouse_code} · {warehouse.name}
+                            {availability?.warehouses.map((warehouse) => (
+                              <option
+                                key={warehouse.warehouse_id}
+                                value={warehouse.warehouse_id}
+                              >
+                                {warehouse.warehouse_code} ·{" "}
+                                {warehouse.warehouse_name}
                               </option>
                             ))}
                           </select>
@@ -587,7 +574,8 @@ export function FulfillmentPage({
                       {
                         key: nextKey,
                         orderItemId: item?.id ?? "",
-                        warehouseId: warehouses[0]?.id ?? "",
+                        warehouseId:
+                          availability?.warehouses[0]?.warehouse_id ?? "",
                         quantity: "1",
                       },
                     ]);

@@ -1,5 +1,7 @@
 # SPEC-006 · Hợp đồng API/Response Types
 
+> Hợp đồng của phương án điều hành đã thử nghiệm. Xem [mục lục đặc tả](README.md) để tra API theo phạm vi hiện hành.
+
 - **Version:** `1.0`
 - **Status:** Hợp đồng nghiệm thu Sprint 4, đối chiếu [kết quả thực thi](../testing/acceptance-report-sprint-4.md)
 - **Nghiệp vụ SSOT:** [SPEC-006](SPEC-006-exceptions-control.md)

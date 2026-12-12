@@ -1,16 +1,16 @@
-# Phân tích Nghiệp vụ Cấp Sản phẩm FulfillOps
+# Phân tích Nghiệp vụ Cấp Sản phẩm — Điều phối thực hiện đơn hàng
 
 - **Document ID:** `BIZ-PRODUCT-001`
 - **Version:** `1.0`
-- **Status:** Design baseline cho Sprint 2–4; chưa phải xác nhận của khách hàng/giảng viên
+- **Status:** Lịch sử thiết kế Sprint 2–4; giữ nguyên để truy vết quyết định cũ
 - **Phạm vi:** Mối quan hệ nghiệp vụ từ tiếp nhận đơn đến phân bổ, kho, vận chuyển, ngoại lệ và báo cáo
-- **Nguồn đang có:** `business-context.md`, `business-problems.md`, `business-rules.md`, `SPEC-001..003`, mô hình dữ liệu Sprint 1 và phạm vi Sprint 2–4 do chủ dự án cung cấp
+- **Nguồn tại thời điểm soạn:** `business-context.md`, `business-problems.md`, `business-rules.md`, `SPEC-001..003`, mô hình dữ liệu Sprint 1 và phạm vi thiết kế Sprint 2–4 cũ
 
-> Các nội dung từ `BP-007` trở đi là **quyết định/giả định thiết kế có lý do**, được dùng làm cơ sở Specification-Driven Development. Chúng không được trình bày như yêu cầu đã được bên liên quan phê duyệt. Trạng thái triển khai và kiểm thử phải được ghi riêng trong ma trận truy vết và báo cáo nghiệm thu.
+> **Phạm vi sử dụng:** Tài liệu này lưu lịch sử phân tích của kế hoạch bốn sprint cũ. Lộ trình hiện hành có đúng ba sprint và được quản lý tại [kế hoạch 03 Sprint](../phan-cong.md). Các nội dung `BP-007`..`BP-013`, mô hình tài xế–phương tiện–chuyến và nhóm từng gọi là “Sprint 4” chỉ là quyết định/giả định thiết kế lịch sử. Chúng không thay thế bộ yêu cầu hiện hành và không chứng minh trạng thái triển khai.
 
 ## 1. Bối cảnh và mục tiêu cấp sản phẩm
 
-FulfillOps hỗ trợ một chuỗi nghiệp vụ liên tục:
+Điều phối thực hiện đơn hàng được phân tích theo một chuỗi nghiệp vụ liên tục:
 
 ```text
 Tiếp nhận đơn
@@ -103,7 +103,7 @@ Phần này là chỉ mục giao tiếp; chi tiết và ID chính thức thuộc
 | `FEAT-012` | `US-027` Tài xế báo full/partial/fail theo dòng phần hàng | `AC-FR038-01..03` | `SPEC-005` |
 | `FEAT-012` | `US-028` Xem fulfillment status của đơn được suy ra từ dữ liệu kho/vận chuyển | `AC-FR039-01..02` | `SPEC-005` |
 
-### 5.3 Sprint 4 — Ngoại lệ, đề xuất và báo cáo
+### 5.3 Kế hoạch lịch sử “Sprint 4” — Ngoại lệ, đề xuất và báo cáo
 
 | Feature | User Story | Acceptance Criteria | Spec |
 |---|---|---|---|

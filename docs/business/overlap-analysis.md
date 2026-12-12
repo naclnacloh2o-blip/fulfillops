@@ -2,7 +2,9 @@
 
 - **Document ID:** `BIZ-OVL-001`
 - **Version:** `3.0`
-- **Status:** Baseline Sprint 1
+- **Status:** Lịch sử phân tích baseline Sprint 1; giữ nguyên ID để truy vết
+
+> Tài liệu này giải thích các quyết định và mâu thuẫn của baseline cũ. Nó không quy định lộ trình dự án hiện hành. Lộ trình chính thức gồm đúng ba sprint và được quản lý tại [kế hoạch 03 Sprint](../phan-cong.md).
 
 Tài liệu này phân tích toàn bộ quan hệ giữa các Use Case (`UC-001`..`UC-012`), quy tắc dùng chung và dữ liệu dùng chung nhằm áp dụng nguyên tắc **Single Source of Truth (SSOT)**, tránh viết lặp quy tắc mâu thuẫn ở nhiều Spec/Service khác nhau.
 

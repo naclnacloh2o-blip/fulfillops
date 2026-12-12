@@ -1,5 +1,7 @@
 # Sprint 3 – Carrier giả lập
 
+> Phương án phân công và đối tác đã thử nghiệm. Phân công hiện hành ghi tại [kế hoạch ba sprint](../phan-cong.md).
+
 Mục tiêu là theo dõi từng lô đã xuất từ lúc tạo vận đơn đến khi bàn giao, giao xong hoặc đối soát hàng trả. Lấy `main` làm nền tích hợp. [Bản Carrier chạy được](https://github.com/naclnacloh2o-blip/fulfillops/tree/refactor/carrier-demo) và [đặc tả tham khảo](https://github.com/naclnacloh2o-blip/fulfillops/blob/refactor/carrier-demo/docs/specs/SPEC-007-carrier-demo.md) dùng để tra luồng.
 
 | Người | Use case tự triển khai | Ca phải chạy được | Đầu ra cho checklist |

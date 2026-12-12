@@ -1,4 +1,4 @@
-# Hướng dẫn làm việc với FulfillOps
+# Hướng dẫn làm việc với hệ thống Điều phối thực hiện đơn hàng
 
 - Bắt đầu ở [mục lục đặc tả](docs/specs/README.md). Tìm đúng [User Story](docs/specs/user-stories.md), sau đó đọc SPEC, quy tắc và hợp đồng API của phần cần sửa.
 - Tra [ma trận truy vết](docs/specs/traceability-matrix.md) theo ID Story hoặc tiêu chí nghiệm thu để xác định mã nguồn, ca kiểm thử và bằng chứng liên quan. Xem [phân công thực tế của nhóm](docs/phan-cong.md) khi cần phối hợp.

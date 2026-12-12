@@ -1,20 +1,22 @@
-# Tài liệu dự án FulfillOps
+# Tài liệu hệ thống Điều phối thực hiện đơn hàng
 
-| Cần tìm | Đọc ở đâu |
+| Cần tìm | Tài liệu |
 | --- | --- |
-| User Story, Use Case, yêu cầu và hợp đồng API | [Mục lục đặc tả Sprint 1–4](specs/README.md) |
-| Liên kết từ yêu cầu đến mã nguồn và kiểm thử | [Ma trận truy vết](specs/traceability-matrix.md) |
-| Bối cảnh và quy tắc xuyên Sprint | [Nghiệp vụ sản phẩm](business/business-product.md), [kiến trúc](architecture-fulfillment.md), [phân tích chồng chéo](business/overlap-analysis.md), [quyết định Sprint 1](business/decision-log-sprint-1.md) |
-| Ai phụ trách phần nào | [Phân công thành viên](phan-cong.md), [TV3](giao-viec-tv3-sprint-1.md), [TV4](giao-viec-tv4-sprint-1.md), [TV5](giao-viec-tv5-sprint-1.md) |
-| Quy trình làm việc của nhóm | [Hướng dẫn làm việc nhóm](huong-dan-nhom.md) và [kế hoạch Sprint 1](sprint-1.md) |
+| Ba sprint và công việc của từng thành viên | [Kế hoạch và phân công](phan-cong.md) |
+| Nội dung bàn giao tại mốc Sprint 2 | [Checklist đối chiếu](sprint-2.md) |
+| Mục tiêu nghiệp vụ (BO), bài toán (BP) và quy tắc (BR) | [Bối cảnh và BO](business/business-context.md), [BP](business/business-problems.md), [BR Sprint 1](business/business-rules.md), [BR phân bổ và vận hành kho](specs/SPEC-004-warehouse-fulfillment.md) |
+| User Story, Use Case, yêu cầu và hợp đồng API | [Mục lục đặc tả theo phạm vi](specs/README.md) |
+| Nối yêu cầu với mã nguồn và kiểm thử | [Ma trận truy vết](specs/traceability-matrix.md) |
+| Thiết kế và tài liệu nhóm | [Kiến trúc](architecture-fulfillment.md), [ERD và hợp đồng dữ liệu](thiet-ke-du-lieu-api.md), [Hướng dẫn nhóm](huong-dan-nhom.md) |
 
 ## Kiểm thử và nghiệm thu
 
-| Sprint | Test Case | Kết quả đã chạy |
+| Mốc | Test Case | Kết quả |
 | --- | --- | --- |
-| 1 | [TC-001–039](testing/test-cases-sprint-1.md) | [Nghiệm thu Sprint 1](testing/acceptance-report-sprint-1.md) |
-| 2 | [TC-040–048](testing/test-cases-sprint-2.md) | [Nghiệm thu Sprint 2](testing/acceptance-report-sprint-2.md) |
-| 3 | [TC-058–079](testing/test-cases-sprint-3.md) | [Nghiệm thu Sprint 3](testing/acceptance-report-sprint-3.md) |
-| 4 | [TC-080–102](testing/test-cases-sprint-4.md) | [Nghiệm thu Sprint 4 và hồi quy tích hợp](testing/acceptance-report-sprint-4.md) |
+| Sprint 1 | [TC-001–039](testing/test-cases-sprint-1.md) | [Báo cáo Sprint 1](testing/acceptance-report-sprint-1.md) |
+| Sprint 2 | [TC-040–048](testing/test-cases-sprint-2.md) và [ca vận đơn/bàn giao](specs/tv8-uc033-034-carrier-handover.md) | [Báo cáo Sprint 2 theo từng lượt chạy](testing/acceptance-report-sprint-2.md) |
+| Sprint 3 | [Phạm vi công việc](phan-cong.md#sprint-3--chuẩn-hóa-và-hoàn-thiện) | Chờ xác nhận theo mã nguồn và kết quả nghiệm thu của Sprint 3. |
 
-Mở [README dự án](../README.md#luồng-demo) để chạy demo và [AGENTS.md](../AGENTS.md) để tìm hướng dẫn cho trợ lý lập trình.
+Các hồ sơ thử nghiệm về chuyến xe nội bộ và điều hành được dẫn trong [mục tài liệu tham chiếu](specs/README.md#tài-liệu-tham-chiếu). Khi đọc mã ID, dùng phiên bản tài liệu và commit ghi trong báo cáo.
+
+[Khởi chạy dự án](../README.md#bắt-đầu) · [Luồng demo](../README.md#luồng-demo)

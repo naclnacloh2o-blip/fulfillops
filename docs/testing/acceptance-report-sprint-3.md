@@ -1,5 +1,7 @@
 # Nghiệm thu Sprint 3 · vận chuyển và giao hàng
 
+> Kết quả của phương án chuyến xe nội bộ trên phiên bản ghi bên dưới. Sprint 3 hiện hành có [phạm vi riêng](../phan-cong.md#sprint-3--chuẩn-hóa-và-hoàn-thiện), cần nghiệm thu theo mã nguồn tương ứng.
+
 Ngày 30/11/2026. Cây làm việc nhánh `integration/sprint-1-review` trên HEAD nền `3088b6f1d87c333cf3b22581a9e725cb9e660cd6`. Node 26.0.0, npm 11.12.1, PostgreSQL 16.14 loopback, Chromium 158.0.8127.37. Migration và seed chạy trên database dùng một lần.
 
 ## Kiểm thử

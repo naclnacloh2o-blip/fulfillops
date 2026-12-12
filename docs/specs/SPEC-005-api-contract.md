@@ -1,5 +1,7 @@
 # SPEC-005 · Hợp đồng tích hợp
 
+> Hợp đồng của mô hình chuyến xe nội bộ đã thử nghiệm. Xem [mục lục đặc tả](README.md) để tra API theo phạm vi hiện hành.
+
 Phần này cụ thể hóa API của [SPEC-005](SPEC-005-transport.md). Các quyết định được áp dụng cho bản S3. Dữ liệu điện thoại và mốc giao hẹn thuộc đơn. Kết quả chuyến và phép chiếu tiến độ đọc các thực thể nguồn.
 
 ## Nguồn lực và chuyến

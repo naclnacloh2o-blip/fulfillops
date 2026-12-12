@@ -1,5 +1,7 @@
 # Nghiệm thu Sprint 4 và tái audit bản tích hợp Sprint 1–4
 
+> Kết quả kiểm thử lưu theo phương án điều hành trước đây. Xem [kế hoạch ba sprint](../phan-cong.md) và [báo cáo Sprint 2](acceptance-report-sprint-2.md) để đối chiếu mốc hiện hành.
+
 Ngày chốt bằng chứng 30/11/2026. Sprint 4 bắt đầu sau [cổng nghiệm thu Sprint 3](acceptance-report-sprint-3.md). Báo cáo này đồng thời giữ bằng chứng nghiệm thu Sprint 4 và kết quả tái audit bản tích hợp để tránh duy trì thêm một tài liệu bàn giao trùng nội dung.
 
 ## Phạm vi và nguồn gốc bằng chứng

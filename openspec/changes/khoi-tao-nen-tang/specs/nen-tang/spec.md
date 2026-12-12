@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Cung cấp tín hiệu tối thiểu để nhóm xác nhận frontend, backend và database của FulfillOps đang kết nối đúng trước khi phát triển feature.
+Cung cấp tín hiệu tối thiểu để nhóm xác nhận frontend, backend và database của hệ thống đang kết nối đúng trước khi phát triển feature.
 
 ## ADDED Requirements
 

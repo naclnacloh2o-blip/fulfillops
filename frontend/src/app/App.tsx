@@ -139,14 +139,15 @@ function Brand({ light = false }: { light?: boolean }) {
     <a
       className={`brand${light ? " brand--light" : ""}`}
       href="/"
-      aria-label="FulfillOps - trang chủ"
+      aria-label="Điều phối thực hiện đơn hàng - trang chủ"
     >
       <span className="brand__mark" aria-hidden="true">
         ▣
       </span>
       <span>
-        fulfill<span className="brand__ops">ops</span>
-        <small>B2B LOGISTICS</small>
+        Điều phối
+        <span className="brand__ops"> thực hiện đơn hàng</span>
+        <small>HỆ THỐNG VẬN HÀNH NỘI BỘ</small>
       </span>
     </a>
   );
@@ -186,7 +187,7 @@ function Login({
 
   return (
     <main className="login-page">
-      <section className="login-story" aria-label="Giới thiệu FulfillOps">
+      <section className="login-story" aria-label="Giới thiệu Điều phối thực hiện đơn hàng">
         <Brand light />
         <div className="story-copy">
           <span className="eyebrow story-eyebrow">
@@ -214,7 +215,7 @@ function Login({
           </div>
         </div>
         <div className="story-footer">
-          NHÓM 14 <span>·</span> HỆ THỐNG ĐIỀU PHỐI KHO VẬN FULFILLOPS
+          NHÓM 14 <span>·</span> ĐIỀU PHỐI THỰC HIỆN ĐƠN HÀNG
         </div>
       </section>
 
@@ -286,7 +287,7 @@ function Login({
           </p>
         </div>
         <div className="login-bottom">
-          FULFILLOPS <span>·</span> QUẢN LÝ KHO VẬN & GIAO NHẬN B2B
+          ĐIỀU PHỐI THỰC HIỆN ĐƠN HÀNG <span>·</span> VẬN HÀNH NỘI BỘ
         </div>
       </section>
     </main>
@@ -381,7 +382,7 @@ function Workspace({
       path === "/"
         ? "Tổng quan vận hành"
         : (currentFeature?.title ?? "Không gian làm việc");
-    document.title = `${pageName} | FulfillOps`;
+    document.title = `${pageName} | Điều phối thực hiện đơn hàng`;
   }, [path, currentFeature?.title]);
 
   return (
@@ -431,7 +432,7 @@ function Workspace({
             </p>
           </div>
           <div className="sidebar-foot">
-            FULFILLOPS <span>© NHÓM 14</span>
+            ĐIỀU PHỐI THỰC HIỆN ĐƠN HÀNG <span>© NHÓM 14</span>
           </div>
         </div>
       </aside>
@@ -508,7 +509,7 @@ function Workspace({
                     cập nhật kết quả giao.
                   </p>
                   <span className="banner-foot">
-                    FULFILLOPS OPERATIONS{" "}
+                    ĐIỀU PHỐI THỰC HIỆN ĐƠN HÀNG{" "}
                     <b aria-hidden="true">→</b>
                   </span>
                 </div>
@@ -614,7 +615,7 @@ function Workspace({
             </section>
           )}
           <footer className="content-footer">
-            HỆ THỐNG ĐIỀU PHỐI KHO VẬN FULFILLOPS <span>© NHÓM 14</span>
+            ĐIỀU PHỐI THỰC HIỆN ĐƠN HÀNG <span>© NHÓM 14</span>
           </footer>
         </main>
       </div>

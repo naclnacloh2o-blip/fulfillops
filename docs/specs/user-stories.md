@@ -1,6 +1,6 @@
-# FulfillOps — Danh mục User Story Sprint 1–4
+# Danh mục User Story — Điều phối thực hiện đơn hàng
 
-Tài liệu này là mục lục User Story được trích từ các Specification hiện hành. Mỗi dòng ghi đối tượng sử dụng, nhu cầu, giá trị nghiệp vụ và các ID Feature, Use Case, Functional Requirement tương ứng. Bản mô tả đầy đủ và các tiêu chí nghiệm thu nằm trong Spec được dẫn ở từng dòng.
+Danh mục giữ mã User Story của nền tảng, vận hành kho và các thử nghiệm trước đây. Xem [kế hoạch ba sprint](../phan-cong.md) để xác định phạm vi hiện hành. Mỗi dòng ghi đối tượng sử dụng, nhu cầu, giá trị nghiệp vụ và các ID Feature, Use Case, Functional Requirement tương ứng. Bản mô tả đầy đủ và các tiêu chí nghiệm thu nằm trong Spec được dẫn ở từng dòng.
 
 ## Sprint 1 — Nền tảng, catalog, tồn kho và đơn hàng
 
@@ -9,7 +9,7 @@ Nguồn chi tiết: [SPEC-001](SPEC-001-authentication-rbac.md), [SPEC-002](SPEC
 | ID | Actor | Nhu cầu và giá trị | Feature / UC / FR |
 |---|---|---|---|
 | `FEAT-001-US-01` | Người dùng nội bộ | Đăng nhập và duy trì phiên an toàn để làm việc đúng tài khoản. | `FEAT-001`; `UC-001`; `UC-002`; `FR-001`; `FR-002`; [SPEC-001](SPEC-001-authentication-rbac.md) |
-| `FEAT-001-US-02` | Hệ thống FulfillOps | Chặn truy cập trái quyền và bảo vệ request ghi để dữ liệu không bị thao tác sai. | `FEAT-001`; `UC-002`; `FR-003`; [SPEC-001](SPEC-001-authentication-rbac.md) |
+| `FEAT-001-US-02` | Hệ thống | Chặn truy cập trái quyền và bảo vệ request ghi để dữ liệu không bị thao tác sai. | `FEAT-001`; `UC-002`; `FR-003`; [SPEC-001](SPEC-001-authentication-rbac.md) |
 | `FEAT-001-US-03` | Điều phối viên | Kiểm tra riêng trạng thái API và database trước thao tác/demo để nhận biết hệ thống sẵn sàng. | `FEAT-001`; `UC-001`; `UC-002`; `FR-018`; [SPEC-001](SPEC-001-authentication-rbac.md) |
 | `FEAT-002-US-01` | Điều phối viên | Quản lý sản phẩm chuẩn hóa và ngừng hoạt động an toàn thay vì xóa dữ liệu tham chiếu. | `FEAT-002`; `UC-004`; `FR-005`; [SPEC-002](SPEC-002-catalog-inventory.md) |
 | `FEAT-002-US-02` | Điều phối viên | Quản lý kho có địa chỉ bắt buộc để dữ liệu catalog đủ dùng cho vận hành. | `FEAT-002`; `UC-003`; `UC-004`; `FR-006`; [SPEC-002](SPEC-002-catalog-inventory.md) |

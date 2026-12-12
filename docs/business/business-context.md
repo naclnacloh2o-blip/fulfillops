@@ -1,12 +1,16 @@
-# Business Context — FulfillOps
+# Business Context — Điều phối thực hiện đơn hàng
 
 - **Document ID:** `BIZ-CTX-001`
 - **Version:** `3.0`
-- **Status:** Baseline Sprint 1
+- **Status:** Baseline nghiệp vụ Sprint 1–2, giữ nguyên ID để truy vết
+
+> **Mục tiêu project:** Hỗ trợ doanh nghiệp nhiều kho tiếp nhận đơn, kiểm tra và phân bổ tồn kho, theo dõi đơn đến khi giao hàng.
+>
+> Tài liệu này giữ các mã `BO-01`..`BO-06` của baseline đã triển khai. Tra [Business Problems](business-problems.md) để hiểu vấn đề, [Business Rules](business-rules.md) để hiểu quy tắc và [kế hoạch 03 Sprint](../phan-cong.md) để xem lộ trình hiện hành.
 
 ## 1. Bối cảnh nghiệp vụ (Business Context)
 
-FulfillOps là hệ thống quản lý và điều phối thực hiện đơn hàng (Order Fulfillment & Warehouse Operations) cho doanh nghiệp phân phối có nhiều kho hàng. Hệ thống kết nối tập trung dữ liệu danh mục sản phẩm, danh mục kho, tồn kho theo từng cặp kho–sản phẩm và vòng đời đơn hàng (nhập thủ công hoặc nhập hàng loạt qua file CSV), làm nền tảng cho phân bổ nhiều kho, chuẩn bị hàng và giao vận ở các sprint tiếp theo.
+Điều phối thực hiện đơn hàng là hệ thống quản lý quá trình thực hiện đơn hàng cho doanh nghiệp phân phối có nhiều kho. Hệ thống kết nối dữ liệu sản phẩm, kho, tồn kho theo từng cặp kho–sản phẩm và vòng đời đơn hàng, từ tiếp nhận thủ công hoặc qua CSV đến kiểm tra đáp ứng, phân bổ, chuẩn bị và giao hàng.
 
 ## 2. Mục tiêu nghiệp vụ (Business Objectives)
 
@@ -17,7 +21,7 @@ FulfillOps là hệ thống quản lý và điều phối thực hiện đơn h�
 | `BO-03` | Đảm bảo phân quyền dữ liệu nghiêm ngặt theo vai trò, bảo vệ dữ liệu thương mại (người nhận, địa chỉ, giá) | Sprint 1 |
 | `BO-04` | Ghi nhận đầy đủ lịch sử biến động tồn kho (`InventoryMovement`), nguồn gốc đơn và nhật ký thay đổi (`AuditLog`) để đối soát và truy vết trên Production | Sprint 1 (Nâng cấp) |
 | `BO-05` | Hỗ trợ phân bổ một đơn hàng cho một hoặc nhiều kho, giữ hàng nguyên tử và điều phối nhiệm vụ kho | Sprint 2 |
-| `BO-06` | Lập chuyến giao, phân công tài xế/phương tiện và cảnh báo đơn trễ hạn | Sprint 3–4 |
+| `BO-06` | Lập chuyến giao, phân công tài xế/phương tiện và cảnh báo đơn trễ hạn | Hạng mục mở rộng trong thiết kế lịch sử; đối chiếu lại với Sprint 3 hiện hành |
 
 ## 3. Quy trình nghiệp vụ tổng thể (Business Process — Sprint 1)
 

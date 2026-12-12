@@ -40,3 +40,30 @@ Phạm vi đánh giá là Sprint 2 trên môi trường kiểm thử cục bộ.
 | `npm run setup`, `npm run check`, `npm run lint` | Prisma Client được sinh; type-check frontend/backend và lint đạt. |
 | `node --check backend/test/warehouse-fulfillment.integration.test.cjs`, `git diff --check` | Đạt. |
 | `node --test backend/test/warehouse-fulfillment.integration.test.cjs` | Chưa chạy trong lượt này: thiếu cấu hình PostgreSQL test riêng (`AUTH_TEST_BASE_URL`, `AUTH_TEST_DATABASE_URL`, `FULFILLOPS_TEST_ALLOW_WRITES`). TC-043 có bổ sung kiểm tra API cấm bỏ gán khi còn tác vụ mở và cho phép bỏ gán sau khi xuất; cần chạy lại trên database test để xác nhận. |
+
+## Mốc tích hợp Sprint 2 hiện hành · commit `535777a`
+
+Đây là kết quả ghi ngay sau khi gộp thay đổi của TV6 và TV7 tại tag `sprint-2`.
+
+| Hạng mục | Kết quả đã quan sát |
+| --- | --- |
+| TV6 · phân bổ | Đã gộp phần gợi ý dự thảo phân bổ vào `allocation-draft.ts`; giao diện chỉ cho chọn kho đang active, hiển thị phần còn thiếu và khóa duyệt khi tổng chưa khớp số đặt. |
+| TV7 · nhân viên kho | Đã gộp thao tác bỏ gán kho bằng `warehouse_id: null`; API chặn `409 STAFF_HAS_ACTIVE_TASKS` khi còn tác vụ mở và ghi audit cho thao tác hợp lệ. |
+| Kiểm tra tĩnh và build | `npm run check`, `npm run lint` và `npm run build` đạt sau khi gộp hai phần việc. |
+| Kiểm thử frontend | API `4/4` đạt; UI `24/25` đạt và `1` bỏ qua. |
+| Kiểm thử backend | Unit `51/51` đạt; auth `11/11` đạt. |
+| Script browser | `python3 -m py_compile scripts/test-sprint2-browser.py` đạt. |
+
+Lượt chạy này chỉ kiểm cú pháp script trình duyệt. Kết quả tích hợp PostgreSQL được bổ sung ở mục kế tiếp.
+
+Các phần việc tương ứng có thể đối chiếu ở [phân bổ](../../frontend/src/features/fulfillment/allocation-draft.ts), [giao diện fulfillment](../../frontend/src/features/fulfillment/FulfillmentPage.tsx), [validator](../../backend/src/modules/fulfillment/fulfillment.validation.ts) và [test UI](../../frontend/test/fulfillment-ui.test.tsx).
+
+## Kiểm chứng PostgreSQL cô lập cho mốc `535777a`
+
+Đã chạy lại bộ `warehouse-fulfillment.integration.test.cjs` trên một database `fulfillops_test` tạm, áp dụng toàn bộ migration và seed trước khi chạy. API dùng cùng database tạm trên loopback.
+
+| Bộ kiểm thử | Kết quả |
+| --- | --- |
+| `node --test backend/test/warehouse-fulfillment.integration.test.cjs` | **5/5 đạt, 0 lỗi, 0 bỏ qua**: TC-040, TC-041, TC-042, TC-043/044/045 và TC-048. |
+
+Các ca xác nhận phân bổ đa kho, rollback khi lỗi, tranh chấp đồng thời, phân quyền, bỏ gán kho, xử lý chênh lệch, xuất một lần, trả lượng giữ khi hủy và khóa kho inactive. Kịch bản Playwright `test-sprint2-browser.py` chưa chạy lại ở lượt này.

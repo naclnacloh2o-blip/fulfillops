@@ -3,7 +3,7 @@
 - **Phụ trách:** TV8 — Trần Ngọc Tuấn
 - **Phạm vi trực tiếp:** `UC-033` (Tạo/cập nhật/hủy vận đơn nháp), `UC-034` (Xác nhận bàn giao nguyên lô & ghi nhận sai lệch), phần giữ/trả chỗ của `UC-038` và hạn bàn giao của `UC-039`
 - **Phạm vi rà chung (phối hợp):** `UC-036` (với TV7 Giao), `UC-038` (với TV3 Tùng), `UC-039` (với TV4 Quý) — chờ TV1 (Khôi) chốt trước khi mở rộng thêm
-- **Tài liệu nguồn:** [README](../../README.md#sprint-3--carrier-giả-lập), [carrier-handoff.md](carrier-handoff.md), [SPEC-007](SPEC-007-carrier-demo.md), [SPEC-007 API](SPEC-007-api-contract.md) (tham khảo từ nhánh `origin/refactor/carrier-demo`)
+- **Tài liệu nguồn:** [Phạm vi Sprint 2](../sprint-2.md), [carrier-handoff.md](carrier-handoff.md), [SPEC-007](https://github.com/naclnacloh2o-blip/fulfillops/blob/76a3fa0d76eae70b0ed35e4d8af28c07f2bbcffb/docs/specs/SPEC-007-carrier-demo.md), [SPEC-007 API](https://github.com/naclnacloh2o-blip/fulfillops/blob/76a3fa0d76eae70b0ed35e4d8af28c07f2bbcffb/docs/specs/SPEC-007-api-contract.md) (tham khảo từ nhánh `origin/refactor/carrier-demo`)
 
 ---
 

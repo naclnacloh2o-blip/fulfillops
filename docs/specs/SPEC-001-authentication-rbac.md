@@ -46,7 +46,7 @@
   - **Then:** Tạo session và cập nhật `last_login_at` trong cùng transaction; lưu `ip_address` nullable từ direct peer, `user_agent` đã giới hạn độ dài, để `last_used_at = null`; epoch DB/API biểu diễn cùng instant và `expires_at - created_at = 8 giờ`.
 
 #### User Story `FEAT-001-US-02` — Chặn truy cập trái quyền và bảo vệ request ghi
-> **As a** hệ thống FulfillOps,\
+> **As a** hệ thống,\
 > **I want** kiểm tra xác thực, vai trò, `Origin` và CSRF token ở backend cho mọi API bảo vệ,\
 > **So that** người dùng không thể vượt qua giao diện để gọi trái quyền hoặc bị tấn công CSRF.
 

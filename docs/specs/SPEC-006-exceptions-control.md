@@ -1,5 +1,7 @@
 # SPEC-006 · Kiểm soát Ngoại lệ, Đề xuất Điều phối và Dashboard (Sprint 4)
 
+> Tài liệu tham chiếu cho phương án điều hành đã thử nghiệm. Xem [kế hoạch ba sprint](../phan-cong.md) để tra các việc còn lại.
+
 ## 1. Metadata và mức độ xác minh
 
 - **Spec ID:** `SPEC-006`

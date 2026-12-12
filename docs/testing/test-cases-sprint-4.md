@@ -1,5 +1,7 @@
 # Test Case Catalog Sprint 4 — Operations Control
 
+> Hồ sơ ca thử cho phương án điều hành trước đây. Lộ trình hiện hành gồm [ba sprint](../phan-cong.md).
+
 - **Document ID:** `TC-CATALOG-S4-001`
 - **Version:** `1.1`
 - **Status:** `TC-080..102` đã thực thi; xem [báo cáo nghiệm thu](acceptance-report-sprint-4.md)

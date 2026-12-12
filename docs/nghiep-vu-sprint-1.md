@@ -1,10 +1,10 @@
-# Nghiệp vụ FulfillOps — Sprint 1
+# Nghiệp vụ thực hiện đơn hàng — Sprint 1
 
 Đây là nguồn nghiệp vụ chính thức của Sprint 1: mô tả hệ thống phải hoạt động như thế nào. Thiết kế dữ liệu và API nằm tại [thiết kế dữ liệu/API](thiet-ke-du-lieu-api.md); acceptance scenarios nằm trong `openspec/changes/`. Tài liệu không chứng minh chức năng, bảng, migration, seed hoặc bảo mật đã được triển khai.
 
 ## 1. Bối cảnh và phạm vi
 
-FulfillOps phục vụ một doanh nghiệp phân phối có nhiều kho. Ba vai trò trong Sprint 1:
+Hệ thống phục vụ một doanh nghiệp phân phối có nhiều kho. Ba vai trò trong Sprint 1:
 
 - **Người điều phối:** quản lý dữ liệu nền, tạo/xác nhận/sửa/hủy đơn, nhập CSV, cập nhật tồn và xem khả năng đáp ứng.
 - **Nhân viên kho:** đọc sản phẩm, kho, tồn, thông tin đơn tối thiểu và kết quả khả năng đáp ứng để kiểm chứng; không cập nhật tồn.

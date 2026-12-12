@@ -1,4 +1,4 @@
-# Báo cáo hoàn thiện và tái audit FulfillOps Sprint 1
+# Báo cáo kiểm thử Sprint 1 — Điều phối thực hiện đơn hàng
 
 **Ngày kiểm chứng 30/11/2026 · Baseline v3**
 
@@ -51,7 +51,7 @@ Lệnh chạy và biến môi trường tại [README](../../README.md#chạy-ng
 | --- | --- | --- | --- | --- |
 | 1 | Business Analysis | PASS | PASS | Bối cảnh, mục tiêu, sáu vấn đề, quan hệ nhân quả, đối tượng và ranh giới mô phỏng. [Business Problems](../business/business-problems.md) |
 | 2 | Use Case | PARTIAL | PASS | 12 UC có điều kiện, luồng chính/thay thế/lỗi và hậu điều kiện. Tách cập nhật, xác nhận và hủy. [UC](../use-cases/use-case-catalog.md) |
-| 3 | User Story | PARTIAL | PASS | Story gắn giá trị người sử dụng, gồm tra cứu catalog, xem sổ, đối soát đơn và trạng thái kết nối. [Các Spec](../README.md#1-cấu-trúc-tài-liệu-theo-quy-trình-phát-triển) |
+| 3 | User Story | PARTIAL | PASS | Story gắn giá trị người sử dụng, gồm tra cứu catalog, xem sổ, đối soát đơn và trạng thái kết nối. [Các Spec](../specs/README.md) |
 | 4 | Feature & FR | PARTIAL | PASS | 18 FR có nguồn, tác nhân, UC và Spec. UI và API thực thi sáu nhóm feature. [FR](../functional-requirements.md), TC-035–038 |
 | 5 | Overlap & Dependency | PARTIAL | PASS | Nguồn tồn chung, vòng đời, validation, snapshot, audit và ranh giới Sprint sau được hòa giải. [Overlap](../business/overlap-analysis.md) |
 | 6 | Decomposition | PARTIAL | PASS | Luồng vòng đời riêng, parse CSV tách khỏi ghi lô, snapshot/audit dùng chung, ca quyền/biên/đồng thời có test riêng. [Transaction nhập lô](../../backend/src/modules/orders/csv-order-import.ts), [Logic ghi chung](../../backend/src/modules/orders/order-write.ts) |

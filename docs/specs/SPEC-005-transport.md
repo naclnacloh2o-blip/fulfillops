@@ -1,5 +1,7 @@
 # SPEC-005 · Điều phối Vận chuyển và Kết quả Giao hàng (Sprint 3)
 
+> Tài liệu tham chiếu cho mô hình chuyến xe nội bộ đã thử nghiệm. Phạm vi Sprint 3 hiện hành xem ở [kế hoạch ba sprint](../phan-cong.md).
+
 ## 1. Metadata và mức độ xác minh
 
 - **Spec ID:** `SPEC-005`

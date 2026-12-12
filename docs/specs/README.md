@@ -1,17 +1,14 @@
-# Đặc tả hệ thống điều phối đơn hàng, kho và giao nhận
+# Đặc tả — Điều phối thực hiện đơn hàng
 
-Mở [32 User Story](user-stories.md) để tìm nhu cầu theo vai trò và theo Sprint. Mở [ma trận truy vết yêu cầu](traceability-matrix.md) để xem tiêu chí nghiệm thu, Test Case, mã nguồn và kết quả kiểm thử tương ứng.
+Đọc [User Story](user-stories.md) và [ma trận truy vết](traceability-matrix.md) để tìm mã yêu cầu, tiêu chí nghiệm thu, ca kiểm thử và mã nguồn của từng phần.
 
-## Đặc tả theo Sprint
-
-| Sprint | Tài liệu |
+| Phạm vi | Tài liệu |
 | --- | --- |
-| 1 · Tiếp nhận đơn | [SPEC-001 Xác thực và phân quyền](SPEC-001-authentication-rbac.md), [SPEC-002 Danh mục và tồn kho](SPEC-002-catalog-inventory.md), [SPEC-003 Đơn hàng, CSV và kiểm tra đáp ứng](SPEC-003-orders-csv-availability.md), [hợp đồng dữ liệu/API Sprint 1](../thiet-ke-du-lieu-api.md) |
-| 2 · Vận hành kho | [SPEC-004 Phân bổ đa kho, giữ tồn và tác vụ kho](SPEC-004-warehouse-fulfillment.md) |
-| 3 · Vận chuyển | [SPEC-005 Chuyến và kết quả giao](SPEC-005-transport.md), [hợp đồng API](SPEC-005-api-contract.md) |
-| 4 · Xử lý ngoại lệ | [SPEC-006 Cảnh báo, điều phối lại và KPI](SPEC-006-exceptions-control.md), [hợp đồng API](SPEC-006-api-contract.md) |
+| Sprint 1 · Tiếp nhận đơn | [SPEC-001 Xác thực và phân quyền](SPEC-001-authentication-rbac.md), [SPEC-002 Danh mục và tồn](SPEC-002-catalog-inventory.md), [SPEC-003 Đơn, CSV và kiểm tra đáp ứng](SPEC-003-orders-csv-availability.md), [ERD và hợp đồng API](../thiet-ke-du-lieu-api.md) |
+| Sprint 2 · Thực hiện đơn và bàn giao | [SPEC-004 Phân bổ đa kho, giữ tồn và tác vụ kho](SPEC-004-warehouse-fulfillment.md), [vận đơn nháp và xác nhận bàn giao](tv8-uc033-034-carrier-handover.md) |
+| Sprint 3 · Chuẩn hóa và hoàn thiện | [Phạm vi dự kiến và phân công](../phan-cong.md#sprint-3--chuẩn-hóa-và-hoàn-thiện) |
 
-[Phân tích nghiệp vụ](../business/business-product.md) giải thích bài toán và giá trị xuyên Sprint. [Quy tắc Sprint 1](../business/business-rules.md), [Use Case Sprint 1](../use-cases/use-case-catalog.md) và [yêu cầu chức năng Sprint 1](../functional-requirements.md) mô tả nền tảng. Từ Sprint 2, Use Case, FR và tiêu chí nghiệm thu nằm trong SPEC của Sprint tương ứng. Xem thêm [yêu cầu phi chức năng](../non-functional-requirements.md) và [kiến trúc](../architecture-fulfillment.md).
+[Nghiệp vụ nền tảng](../business/business-context.md) · [Yêu cầu chức năng Sprint 1](../functional-requirements.md) · [Yêu cầu phi chức năng](../non-functional-requirements.md)
 
 ## Quy ước ID
 
@@ -22,4 +19,11 @@ Mở [32 User Story](user-stories.md) để tìm nhu cầu theo vai trò và the
 | User Story | `FEAT-001-US-01` ở Sprint 1, `US-019` từ Sprint 2 |
 | Tiêu chí nghiệm thu và Test Case | `FEAT-001-US-01-AC-01` ở Sprint 1, `AC-FR019-01` từ Sprint 2 và `TC-001` cho Test Case |
 
-Bộ SPEC tại thư mục này mô tả hành vi hiện hành. [OpenSpec](../../openspec/changes/) lưu đề xuất, thiết kế, checklist và các kịch bản thay đổi. Khi sửa hành vi, cập nhật đúng SPEC và đối chiếu ID trong ma trận.
+## Tài liệu tham chiếu
+
+Các tài liệu dưới đây ghi lại thiết kế và bằng chứng từ các phương án trước đây. Dùng [kế hoạch ba sprint](../phan-cong.md) để xác định phần phải bàn giao.
+
+- [Thử nghiệm chuyến xe nội bộ](SPEC-005-transport.md), [API](SPEC-005-api-contract.md) và [kết quả kiểm thử](../testing/acceptance-report-sprint-3.md).
+- [Thử nghiệm cảnh báo và điều hành](SPEC-006-exceptions-control.md), [API](SPEC-006-api-contract.md) và [kết quả kiểm thử](../testing/acceptance-report-sprint-4.md).
+- [Phương án đối tác vận chuyển thử nghiệm](carrier-handoff.md) và [phân tích nghiệp vụ ban đầu](../business/business-product.md).
+- [OpenSpec](../../openspec/changes/) lưu đề xuất, thiết kế, checklist và kịch bản thay đổi.

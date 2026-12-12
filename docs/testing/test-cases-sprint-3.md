@@ -1,5 +1,7 @@
 # Test Case Sprint 3
 
+> Hồ sơ ca thử cho phương án chuyến xe nội bộ. Xem [kế hoạch ba sprint](../phan-cong.md) để tra phạm vi Sprint 3 hiện hành.
+
 Các ca dẫn xuất từ [SPEC-005](../specs/SPEC-005-transport.md) và [hợp đồng tích hợp](../specs/SPEC-005-api-contract.md).
 
 | TC | AC | Fixture và thao tác | Kỳ vọng |

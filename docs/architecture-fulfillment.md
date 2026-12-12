@@ -1,5 +1,7 @@
 # Kiến trúc nghiệp vụ xuyên Sprint
 
+> Tài liệu ghi các quyết định của nền tảng và phương án vận tải thử nghiệm. Xem [kế hoạch ba sprint](phan-cong.md) để biết phạm vi đang thực hiện.
+
 Mỗi Sprint được nghiệm thu qua các tiêu chí và trường hợp kiểm thử trong đặc tả của Sprint đó. SRS gốc lưu bối cảnh và lộ trình. Các quyết định đã cụ thể hóa ở đây được áp dụng qua SPEC và hợp đồng API tương ứng.
 
 | Quyết định | Căn cứ | Phạm vi và ảnh hưởng |

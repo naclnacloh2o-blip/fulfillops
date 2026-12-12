@@ -222,12 +222,12 @@ export class OrdersController {
   }
 
   @Get()
-  @Authorized("COORDINATOR", "WAREHOUSE_STAFF", "DRIVER")
+  @Authorized("COORDINATOR", "WAREHOUSE_STAFF")
   async listOrders(
     @Req() request: AuthRequest,
     @Query() query: Record<string, unknown>,
   ): Promise<PaginatedResponse<OrderListItemResponse>> {
-    return this.ordersService.listOrders(request.auth!.user.role, query);
+    return this.ordersService.listOrders(request.auth!.user.role, query, request.auth!.user.id);
   }
 
   @Get(":id/audit")
@@ -240,12 +240,12 @@ export class OrdersController {
   }
 
   @Get(":id")
-  @Authorized("COORDINATOR", "WAREHOUSE_STAFF", "DRIVER")
+  @Authorized("COORDINATOR", "WAREHOUSE_STAFF")
   async getOrder(
     @Req() request: AuthRequest,
     @Param("id") id: string,
   ): Promise<OrderDetailResponse> {
-    return this.ordersService.getOrderById(request.auth!.user.role, id);
+    return this.ordersService.getOrderById(request.auth!.user.role, id, request.auth!.user.id);
   }
 
   @Patch(":id")
@@ -265,8 +265,18 @@ export class OrdersController {
   async confirmOrder(
     @Req() request: AuthRequest,
     @Param("id") id: string,
+    @Body() body: unknown,
   ): Promise<OrderDetailResponse> {
-    return this.ordersService.confirmOrder(id, request.auth?.user.id);
+    assertJsonContentType(request.headers);
+    return this.ordersService.confirmOrder(id, request.auth!.user.id, body);
+  }
+
+  @Post(":id/reallocate")
+  @Authorized("COORDINATOR")
+  @HttpCode(200)
+  reallocate(@Req() request: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
+    assertJsonContentType(request.headers);
+    return this.ordersService.reallocateOrder(id, request.auth!.user.id, body);
   }
 
   @Post(":id/cancel")
@@ -281,7 +291,7 @@ export class OrdersController {
   }
 
   @Get(":id/availability")
-  @Authorized("COORDINATOR", "WAREHOUSE_STAFF")
+  @Authorized("COORDINATOR")
   async getAvailability(
     @Param("id") id: string,
   ): Promise<OrderAvailabilityResponse> {

@@ -19,12 +19,17 @@ const REQUIRED_CSV_HEADERS = [
   "quantity",
 ] as const;
 
-type CsvColumnName = (typeof REQUIRED_CSV_HEADERS)[number];
+const OPTIONAL_CSV_HEADERS = ["recipient_phone"] as const;
+
+type CsvColumnName =
+  | (typeof REQUIRED_CSV_HEADERS)[number]
+  | (typeof OPTIONAL_CSV_HEADERS)[number];
 
 export interface ParsedCsvRow {
   row: number;
   order_code: string;
   recipient_name: string;
+  recipient_phone: string | null;
   delivery_address: string;
   product_code: string;
   quantity: number;
@@ -33,6 +38,7 @@ export interface ParsedCsvRow {
 export interface ParsedCsvOrderGroup {
   order_code: string;
   recipient_name: string;
+  recipient_phone: string | null;
   delivery_address: string;
   first_row: number;
   rows: number[];
@@ -261,11 +267,14 @@ export function decodeAndValidateCsvGroups(buffer: Buffer): {
   const headerRecord = rawRecords[0];
   const headerErrors: CsvRowErrorDetail[] = [];
   const headerIndexMap = new Map<CsvColumnName, number>();
-  const requiredSet = new Set<string>(REQUIRED_CSV_HEADERS);
+  const supportedSet = new Set<string>([
+    ...REQUIRED_CSV_HEADERS,
+    ...OPTIONAL_CSV_HEADERS,
+  ]);
 
   for (let idx = 0; idx < headerRecord.fields.length; idx += 1) {
     const colName = headerRecord.fields[idx].trim();
-    if (!requiredSet.has(colName)) {
+    if (!supportedSet.has(colName)) {
       headerErrors.push({
         row: headerRecord.row,
         field: "header",
@@ -301,7 +310,7 @@ export function decodeAndValidateCsvGroups(buffer: Buffer): {
 
   const dataRecords = rawRecords.slice(1);
   for (const rec of dataRecords) {
-    if (rec.fields.length !== REQUIRED_CSV_HEADERS.length) {
+    if (rec.fields.length !== headerRecord.fields.length) {
       throw apiError(
         400,
         "CSV_MALFORMED",
@@ -330,6 +339,7 @@ export function decodeAndValidateCsvGroups(buffer: Buffer): {
   const validationErrors: CsvRowErrorDetail[] = [];
   const orderCodeIdx = headerIndexMap.get("order_code")!;
   const recipientIdx = headerIndexMap.get("recipient_name")!;
+  const recipientPhoneIdx = headerIndexMap.get("recipient_phone");
   const addressIdx = headerIndexMap.get("delivery_address")!;
   const productCodeIdx = headerIndexMap.get("product_code")!;
   const quantityIdx = headerIndexMap.get("quantity")!;
@@ -340,6 +350,8 @@ export function decodeAndValidateCsvGroups(buffer: Buffer): {
     order_code_valid: boolean;
     recipient_name: string;
     recipient_valid: boolean;
+    recipient_phone: string | null;
+    recipient_phone_valid: boolean;
     delivery_address: string;
     address_valid: boolean;
     product_code: string;
@@ -370,6 +382,21 @@ export function decodeAndValidateCsvGroups(buffer: Buffer): {
         row: rec.row,
         field: "recipient_name",
         reason: "INVALID_RECIPIENT_NAME",
+      });
+    }
+
+    const trimmedPhone =
+      recipientPhoneIdx === undefined ? null : rec.fields[recipientPhoneIdx].trim();
+    const phoneValid =
+      trimmedPhone === null ||
+      (trimmedPhone.length <= 25 &&
+        /^\+?[0-9 ()-]+$/.test(trimmedPhone) &&
+        trimmedPhone.replace(/\D/g, "").length >= 7);
+    if (!phoneValid) {
+      validationErrors.push({
+        row: rec.row,
+        field: "recipient_phone",
+        reason: "INVALID_RECIPIENT_PHONE",
       });
     }
 
@@ -423,6 +450,8 @@ export function decodeAndValidateCsvGroups(buffer: Buffer): {
       order_code_valid: orderCodeValid,
       recipient_name: trimmedRecipient,
       recipient_valid: recipientValid,
+      recipient_phone: trimmedPhone,
+      recipient_phone_valid: phoneValid,
       delivery_address: trimmedAddress,
       address_valid: addressValid,
       product_code: normProductCode,
@@ -477,6 +506,19 @@ export function decodeAndValidateCsvGroups(buffer: Buffer): {
       }
     }
 
+    const hasPhoneMismatch = groupRows.some(
+      (r) => r.recipient_phone !== firstRow.recipient_phone,
+    );
+    if (hasPhoneMismatch) {
+      for (const r of groupRows) {
+        validationErrors.push({
+          row: r.row,
+          field: "recipient_phone",
+          reason: "ORDER_RECIPIENT_PHONE_MISMATCH",
+        });
+      }
+    }
+
     const hasAddressMismatch = groupRows.some(
       (r) => r.delivery_address !== firstRow.delivery_address,
     );
@@ -507,6 +549,7 @@ export function decodeAndValidateCsvGroups(buffer: Buffer): {
     groups.push({
       order_code: orderCode,
       recipient_name: firstRow.recipient_name,
+      recipient_phone: firstRow.recipient_phone,
       delivery_address: firstRow.delivery_address,
       first_row: firstRow.row,
       rows: groupRows.map((r) => r.row),

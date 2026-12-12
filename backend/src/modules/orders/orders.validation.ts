@@ -221,8 +221,7 @@ function validateOrderItemsField(
     const itemRecord = entry as Record<string, unknown>;
     const itemKeys = Object.keys(itemRecord);
     if (
-      itemKeys.some((key) => key !== "product_id" && key !== "quantity") ||
-      itemKeys.length !== 2
+      itemKeys.some((key) => !["product_id", "quantity", "unit_price_vnd"].includes(key))
     ) {
       details.push({ field: `items[${i}]`, reason: "invalid_fields" });
       continue;
@@ -252,10 +251,22 @@ function validateOrderItemsField(
       itemValid = false;
     }
 
+    const rawPrice = itemRecord.unit_price_vnd;
+    let unitPrice: bigint | undefined;
+    if (rawPrice !== undefined) {
+      if (typeof rawPrice === "string" && /^[0-9]{1,19}$/.test(rawPrice) &&
+          BigInt(rawPrice) <= 9_223_372_036_854_775_807n) {
+        unitPrice = BigInt(rawPrice);
+      } else {
+        details.push({ field: `items[${i}].unit_price_vnd`, reason: "invalid_price" });
+        itemValid = false;
+      }
+    }
     if (itemValid) {
       normalizedItems.push({
         product_id: (rawProductId as string).toLowerCase(),
         quantity: rawQuantity as number,
+        ...(unitPrice !== undefined ? { unit_price_vnd: unitPrice } : {}),
       });
     }
   }
@@ -368,6 +379,9 @@ export function validateCreateOrderBody(body: unknown): CreateOrderInput {
   }
 
   const deliveryMetadata = validateDeliveryMetadata(record, details);
+  if (record.recipient_phone === undefined || record.recipient_phone === null) {
+    details.push({ field: "recipient_phone", reason: "required" });
+  }
   const items = validateOrderItemsField(record.items, details);
   if (details.length > 0 || !items) {
     throw apiError(

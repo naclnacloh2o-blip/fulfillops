@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common";
+import type { Prisma } from "../../generated/prisma/client";
+import { reserveOrderAllocation } from "../fulfillment/reserve-order-allocation";
 import { DatabaseService } from "../../database/database.service";
 import { apiError } from "../auth/api-error";
 import { UserRole } from "../auth/auth.types";
 import { importCsvOrderBatch } from "./csv-order-import";
 import {
-  assertOrderNotAllocated,
   releaseOrderFulfillmentForCancellation,
 } from "../fulfillment/fulfillment-order-hooks";
 import { computeTotalVndString, isUniqueConstraintError, snapshotOrderItem, writeAuditLog } from "./order-write";
@@ -30,6 +31,29 @@ import {
   validateListOrdersQuery,
   validateUpdateOrderBody,
 } from "./orders.validation";
+
+function staffAllocationScope(actorId: string): Prisma.AllocationWhereInput {
+  return {
+    status: { not: "CANCELLED" },
+    task: { assigneeId: actorId },
+    warehouse: { staffMembers: { some: { id: actorId, active: true, role: "WAREHOUSE_STAFF" } } },
+  };
+}
+
+function readAllocationCommand(raw: unknown, replacing: boolean) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw apiError(422, "WAREHOUSE_REQUIRED", "Chọn một kho để giữ đủ hàng.");
+  }
+  const body = raw as Record<string, unknown>;
+  const allowed = replacing ? ["warehouse_id", "allocation_id", "reason"] : ["warehouse_id"];
+  if (Object.keys(body).some((key) => !allowed.includes(key))) {
+    throw apiError(422, "VALIDATION_FAILED", "Yêu cầu phân bổ có trường không hợp lệ.");
+  }
+  if (typeof body.warehouse_id !== "string") {
+    throw apiError(422, "WAREHOUSE_REQUIRED", "Chọn một kho để giữ đủ hàng.");
+  }
+  return { body, warehouseId: assertUuid(body.warehouse_id) };
+}
 
 function parseOptionalCancelReason(rawBody: unknown): string | null {
   if (rawBody === undefined || rawBody === null) return null;
@@ -177,7 +201,10 @@ export class OrdersService {
 
         const createItemsData = input.items.map((item) => {
           const product = productMap.get(item.product_id)!;
-          return snapshotOrderItem(product, item.quantity);
+          return snapshotOrderItem({
+            ...product,
+            currentUnitPriceVnd: item.unit_price_vnd ?? product.currentUnitPriceVnd,
+          }, item.quantity);
         });
         const orderTotalVnd = computeTotalVndString(createItemsData);
 
@@ -238,6 +265,7 @@ export class OrdersService {
   async listOrders(
     role: UserRole,
     rawQuery: Record<string, unknown>,
+    actorId?: string,
   ): Promise<PaginatedResponse<OrderListItemResponse>> {
     const query = validateListOrdersQuery(rawQuery);
     if (query.import_batch_id !== undefined && role !== "COORDINATOR") {
@@ -247,7 +275,11 @@ export class OrdersService {
         "Chỉ điều phối viên được tra cứu đơn theo lô import.",
       );
     }
-    const where = {
+    if (role === "WAREHOUSE_STAFF" && !actorId) {
+      throw apiError(403, "FORBIDDEN", "Không xác định được nhân viên kho.");
+    }
+    const where: Prisma.OrderWhereInput = {
+      ...(role === "WAREHOUSE_STAFF" ? { allocations: { some: staffAllocationScope(actorId!) } } : {}),
       ...(query.status !== undefined ? { status: query.status } : {}),
       ...(query.q !== undefined
         ? role === "COORDINATOR"
@@ -331,9 +363,15 @@ export class OrdersService {
         const allocationIds = allocationDelegate
           ? await allocationDelegate.findMany({
               where: { orderId: id },
-              select: { id: true },
+              select: {
+                id: true,
+                shipments: { select: { id: true } },
+                deliveryAttempts: { select: { id: true } },
+              },
             })
           : [];
+        const shipmentIds = allocationIds.flatMap((allocation) => allocation.shipments.map((shipment) => shipment.id));
+        const attemptIds = allocationIds.flatMap((allocation) => allocation.deliveryAttempts.map((attempt) => attempt.id));
 
         const where = {
           OR: [
@@ -346,6 +384,8 @@ export class OrdersService {
                   },
                 ]
               : []),
+            ...(shipmentIds.length > 0 ? [{ entityType: "CARRIER_SHIPMENT", entityId: { in: shipmentIds } }] : []),
+            ...(attemptIds.length > 0 ? [{ entityType: "DELIVERY_ATTEMPT", entityId: { in: attemptIds } }] : []),
             ...(order.importBatchId
               ? [
                   {
@@ -402,8 +442,38 @@ export class OrdersService {
   async getOrderById(
     role: UserRole,
     rawId: string,
+    actorId?: string,
   ): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
+    if (role === "WAREHOUSE_STAFF") {
+      if (!actorId) throw apiError(403, "FORBIDDEN", "Không xác định được nhân viên kho.");
+      const order = await this.database.order.findFirst({
+        where: { id, allocations: { some: staffAllocationScope(actorId) } },
+        select: {
+          id: true, orderCode: true, status: true,
+          items: {
+            ...ORDER_INCLUDE_SORTED_ITEMS.items,
+            select: {
+              productCodeSnapshot: true, productNameSnapshot: true, unitSnapshot: true,
+              allocationItems: {
+                where: { allocation: staffAllocationScope(actorId) },
+                select: { quantity: true },
+              },
+            },
+          },
+        },
+      });
+      if (!order) {
+        throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
+      }
+      const items = order.items.filter((item) => item.allocationItems.length > 0).map((item) => ({
+        product_code_snapshot: item.productCodeSnapshot,
+        product_name_snapshot: item.productNameSnapshot,
+        unit_snapshot: item.unitSnapshot,
+        quantity: item.allocationItems.reduce((total, line) => total + line.quantity, 0),
+      }));
+      return { id: order.id, order_code: order.orderCode, status: order.status, item_type_count: items.length, items };
+    }
     const order = await this.database.order.findUnique({
       where: { id },
       include: ORDER_INCLUDE_SORTED_ITEMS,
@@ -474,7 +544,9 @@ export class OrdersService {
           );
         }
 
-        await assertOrderNotAllocated(tx, existing.id);
+        if (existing.status !== "DRAFT") {
+          throw apiError(409, "ORDER_FULFILLMENT_LOCKED", "Đơn đã xác nhận đang khóa chỉnh sửa.");
+        }
 
         if (
           input.order_code !== undefined &&
@@ -511,7 +583,7 @@ export class OrdersService {
           const removedItemIds = existing.items
             .filter((item) => !incomingProductIds.has(item.productId.toLowerCase()))
             .map((item) => item.id);
-          const itemsToUpdate: Array<{ id: string; quantity: number }> = [];
+          const itemsToUpdate: Array<{ id: string; quantity: number; price?: bigint }> = [];
           const itemsToCreate: PreparedNewItem[] = [];
           const resultingItemsForTotal: Array<{
             unitPriceVndSnapshot: bigint;
@@ -539,14 +611,16 @@ export class OrdersService {
                   [{ field: "items", reason: "PRODUCT_INACTIVE" }],
                 );
               }
-              if (item.quantity !== previousItem.quantity) {
+              const price = item.unit_price_vnd ?? previousItem.unitPriceVndSnapshot;
+              if (item.quantity !== previousItem.quantity || price !== previousItem.unitPriceVndSnapshot) {
                 itemsToUpdate.push({
                   id: previousItem.id,
                   quantity: item.quantity,
+                  ...(price !== previousItem.unitPriceVndSnapshot ? { price } : {}),
                 });
               }
               resultingItemsForTotal.push({
-                unitPriceVndSnapshot: previousItem.unitPriceVndSnapshot,
+                unitPriceVndSnapshot: price,
                 quantity: item.quantity,
               });
             } else {
@@ -558,9 +632,10 @@ export class OrdersService {
                   [{ field: "items", reason: "PRODUCT_INACTIVE" }],
                 );
               }
-              itemsToCreate.push(snapshotOrderItem(product, item.quantity));
+              const price = item.unit_price_vnd ?? product.currentUnitPriceVnd;
+              itemsToCreate.push(snapshotOrderItem({ ...product, currentUnitPriceVnd: price }, item.quantity));
               resultingItemsForTotal.push({
-                unitPriceVndSnapshot: product.currentUnitPriceVnd,
+                unitPriceVndSnapshot: price,
                 quantity: item.quantity,
               });
             }
@@ -575,7 +650,7 @@ export class OrdersService {
           for (const line of itemsToUpdate) {
             await tx.orderItem.update({
               where: { id: line.id },
-              data: { quantity: line.quantity },
+              data: { quantity: line.quantity, ...(line.price !== undefined ? { unitPriceVndSnapshot: line.price } : {}) },
             });
           }
           if (itemsToCreate.length > 0) {
@@ -637,6 +712,7 @@ export class OrdersService {
             items: existing.items.map((item) => ({
               product_id: item.productId,
               quantity: item.quantity,
+              unit_price_vnd: item.unitPriceVndSnapshot.toString(),
             })),
           },
           afterState: {
@@ -652,6 +728,7 @@ export class OrdersService {
             items: updatedOrder.items.map((item) => ({
               product_id: item.productId,
               quantity: item.quantity,
+              unit_price_vnd: item.unitPriceVndSnapshot.toString(),
             })),
           },
         });
@@ -676,9 +753,11 @@ export class OrdersService {
   // 6. POST /api/orders/:id/confirm
   async confirmOrder(
     rawId: string,
-    actorId?: string,
+    actorId: string,
+    rawBody: unknown,
   ): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
+    const { warehouseId } = readAllocationCommand(rawBody, false);
     const updated = await this.database.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
       const existing = await tx.order.findUnique({
@@ -706,6 +785,10 @@ export class OrdersService {
         );
       }
 
+      const allocationId = await reserveOrderAllocation(tx, {
+        orderId: id, warehouseId, actorId, items: existing.items,
+      });
+
       const confirmedAt = new Date(
         Math.max(Date.now(), existing.createdAt.getTime()),
       );
@@ -716,9 +799,8 @@ export class OrdersService {
           status: "CONFIRMED",
           confirmedAt,
           version: { increment: 1 },
-          ...(actorId !== undefined
-            ? { confirmedById: actorId, updatedById: actorId }
-            : {}),
+          confirmedById: actorId,
+          updatedById: actorId,
         },
         include: ORDER_INCLUDE_SORTED_ITEMS,
       });
@@ -732,6 +814,8 @@ export class OrdersService {
         afterState: {
           status: "CONFIRMED",
           confirmed_at: confirmedAt.toISOString(),
+          allocation_id: allocationId,
+          warehouse_id: warehouseId,
         },
       });
 
@@ -739,6 +823,37 @@ export class OrdersService {
     });
 
     return projectOrderDetail(updated as unknown as OrderRecord, "COORDINATOR");
+  }
+
+  async reallocateOrder(rawId: string, actorId: string, rawBody: unknown) {
+    const id = assertUuid(rawId);
+    const { body, warehouseId } = readAllocationCommand(rawBody, true);
+    const allocationId = assertUuid(body.allocation_id as string);
+    const reason = parseOptionalCancelReason({ reason: body.reason });
+    if (!reason) throw apiError(422, "REASON_REQUIRED", "Nhập lý do phân bổ lại.");
+    return this.database.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
+      const allocation = await tx.allocation.findFirst({
+        where: { id: allocationId, orderId: id, order: { status: "CONFIRMED", closedShortAt: null } },
+        include: { items: { include: { orderItem: { select: { productId: true } } } } },
+      });
+      if (!allocation) throw apiError(404, "ALLOCATION_NOT_FOUND", "Không tìm thấy lô đang xử lý.");
+      if (await tx.allocation.count({
+        where: { orderId: id, OR: [{ status: "ISSUED" }, { shipments: { some: { handedOverAt: { not: null } } } }] },
+      })) throw apiError(409, "ORDER_ALREADY_HANDED_OVER", "Đơn đã có hàng xuất kho hoặc bàn giao.");
+      await releaseOrderFulfillmentForCancellation(tx, id, actorId, reason, { allocationId, warehouseId });
+      const nextAllocationId = await reserveOrderAllocation(tx, {
+        orderId: id, warehouseId, actorId, reason,
+        items: allocation.items.map((line) => ({ id: line.orderItemId, productId: line.orderItem.productId, quantity: line.quantity })),
+      });
+      await tx.order.update({ where: { id }, data: { version: { increment: 1 }, updatedById: actorId } });
+      await writeAuditLog(tx, {
+        actorId, action: "ORDER_REALLOCATED", entityType: "ORDER", entityId: id, reason,
+        beforeState: { allocation_id: allocationId, warehouse_id: allocation.warehouseId },
+        afterState: { allocation_id: nextAllocationId, warehouse_id: warehouseId },
+      });
+      return { allocation_id: nextAllocationId };
+    });
   }
 
   // 7. POST /api/orders/:id/cancel
@@ -749,6 +864,7 @@ export class OrdersService {
   ): Promise<OrderDetailResponse> {
     const id = assertUuid(rawId);
     const cancelReason = parseOptionalCancelReason(rawBody);
+    if (!cancelReason) throw apiError(422, "REASON_REQUIRED", "Nhập lý do hủy đơn.");
     const updated = await this.database.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
       const existing = await tx.order.findUnique({
@@ -760,7 +876,7 @@ export class OrdersService {
         throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
       }
 
-      if (existing.status === "CANCELLED") {
+      if (existing.status === "CANCELLED" || existing.closedShortAt) {
         throw apiError(
           409,
           "ORDER_STATE_CONFLICT",
@@ -916,6 +1032,8 @@ export class OrdersService {
       order_code: order.orderCode,
       calculated_at: new Date().toISOString(),
       reservation_created: false,
+      can_confirm: order.status === "DRAFT" && order.items.length > 0 && warehouseResults.some((warehouse) => warehouse.status === "ENOUGH"),
+      distance_ranking: "UNAVAILABLE",
       warehouses: warehouseResults,
     };
   }

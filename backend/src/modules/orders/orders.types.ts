@@ -8,6 +8,7 @@ export type OrderSource = "MANUAL" | "CSV_IMPORT";
 export interface OrderItemInput {
   product_id: string;
   quantity: number;
+  unit_price_vnd?: bigint;
 }
 
 export interface CreateOrderInput {
@@ -147,6 +148,8 @@ export interface OrderAvailabilityResponse {
   order_code: string;
   calculated_at: string;
   reservation_created: false;
+  can_confirm: boolean;
+  distance_ranking: "UNAVAILABLE";
   warehouses: OrderAvailabilityWarehouseResponse[];
 }
 

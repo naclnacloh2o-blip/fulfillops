@@ -143,31 +143,38 @@ export async function importCsvOrderBatch(
           throwCsvValidationFailed(activeRaceErrors);
         }
 
+        const orderRows = [];
+        const itemRows = [];
         for (const group of groups) {
           const createItemsData = group.items.map((item) => {
             const product = lockedProductByCode.get(item.product_code)!;
             return snapshotOrderItem(product, item.quantity);
           });
-          await tx.order.create({
-            data: {
-              orderCode: group.order_code,
-              recipientName: group.recipient_name,
-              deliveryAddress: group.delivery_address,
-              status: "DRAFT",
-              source: "CSV_IMPORT",
-              importBatchId,
-              itemTypeCount: createItemsData.length,
-              orderTotalVnd: computeTotalVndString(createItemsData),
-              createdById: userId,
-              updatedById: userId,
-              items: {
-                create: createItemsData,
-              },
-            },
+          const orderId = randomUUID();
+          orderRows.push({
+            id: orderId,
+            orderCode: group.order_code,
+            recipientName: group.recipient_name,
+            recipientPhone: group.recipient_phone,
+            deliveryAddress: group.delivery_address,
+            status: "DRAFT" as const,
+            source: "CSV_IMPORT" as const,
+            importBatchId,
+            itemTypeCount: createItemsData.length,
+            orderTotalVnd: computeTotalVndString(createItemsData),
+            createdById: userId,
+            updatedById: userId,
           });
+          itemRows.push(...createItemsData.map((item) => ({
+            id: randomUUID(),
+            orderId,
+            ...item,
+          })));
           createdOrderCount += 1;
           createdItemCount += group.items.length;
         }
+        await tx.order.createMany({ data: orderRows });
+        await tx.orderItem.createMany({ data: itemRows });
 
         await writeAuditLog(tx, {
           actorId: userId,

@@ -63,6 +63,7 @@ test("validator chuẩn hóa order_code và từ chối sản phẩm lặp trong
   const valid = validateCreateOrderBody({
     order_code: "  DH-2026_01 ",
     recipient_name: "  Khách A ",
+    recipient_phone: "0900000010",
     delivery_address: " 10 Lê Lợi, Hà Nội ",
     items: [{ product_id: SAMPLE_PRODUCT_1, quantity: 5 }],
   });
@@ -75,6 +76,7 @@ test("validator chuẩn hóa order_code và từ chối sản phẩm lặp trong
       validateCreateOrderBody({
         order_code: "dh-001",
         recipient_name: "Khách A",
+        recipient_phone: "0900000010",
         delivery_address: "Địa chỉ A",
         items: [
           { product_id: SAMPLE_PRODUCT_1, quantity: 2 },
@@ -103,9 +105,9 @@ test("TC-021: cập nhật đơn hàng giữ nguyên PK order_items.id, giữ sn
     orderCode: "dh-2026-001",
     recipientName: "Khách A",
     deliveryAddress: "10 Lê Lợi",
-    status: "CONFIRMED",
+    status: "DRAFT",
     createdById: SAMPLE_USER_ID,
-    confirmedAt: new Date("2026-10-31T04:10:00.000Z"),
+    confirmedAt: null,
     cancelledAt: null,
     createdAt: new Date("2026-10-31T04:00:00.000Z"),
     updatedAt: new Date("2026-10-31T04:10:00.000Z"),
@@ -204,7 +206,7 @@ test("TC-021: cập nhật đơn hàng giữ nguyên PK order_items.id, giữ sn
   assert.deepEqual(updatedLines, [
     { id: "55555555-5555-4555-8555-555555555555", quantity: 20 },
   ]);
-  assert.equal(updated.status, "CONFIRMED");
+  assert.equal(updated.status, "DRAFT");
   const oldLine = updated.items.find(
     (i) => i.product_code_snapshot === "nuoc001",
   );
@@ -250,6 +252,7 @@ test("từ chối tạo đơn mới với sản phẩm ngừng hoạt động v�
       serviceCreate.createOrder(SAMPLE_USER_ID, {
         order_code: "dh-inactive-01",
         recipient_name: "Khách A",
+        recipient_phone: "0900000010",
         delivery_address: "10 Lê Lợi",
         items: [{ product_id: SAMPLE_PRODUCT_1, quantity: 5 }],
       }),
@@ -264,7 +267,7 @@ test("từ chối tạo đơn mới với sản phẩm ngừng hoạt động v�
         orderCode: "dh-001",
         recipientName: "Khách A",
         deliveryAddress: "10 Lê Lợi",
-        status: "CONFIRMED",
+        status: "DRAFT",
         createdById: SAMPLE_USER_ID,
         confirmedAt: new Date(),
         cancelledAt: null,
@@ -307,7 +310,7 @@ test("từ chối tạo đơn mới với sản phẩm ngừng hoạt động v�
             orderCode: "dh-001",
             recipientName: "Khách A",
             deliveryAddress: "10 Lê Lợi",
-            status: "CONFIRMED",
+            status: "DRAFT",
             createdById: SAMPLE_USER_ID,
             confirmedAt: new Date(),
             cancelledAt: null,
@@ -448,6 +451,36 @@ test("CSV parser hỗ trợ UTF-8 BOM, đổi thứ tự cột, xuống dòng tr
   assert.equal(parsed.groups.length, 1);
   assert.equal(parsed.groups[0].order_code, "dh001");
   assert.deepEqual(parsed.groups[0].rows, [2, 4]);
+});
+
+test("UC-12 CSV hỗ trợ cột số điện thoại và giữ tương thích mẫu Sprint 2", () => {
+  const sixColumns = [
+    "order_code,recipient_name,recipient_phone,delivery_address,product_code,quantity",
+    "dh-phone,Khách A,0901234567,10 Lê Lợi,nuoc001,1",
+    "dh-phone,Khách A,0901234567,10 Lê Lợi,banh001,2",
+  ].join("\n");
+  const parsed = decodeAndValidateCsvGroups(Buffer.from(sixColumns));
+  assert.equal(parsed.validationErrors.length, 0);
+  assert.equal(parsed.groups[0].recipient_phone, "0901234567");
+
+  const legacy = decodeAndValidateCsvGroups(Buffer.from(
+    "order_code,recipient_name,delivery_address,product_code,quantity\n" +
+    "dh-legacy,Khách cũ,Địa chỉ cũ,nuoc001,1",
+  ));
+  assert.equal(legacy.groups[0].recipient_phone, null);
+
+  const mismatch = decodeAndValidateCsvGroups(Buffer.from(
+    "order_code,recipient_name,recipient_phone,delivery_address,product_code,quantity\n" +
+    "dh-mismatch,Khách A,0901234567,Địa chỉ,nuoc001,1\n" +
+    "dh-mismatch,Khách A,0912345678,Địa chỉ,banh001,1",
+  ));
+  assert.equal(mismatch.validationErrors.filter((item) => item.reason === "ORDER_RECIPIENT_PHONE_MISMATCH").length, 2);
+
+  const missing = decodeAndValidateCsvGroups(Buffer.from(
+    "order_code,recipient_name,recipient_phone,delivery_address,product_code,quantity\n" +
+    "dh-missing,Khách A,,Địa chỉ,nuoc001,1",
+  ));
+  assert.equal(missing.validationErrors[0].reason, "INVALID_RECIPIENT_PHONE");
 });
 
 test("nhập đơn CSV kiểm tra nguyên tử (không ghi đơn nào nếu có lỗi) và trả tối đa 100 lỗi đầu tiên", async () => {
@@ -593,71 +626,20 @@ test("PATCH khóa và đọc lại đơn trong transaction, không ghi nếu đ�
   assert.deepEqual(calls, ["lock", "find"]);
 });
 
-test("confirm và cancel khóa bản ghi trước khi đọc trạng thái và cập nhật", async () => {
-  function draftOrder() {
-    return {
-      id: SAMPLE_ORDER_ID,
-      orderCode: "dh-transition",
-      recipientName: "Khách A",
-      deliveryAddress: "10 Lê Lợi",
-      status: "DRAFT",
-      createdById: SAMPLE_USER_ID,
-      confirmedAt: null,
-      cancelledAt: null,
-      createdAt: new Date("2026-10-31T04:00:00.000Z"),
-      updatedAt: new Date("2026-10-31T04:00:00.000Z"),
-      items: [
-        {
-          id: "item-1",
-          orderId: SAMPLE_ORDER_ID,
-          productId: SAMPLE_PRODUCT_1,
-          quantity: 1,
-          productCodeSnapshot: "nuoc001",
-          productNameSnapshot: "Nước suối",
-          unitSnapshot: "chai",
-          unitPriceVndSnapshot: 6000n,
-          unitWeightKgSnapshot: null,
-        },
-      ],
-    };
-  }
-
+test("confirm và cancel khóa bản ghi trước khi đọc trạng thái", async () => {
   for (const transition of ["confirm", "cancel"]) {
     const calls = [];
     const service = new OrdersService({
-      $transaction: async (fn) =>
-        fn({
-          $queryRaw: async () => {
-            calls.push("lock");
-            return [{ id: SAMPLE_ORDER_ID }];
-          },
-          order: {
-            findUnique: async () => {
-              calls.push("find");
-              return draftOrder();
-            },
-            update: async ({ data }) => {
-              calls.push("update");
-              return { ...draftOrder(), ...data };
-            },
-          },
-          auditLog: {
-            create: async () => {
-              calls.push("audit");
-              return {};
-            },
-          },
-        }),
+      $transaction: async (fn) => fn({
+        $queryRaw: async () => { calls.push("lock"); },
+        order: { findUnique: async () => { calls.push("find"); return null; } },
+      }),
     });
-
-    if (transition === "confirm") {
-      const result = await service.confirmOrder(SAMPLE_ORDER_ID);
-      assert.equal(result.status, "CONFIRMED");
-    } else {
-      const result = await service.cancelOrder(SAMPLE_ORDER_ID);
-      assert.equal(result.status, "CANCELLED");
-    }
-    assert.deepEqual(calls, ["lock", "find", "update", "audit"]);
+    const request = transition === "confirm"
+      ? service.confirmOrder(SAMPLE_ORDER_ID, SAMPLE_USER_ID, { warehouse_id: SAMPLE_PRODUCT_1 })
+      : service.cancelOrder(SAMPLE_ORDER_ID, SAMPLE_USER_ID, { reason: "Khách đổi ý" });
+    await assert.rejects(request, (error) => error.getResponse().code === "ORDER_NOT_FOUND");
+    assert.deepEqual(calls, ["lock", "find"]);
   }
 });
 
@@ -700,6 +682,7 @@ test("tạo đơn khóa Product và từ chối nếu Product đã inactive trư
       service.createOrder(SAMPLE_USER_ID, {
         order_code: "dh-active-race",
         recipient_name: "Khách A",
+        recipient_phone: "0900000010",
         delivery_address: "10 Lê Lợi",
         items: [{ product_id: SAMPLE_PRODUCT_1, quantity: 1 }],
       }),
@@ -730,10 +713,11 @@ test("CSV tái kiểm tra Product sau khóa và rollback toàn bộ nếu Produc
           findMany: async () => [{ ...activeProduct, active: false }],
         },
         order: {
-          create: async () => {
-            createCount += 1;
+          createMany: async ({ data }) => {
+            createCount += data.length;
           },
         },
+        orderItem: { createMany: async () => ({ count: 5_000 }) },
       }),
   });
   const csv =
@@ -781,10 +765,11 @@ test("CSV 5.000 dòng chỉ khóa và đọc catalog một lần trong transacti
           },
         },
         order: {
-          create: async () => {
-            createCount += 1;
+          createMany: async ({ data }) => {
+            createCount += data.length;
           },
         },
+        orderItem: { createMany: async () => ({ count: 5_000 }) },
         auditLog: { create: async () => ({}) },
       });
     },

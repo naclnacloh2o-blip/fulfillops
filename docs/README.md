@@ -3,6 +3,7 @@
 | Cần tìm | Tài liệu |
 | --- | --- |
 | Ba sprint và công việc của từng thành viên | [Kế hoạch và phân công](phan-cong.md) |
+| Bộ đặc tả Sprint 3 và tài liệu chờ duyệt | [Tài liệu Sprint 3](sprint-3/README.md) |
 | Nội dung bàn giao tại mốc Sprint 2 | [Checklist đối chiếu](sprint-2.md) |
 | Mục tiêu nghiệp vụ (BO), bài toán (BP) và quy tắc (BR) | [Bối cảnh và BO](business/business-context.md), [BP](business/business-problems.md), [BR Sprint 1](business/business-rules.md), [BR phân bổ và vận hành kho](specs/SPEC-004-warehouse-fulfillment.md) |
 | User Story, Use Case, yêu cầu và hợp đồng API | [Mục lục đặc tả theo phạm vi](specs/README.md) |

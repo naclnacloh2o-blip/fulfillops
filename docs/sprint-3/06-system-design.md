@@ -1,0 +1,358 @@
+# Thiết kế Hệ thống Mục tiêu và Đối chiếu Triển khai — Điều phối thực hiện đơn hàng
+
+- **Mã tài liệu:** `DOC-06`
+- **Trạng thái áp dụng:** Bản thiết kế mục tiêu chuẩn hóa hiện hành (Mục tiêu hoàn thiện **Sprint 3** của lộ trình 03 Sprint)
+- **Mục đích:** Mô tả kiến trúc mục tiêu, sơ đồ nghiệp vụ/trạng thái/dữ liệu, hợp đồng API mức thiết kế và đối chiếu rõ khoảng cách với mã nguồn hiện tại (từ **Sprint 1** và **Sprint 2**) cùng kế hoạch bảo toàn dữ liệu lịch sử
+- **Tài liệu nền tảng:** [01-business-requirements.md](01-business-requirements.md), [02-functional-specification.md](02-functional-specification.md), [03-non-functional-requirements.md](03-non-functional-requirements.md)
+
+> [!IMPORTANT]
+> Tài liệu này phân biệt rõ **Thiết kế mục tiêu của Sprint 3 theo bộ đặc tả hiện hành** (Mục 1 đến Mục 5) với **Hiện trạng mã nguồn đang tồn tại trong repository từ Sprint 1 – Sprint 2 và kế hoạch cập nhật Backend Sprint 3** (Mục 6 và Mục 7). Những thay đổi thuộc giai đoạn Backend Sprint 3 chưa được mô tả như thể đã hoàn thành trong code hiện tại.
+
+---
+
+## 1. Kiến trúc Tổng thể và Ranh giới Không chồng lấn
+
+### 1.1. Kiến trúc kỹ thuật tổng thể
+
+Điều phối thực hiện đơn hàng vận hành trên kiến trúc Monorepo thống nhất gồm:
+- **Frontend (`React` + `Vite`):** Giao diện đơn trang khôi phục phiên từ máy chủ và điều hướng theo ba vai trò (`ADMIN`, `COORDINATOR`, `WAREHOUSE_STAFF`).
+- **Backend (`NestJS` Modular Monolith):** Thực thi toàn bộ xác thực phiên, phân quyền RBAC, lọc trường dữ liệu theo vai trò/kho, giao dịch nguyên tử và thành phần `Simulator` nội bộ.
+- **Cơ sở dữ liệu (`PostgreSQL` + `Prisma`):** Một nguồn dữ liệu chuẩn duy nhất lưu trữ danh mục, tồn kho, đơn hàng, phân bổ, nhiệm vụ kho, vận đơn, kết quả giao, hàng hoàn, `InventoryMovement` và `AuditLog`.
+
+### 1.2. Phân định ranh giới giữa các cặp Use Case dễ nhầm lẫn
+
+| Cặp Use Case | Sự phân định trách nhiệm rõ ràng (Không chồng lấn) |
+| :--- | :--- |
+| `UC-15` vs `UC-16` | `UC-15` chỉ **đánh giá chỉ đọc và đề xuất** một kho gần nhất đáp ứng 100% đơn; `UC-16` nhận quyết định của `COORDINATOR` để **thực thi phân bổ và giữ tồn** trong giao dịch. Không tồn tại hai cơ chế đề xuất kho độc lập. |
+| `UC-14` vs `UC-16` | `UC-14` sở hữu **vòng đời đơn hàng** (`DRAFT`, `CONFIRMED`, `CANCELLED` và thông tin đơn); `UC-16` sở hữu **nghiệp vụ phân bổ và giữ/giải phóng tồn giữ**. Khi xác nhận hoặc hủy đơn, hai nghiệp vụ phối hợp trong cùng một giao dịch nguyên tử. |
+| `UC-03` vs `UC-17` vs `UC-18` | `UC-03` (`ADMIN`) quản lý **tài khoản, mật khẩu và vai trò**; `UC-17` (`COORDINATOR`) quản lý **nhân viên kho thuộc biên chế kho nào**; `UC-18` (`COORDINATOR`) quản lý **phân công và chuyển giao từng nhiệm vụ cụ thể** trong kho đó. |
+| `UC-09` vs `UC-10` | `UC-09` thực hiện **ghi nhận khởi tạo/điều chỉnh số dư tồn thực tế** (`INIT`, `ADJUST`); `UC-10` hoàn toàn **chỉ đọc lịch sử** của cả 6 loại biến động, không thực thi lại nghiệp vụ. |
+| `UC-19` vs `UC-21` | `UC-19` (`WAREHOUSE_STAFF`) kết thúc ở mốc **chuẩn bị hàng sẵn sàng bàn giao (`READY`) mà chưa trừ tồn**; `UC-21` (`COORDINATOR`) xác nhận **bàn giao thành công cho đối tác (`HANDED_OVER`) và trừ tồn thực tế (`DEDUCT`)**. |
+| `UC-20` vs `UC-21` | `UC-20` **tạo, sửa, hủy thông tin vận đơn** trước bàn giao (không đổi tồn thực tế hay tồn giữ); `UC-21` **chuyển giao trách nhiệm giữ hàng vật lý** và thực hiện `DEDUCT`. |
+| `UC-22` vs `UC-23` | `UC-22` ghi nhận **kết quả giao hàng giả lập** (giao lỗi không cộng tồn); `UC-23` (`WAREHOUSE_STAFF`) xác nhận **hàng vật lý thực tế quay về kho gốc** và cộng tồn `RETURN` cho hàng tốt. |
+| `UC-24` vs `UC-16` | `UC-24` thực hiện **đối soát lượng thiếu với khách hàng và kiểm soát trần giao bổ sung**, sau đó **tái sử dụng `UC-16`** (và chuỗi `UC-19 → UC-20 → UC-21`) thay vì xây dựng cơ chế giữ tồn/giao hàng thứ hai. |
+| `UC-24` vs `UC-25` | `UC-24` áp dụng khi thống nhất **tiếp tục giao bổ sung** phần còn thiếu; `UC-25` áp dụng khi thống nhất **dừng giao và khép lại đơn** ở kết quả `CLOSED_SHORT` sau khi đã đối soát sạch. |
+
+### 1.3. Ranh giới trách nhiệm cập nhật tồn kho theo Use Case
+
+| Nghiệp vụ | Use Case chịu trách nhiệm | Tồn thực tế (`quantity`) | Tồn giữ (`reserved_quantity`) | Loại biến động |
+| :--- | :--- | :--- | :--- | :--- |
+| Khởi tạo / Điều chỉnh tồn | `UC-09` | Thay đổi (`>= reserved`) | Không trực tiếp thay đổi | `INIT` / `ADJUST` |
+| Đánh giá đáp ứng | `UC-15` | Không đổi | Không đổi | Không có |
+| Giữ tồn khi xác nhận đơn | `UC-16` phối hợp `UC-14` | Không đổi | Tăng | `RESERVE` |
+| Hủy đơn trước bàn giao | `UC-14` phối hợp `UC-16` | Không đổi | Giảm | `RELEASE` |
+| Phân bổ lại trước bàn giao | `UC-16` | Không đổi | Cập nhật kho cũ / kho mới | `RELEASE` & `RESERVE` |
+| Soạn hàng tới `READY` | `UC-19` | Không đổi | Không đổi | Không có |
+| Tạo / sửa / hủy vận đơn | `UC-20` | Không đổi | Không đổi | Không có |
+| Bàn giao thất bại (tiếp tục xử lý) | `UC-21` | Không đổi | Không đổi | Không có |
+| **Bàn giao thành công** | **`UC-21` (Duy nhất)** | **Giảm** | **Giảm** | **`DEDUCT`** |
+| Giả lập kết quả giao | `UC-22` | Không đổi | Không đổi | Không có |
+| Thực nhận hàng hoàn | `UC-23` | Tăng (chỉ hàng tốt) | Không đổi | `RETURN` |
+| Giao bổ sung | `UC-24` tái sử dụng `UC-16` | Không đổi khi duyệt | Tăng khi giữ | `RESERVE` |
+| Đóng đơn giao thiếu | `UC-25` | Không trực tiếp thay đổi | Phải được giải quyết trước khi đóng | Không có |
+
+---
+
+## 2. Hệ thống Sơ đồ Nghiệp vụ và Trạng thái Mục tiêu
+
+### 2.1. Sơ đồ Use Case Tổng thể (`UC-01` .. `UC-25`)
+
+```mermaid
+flowchart LR
+    ADMIN["ADMIN"]
+    COORD["COORDINATOR"]
+    STAFF["WAREHOUSE_STAFF"]
+
+    subgraph SYS["Hệ thống Điều phối thực hiện đơn hàng (06 Cụm - 14 Feature - 25 Use Case)"]
+        subgraph C1["Cụm 1: Định danh, Phân quyền & Đối tác"]
+            UC01["UC-01: Xác thực & quản lý phiên"]
+            UC02["UC-02: Kiểm soát quyền truy cập"]
+            UC03["UC-03: Quản lý tài khoản & phân quyền"]
+            UC04["UC-04: Quản lý danh mục đối tác vận chuyển"]
+        end
+
+        subgraph C2["Cụm 2: Danh mục & Tồn kho"]
+            UC05["UC-05: Tra cứu danh mục sản phẩm"]
+            UC06["UC-06: Tra cứu danh mục kho hàng"]
+            UC07["UC-07: Quản lý danh mục SP & kho hàng"]
+            UC08["UC-08: Tra cứu tồn kho"]
+            UC09["UC-09: Khởi tạo & điều chỉnh tồn kho"]
+            UC10["UC-10: Tra cứu lịch sử biến động tồn"]
+        end
+
+        subgraph C3["Cụm 3: Tiếp nhận & Quản lý Đơn hàng"]
+            UC11["UC-11: Tạo đơn hàng thủ công"]
+            UC12["UC-12: Nhập đơn hàng từ CSV"]
+            UC13["UC-13: Tra cứu & theo dõi đơn hàng"]
+            UC14["UC-14: Quản lý vòng đời đơn hàng"]
+            UC15["UC-15: Đánh giá & đề xuất kho đáp ứng"]
+        end
+
+        subgraph C4["Cụm 4: Phân bổ & Thực thi Tác vụ Kho"]
+            UC16["UC-16: Phân bổ đơn hàng & giữ tồn"]
+            UC17["UC-17: Quản lý nhân sự theo kho"]
+            UC18["UC-18: Điều phối nhiệm vụ kho"]
+            UC19["UC-19: Soạn hàng & chuẩn bị bàn giao"]
+        end
+
+        subgraph C5["Cụm 5: Điều phối Vận đơn & Vận chuyển"]
+            UC20["UC-20: Lập & quản lý vận đơn"]
+            UC21["UC-21: Xác nhận bàn giao đối tác"]
+            UC22["UC-22: Giả lập kết quả giao hàng"]
+        end
+
+        subgraph C6["Cụm 6: Hàng hoàn, Đối soát & Kết thúc"]
+            UC23["UC-23: Xác nhận thực nhận hàng hoàn"]
+            UC24["UC-24: Đối soát & giao bổ sung"]
+            UC25["UC-25: Đóng đơn giao thiếu"]
+        end
+    end
+
+    ADMIN --> UC01
+    ADMIN --> UC02
+    ADMIN --> UC03
+    ADMIN --> UC04
+
+    COORD --> UC01
+    COORD --> UC02
+    COORD --> UC05
+    COORD --> UC06
+    COORD --> UC07
+    COORD --> UC08
+    COORD --> UC09
+    COORD --> UC10
+    COORD --> UC11
+    COORD --> UC12
+    COORD --> UC13
+    COORD --> UC14
+    COORD --> UC15
+    COORD --> UC16
+    COORD --> UC17
+    COORD --> UC18
+    COORD --> UC20
+    COORD --> UC21
+    COORD --> UC22
+    COORD --> UC24
+    COORD --> UC25
+
+    STAFF --> UC01
+    STAFF --> UC02
+    STAFF --> UC05
+    STAFF --> UC06
+    STAFF --> UC08
+    STAFF --> UC13
+    STAFF --> UC19
+    STAFF --> UC23
+```
+
+### 2.2. Sơ đồ Hoạt động (Activity Diagram) — Luồng Thực hiện Đơn hàng Chính thức
+
+```mermaid
+flowchart TD
+    S1["1. Coordinator tạo đơn DRAFT thủ công (UC-11) hoặc nhập CSV (UC-12)"] --> S2["2. Hệ thống đánh giá khả năng đáp ứng các kho active (UC-15)"]
+    S2 --> C1{"Có kho đơn lẻ đáp ứng 100%?"}
+    C1 -->|"Không"| E1["Báo chưa đủ điều kiện xác nhận & chi tiết thiếu hàng"]
+    E1 --> S1
+    C1 -->|"Có"| S3["3-4. Đề xuất kho gần nhất đủ 100%; Coordinator chốt kho phù hợp"]
+    S3 --> S5["5. Xác nhận đơn CONFIRMED + Phân bổ + Giữ tồn RESERVE + Tạo nhiệm vụ nguyên tử (UC-14 & UC-16)"]
+    S5 --> S6["6. Coordinator phân công nhân viên đúng kho (UC-18)"]
+    S6 --> S7["7. Warehouse Staff soạn hàng, kiểm đếm, đóng gói (UC-19)"]
+    S7 --> C2{"Đủ hàng thực tế?"}
+    C2 -->|"Thiếu / Sai lệch"| B1["Báo BLOCKED -> Coordinator rà soát (UC-18 / UC-16 / UC-14 / UC-09)"]
+    B1 --> S7
+    C2 -->|"Đủ 100%"| S8["8. Warehouse Staff xác nhận READY - chưa trừ tồn (UC-19)"]
+    S8 --> S9["9. Coordinator tạo hoặc dùng vận đơn hợp lệ với đối tác active (UC-20)"]
+    S9 --> S10["10. Kiểm đếm bàn giao nguyên lô cho đối tác (UC-21)"]
+    S10 --> C3{"Kết quả kiểm đếm bàn giao?"}
+    C3 -->|"Đối tác từ chối (hàng vẫn đủ)"| B2["Giữ READY, không trừ tồn & giữ nguyên tồn giữ -> Đổi đối tác / bàn giao lại (UC-20)"]
+    B2 --> S9
+    C3 -->|"Thiếu / Sai lệch hàng thực tế"| B3["Không trừ tồn & giữ tồn giữ -> Chuyển nhiệm vụ về BLOCKED rà soát tại kho (UC-18)"]
+    B3 --> B1
+    C3 -->|"Nhận đủ 100%"| S11["11. Chuyển HANDED_OVER + Trừ tồn thực tế & giảm tồn giữ DEDUCT nguyên tử (UC-21)"]
+    S11 --> S12["12. Simulator nội bộ ghi kết quả giao hàng theo dòng (UC-22)"]
+    S12 --> C4{"Kết quả giao toàn đơn?"}
+    C4 -->|"Giao đủ 100%"| S13["13. Ghi nhận kết quả đơn DELIVERED"]
+    C4 -->|"PARTIAL / FAILED"| S14["14. Kho gốc thực nhận hàng hoàn RETURN cho hàng tốt (UC-23) & Coordinator đối soát khách"]
+    S14 --> C5{"Tiếp tục giao bổ sung?"}
+    C5 -->|"Có"| S14B["Phân bổ phần thiếu hợp lệ tái sử dụng UC-16"]
+    S14B --> S6
+    C5 -->|"Không"| S15["15. Hoàn tất đối soát & Đóng đơn giao thiếu CLOSED_SHORT (UC-25)"]
+```
+
+### 2.3. Sơ đồ Trình tự (Sequence Diagram) — Hai Giao dịch Nguyên tử Trọng yếu
+
+#### (a) Xác nhận đơn hàng đồng thời Phân bổ 1 kho và Giữ tồn (`UC-14` + `UC-16`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor CO as Coordinator
+    participant ORD as Order & Fulfillment Service
+    participant DB as PostgreSQL
+
+    CO->>ORD: Yêu cầu đánh giá đáp ứng đơn DRAFT (UC-15)
+    ORD->>DB: Đọc OrderItems + Kho active + Tồn khả dụng (qty - reserved)
+    DB-->>ORD: Kết quả từng kho (ENOUGH / SHORTAGE / UNKNOWN)
+    ORD-->>CO: Đề xuất 1 kho gần khách nhất đáp ứng 100% đơn
+
+    CO->>ORD: Quyết định xác nhận đơn với 1 kho đủ 100% (UC-14 + UC-16)
+    ORD->>DB: BEGIN TRANSACTION
+    ORD->>DB: Kiểm tra lại đơn ở DRAFT, kho active và tồn khả dụng đủ 100%
+    alt Kho không còn đủ 100% hoặc dữ liệu không hợp lệ
+        ORD->>DB: ROLLBACK
+        ORD-->>CO: Từ chối xác nhận (Đơn giữ nguyên DRAFT, chưa giữ tồn)
+    else Đủ 100% tồn khả dụng
+        ORD->>DB: Cập nhật Order -> CONFIRMED (khóa snapshot)
+        ORD->>DB: Tạo Allocation + AllocationItems + WarehouseTask (PENDING)
+        ORD->>DB: Tăng Inventory.reserved_quantity (quantity thực tế giữ nguyên)
+        ORD->>DB: Ghi InventoryMovement (RESERVE) + AuditLog
+        ORD->>DB: COMMIT
+        ORD-->>CO: Xác nhận & giữ tồn thành công
+    end
+```
+
+#### (b) Xác nhận bàn giao nguyên lô cho đối tác và Trừ tồn `DEDUCT` (`UC-21`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor CO as Coordinator
+    participant TR as Shipment & Handover Service
+    participant DB as PostgreSQL
+
+    CO->>TR: Xác nhận bàn giao vận đơn kèm số lượng thực nhận từng dòng (UC-21)
+    TR->>DB: BEGIN TRANSACTION
+    TR->>DB: Kiểm tra Đơn & Phân bổ hiệu lực, Task == READY, Vận đơn chưa bàn giao, Carrier == active
+    alt Chưa READY / Carrier inactive
+        TR-->>CO: Từ chối xác nhận bàn giao (Không đổi trạng thái, không đổi tồn kho)
+    else Đối tác từ chối tiếp nhận (hàng vẫn đủ READY)
+        TR->>DB: Ghi nhận lý do từ chối, giữ Task == READY và giữ nguyên reserved_quantity
+        TR->>DB: COMMIT
+        TR-->>CO: Bàn giao chưa thành công (Có thể đổi đối tác/bàn giao lại qua UC-20)
+    else Kiểm đếm phát hiện thiếu / sai lệch hàng thực tế
+        TR->>DB: Chuyển WarehouseTask -> BLOCKED kèm lý do sai lệch (Không trừ quantity, giữ nguyên reserved_quantity)
+        TR->>DB: COMMIT
+        TR-->>CO: Chuyển nhiệm vụ về BLOCKED để Coordinator rà soát tại kho (UC-18)
+    else Đối tác active nhận đủ 100% mọi dòng
+        TR->>DB: Cập nhật CarrierShipment -> HANDED_OVER (ghi handed_over_at)
+        TR->>DB: Cập nhật trạng thái hoàn tất bàn giao cho Allocation & WarehouseTask
+        TR->>DB: Giảm đồng thời Inventory.quantity và Inventory.reserved_quantity
+        TR->>DB: Ghi InventoryMovement (DEDUCT) + AuditLog
+        TR->>DB: COMMIT
+        TR-->>CO: Bàn giao & trừ tồn DEDUCT thành công (chống trừ tồn hai lần)
+    end
+```
+
+---
+
+## 3. Rà soát và Thiết kế Trạng thái Nghiệp vụ Mục tiêu
+
+### 3.1. Bảng trạng thái chuẩn của các thực thể nghiệp vụ
+
+| Thực thể | Tập trạng thái mục tiêu | Quy tắc chuyển đổi và ý nghĩa tồn kho |
+| :--- | :--- | :--- |
+| `Order` (Vòng đời tiếp nhận) | `DRAFT` → `CONFIRMED` / `CANCELLED`; `CONFIRMED` → `CANCELLED` *(chỉ trước khi có lô `HANDED_OVER`)* | `DRAFT` chưa giữ tồn. `CONFIRMED` lần đầu bắt buộc đã có phân bổ và giữ đủ tồn. `CANCELLED` giải phóng tồn giữ (`RELEASE`), không cộng tồn thực tế. |
+| `FulfillmentOutcome` (Kết quả thực hiện đơn) | Đang thực hiện → `DELIVERED` hoặc `CLOSED_SHORT` *(hoặc `CANCELLED` khi đơn hủy trước bàn giao)* | `DELIVERED` khi tổng giao thành công bằng 100% số đặt mọi dòng. `CLOSED_SHORT` khi chưa giao đủ nhưng đã đối soát xong toàn bộ lô/tồn giữ/hàng ngoài kho và thống nhất kết thúc. |
+| `Allocation` (Lô phân bổ) | `HELD` → Hoàn tất bàn giao (`HANDED_OVER`) / `CANCELLED` | `HELD` biểu thị hàng đang được giữ tồn tại kho. Chỉ chuyển sang hoàn tất bàn giao tại `UC-21` (đồng thời trừ tồn `DEDUCT`). **Không còn trạng thái `ISSUED` mang ý nghĩa trừ tồn trước bàn giao.** |
+| `WarehouseTask` (Nhiệm vụ kho) | `PENDING` → `ASSIGNED` → `IN_PROGRESS` ↔ `BLOCKED` → `READY` → Hoàn tất bàn giao / `CANCELLED` | `READY` là hàng đã soạn/đóng gói xong tại kho, chưa trừ tồn thực tế và giữ nguyên `reserved_quantity`. Nhiệm vụ chỉ khép hoàn tất bàn giao khi `UC-21` thành công. |
+| `CarrierShipment` (Vận đơn) | `DRAFT` → `HANDED_OVER` → `RESULT_RECORDED`; hoặc `DRAFT` → `CANCELLED` | `DRAFT` là vận đơn chưa bàn giao (tạo/sửa/hủy không đổi tồn và không nhả tồn giữ của đơn). `HANDED_OVER` là mốc chuyển trách nhiệm giữ hàng sang đối tác và thực hiện `DEDUCT`. |
+| `DeliveryResult` (Kết quả giao của lô) | `FAILED`, `PARTIAL`, `DELIVERED` | Tối đa một kết quả cuối cùng trên mỗi vận đơn `HANDED_OVER`. Nếu giữ mã `FULL` ở tầng lưu trữ chi tiết dòng/lô để tương thích dữ liệu cũ thì ánh xạ 1–1 sang `DELIVERED` cấp lô và không tạo hai mã cùng nghĩa ở cùng một cấp. |
+| `ReturnReceipt` (Phiếu thực nhận hoàn) | `CONFIRMED` | Ghi nhận theo từng đợt kiểm đếm vật lý tại kho gốc sau kết quả `PARTIAL`/`FAILED`; chỉ phần hàng đủ điều kiện sử dụng mới sinh biến động `RETURN` cộng `quantity`. |
+
+### 3.2. Sơ đồ Trạng thái Trọng tâm (Nhiệm vụ kho & Vận đơn)
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: UC-14 & UC-16 xác nhận đơn + giữ tồn (RESERVE)
+    PENDING --> ASSIGNED: UC-18 phân công nhân viên đúng kho
+    ASSIGNED --> IN_PROGRESS: UC-19 bắt đầu soạn hàng
+    IN_PROGRESS --> BLOCKED: UC-19 báo thiếu hàng / sai lệch
+    READY --> BLOCKED: UC-19 hoặc UC-21 phát hiện thiếu/sai lệch hàng trước bàn giao
+    BLOCKED --> ASSIGNED: UC-18 gỡ chặn sau rà soát
+    IN_PROGRESS --> READY: UC-19 chuẩn bị đủ 100% (Chưa trừ tồn)
+    READY --> HANDED_OVER_DONE: UC-21 bàn giao đủ 100% (Trừ tồn DEDUCT)
+    PENDING --> CANCELLED: UC-14 hủy đơn / UC-16 phân bổ lại (RELEASE)
+    ASSIGNED --> CANCELLED: UC-14 hủy đơn / UC-16 phân bổ lại (RELEASE)
+    IN_PROGRESS --> CANCELLED: UC-14 hủy đơn / UC-16 phân bổ lại (RELEASE)
+    BLOCKED --> CANCELLED: UC-14 hủy đơn / UC-16 phân bổ lại (RELEASE)
+    READY --> CANCELLED: UC-14 hủy đơn / UC-16 phân bổ lại (RELEASE)
+```
+
+---
+
+## 4. Mô hình Dữ liệu Mục tiêu (Target ERD)
+
+Mô hình dữ liệu mục tiêu tập trung đúng vào các thực thể thuộc phạm vi chính thức (loại bỏ khỏi thiết kế nghiệp vụ mới các cấu trúc chuyến xe/tài xế nội bộ, cảnh báo/xếp hạng đề xuất, hạn mức slot đối tác và thu hồi trước bàn giao):
+
+```mermaid
+erDiagram
+    USER ||--o{ SESSION : owns
+    WAREHOUSE ||--o{ USER : assigns_staff
+    WAREHOUSE ||--o{ INVENTORY : stores
+    PRODUCT ||--o{ INVENTORY : tracked_in
+    WAREHOUSE ||--o{ INVENTORY_MOVEMENT : logs
+    PRODUCT ||--o{ INVENTORY_MOVEMENT : logs
+    ORDER ||--|{ ORDER_ITEM : contains
+    PRODUCT ||--o{ ORDER_ITEM : snapshotted_by
+    ORDER ||--o{ ALLOCATION : allocated_to
+    WAREHOUSE ||--o{ ALLOCATION : fulfills
+    ALLOCATION ||--|{ ALLOCATION_ITEM : contains
+    ORDER_ITEM ||--o{ ALLOCATION_ITEM : covered_by
+    ALLOCATION ||--|| WAREHOUSE_TASK : prepares
+    USER ||--o{ WAREHOUSE_TASK : executes
+    CARRIER ||--o{ CARRIER_SHIPMENT : transports
+    ALLOCATION ||--o{ CARRIER_SHIPMENT : tracked_by
+    CARRIER_SHIPMENT ||--o| DELIVERY_ATTEMPT : records_result
+    DELIVERY_ATTEMPT ||--|{ DELIVERY_RESULT_LINE : details
+    ALLOCATION_ITEM ||--o{ DELIVERY_RESULT_LINE : evaluated_on
+    DELIVERY_ATTEMPT ||--o{ RETURN_RECEIPT : reconciled_by
+    WAREHOUSE ||--o{ RETURN_RECEIPT : receives_at
+    RETURN_RECEIPT ||--|{ RETURN_RECEIPT_LINE : classifies
+    ALLOCATION_ITEM ||--o{ RETURN_RECEIPT_LINE : counted_for
+    USER ||--o{ AUDIT_LOG : performs
+```
+
+---
+
+## 5. Nhóm Giao diện Lập trình (API) ở Mức Thiết kế Dự kiến
+
+| Cụm | Nhóm năng lực API mục tiêu | Vai trò được phép | Hành vi cốt lõi cần bảo đảm |
+| :---: | :--- | :--- | :--- |
+| **1** | Xác thực phiên (`/api/auth/*`) | Cả 3 vai trò | Đăng nhập, khôi phục phiên 8h, đăng xuất phiên hiện tại, bảo vệ `Origin`/`CSRF`. |
+| **1** | Quản trị tài khoản (`/api/admin/users*`) | `ADMIN` | Tra cứu, tạo, sửa, đặt lại mật khẩu, khóa/mở khóa, đổi vai trò (thu hồi phiên, bảo vệ `ADMIN` cuối, kiểm nhiệm vụ mở khi đổi role khỏi Staff). |
+| **1** | Quản trị đối tác (`/api/admin/carriers*`) | `ADMIN` | Tra cứu, tạo, sửa thông tin, ngừng/kích hoạt đối tác (mã bất biến, không còn `daily_lot_limit`). |
+| **2** | Danh mục sản phẩm & kho (`/api/products*`, `/api/warehouses*`) | `COORDINATOR` (đọc/ghi), `WAREHOUSE_STAFF` (đọc theo phạm vi) | Staff xem toàn bộ sản phẩm ẩn giá và chỉ xem kho được gán; Coordinator sửa được mã SP/kho, cảnh báo khi ngừng hoạt động hoặc đổi đơn vị tính. |
+| **2** | Tồn kho & lịch sử biến động (`/api/inventory*`) | `COORDINATOR` (đọc/ghi/lịch sử), `WAREHOUSE_STAFF` (đọc kho mình) | Hiển thị tồn thực tế/giữ/khả dụng, `KNOWN(0)` vs `UNKNOWN`; chỉnh tồn kèm lý do (kể cả kho/SP `inactive`, cấm `< reserved`); lọc sổ biến động theo SP/kho/thời gian/loại. |
+| **3** | Tiếp nhận, đánh giá & vòng đời đơn (`/api/orders*`, `/api/order-imports/csv`) | `COORDINATOR` (toàn quyền), `WAREHOUSE_STAFF` (tra cứu giới hạn theo kho) | Tạo đơn nháp/CSV không giữ tồn, cho chỉnh đơn giá trước xác nhận; đánh giá & đề xuất 1 kho gần nhất đủ 100%; xác nhận nguyên tử cùng giữ tồn 1 kho; sửa SĐT/địa chỉ trước vận đơn đầu; hủy đơn trước bàn giao. |
+| **4** | Phân bổ, nhân sự & nhiệm vụ kho (`/api/fulfillment*`) | `COORDINATOR`, `WAREHOUSE_STAFF` (soạn hàng) | Phân bổ ban đầu 1 kho & phân bổ lại trước bàn giao; gán/chuyển/gỡ kho nhân sự; phân công/chuyển giao/gỡ `BLOCKED` nhiệm vụ; Staff soạn hàng tới `READY` không trừ tồn. |
+| **5** | Vận đơn, bàn giao & giả lập giao (`/api/carrier-demo/*` hoặc `/api/shipments*`) | `COORDINATOR` | Lập/sửa/hủy vận đơn cho lô hợp lệ không đổi tồn (không slot); xác nhận bàn giao đủ 100% nguyên lô khi `READY` đồng thời trừ tồn `DEDUCT`; giả lập kết quả giao theo dòng (hỗ trợ `PARTIAL` cho lô nhiều dòng lượng `1`). |
+| **6** | Hàng hoàn, giao bổ sung & đóng đơn (`/api/returns*`, `/api/orders*`) | `WAREHOUSE_STAFF` (nhận hoàn), `COORDINATOR` (đối soát/giao bổ sung/đóng thiếu) | Kho gốc nhận hoàn phân loại hàng tốt (`RETURN`) và hỏng; giao bổ sung phần thiếu hợp lệ tái sử dụng `UC-16` không giới hạn cứng số lượt; đóng đơn `CLOSED_SHORT` khi đã khép hết lô và đối soát. |
+
+---
+
+## 6. Khoảng cách giữa Đặc tả Mục tiêu và Source Code Hiện tại
+
+Bảng đối chiếu đặc tả Sprint 3 với mã nguồn tại mốc `63879ba`. Các hành vi của nhánh thử nghiệm đối tác được ghi riêng trong cột hiện trạng.
+
+| Mức ưu tiên | Thành phần / Module | Hiện trạng trong Source Code | Yêu cầu cập nhật ở giai đoạn Backend |
+| :---: | :--- | :--- | :--- |
+| **P0 (Trọng yếu)** | **Thời điểm trừ tồn `DEDUCT` (`fulfillment` & `transport`)** | Nhân viên kho gọi hành động `issue` trên `WarehouseTask` chuyển `READY → ISSUED` và **trừ tồn `DEDUCT` trước khi bàn giao**; `handover` chỉ đổi trạng thái vận đơn mà không trừ tồn; tạo vận đơn bắt buộc `Allocation.status === ISSUED`. | Loại bỏ bước trừ tồn trước bàn giao tại `UC-19` (kết thúc ở `READY`); cho phép `UC-20` lập vận đơn trên lô phân bổ hợp lệ chưa bàn giao; chuyển toàn bộ logic giảm `quantity` + `reserved_quantity` và ghi `DEDUCT` sang giao dịch `handover` của `UC-21` (bắt buộc nhiệm vụ đã `READY` và nhận đủ 100% lô). |
+| **P0 (Trọng yếu)** | **Xác nhận đơn & Phân bổ 1 kho nguyên tử (`orders` & `fulfillment`)** | `POST /api/orders/:id/confirm` chỉ đổi đơn sang `CONFIRMED` chưa giữ tồn; sau đó `POST /api/fulfillment/orders/:id/approve` mới chia đơn qua nhiều kho. | Hợp nhất xác nhận đơn lần đầu (`UC-14`) với phân bổ vào **đúng 1 kho đáp ứng 100%** và giữ tồn `RESERVE` + tạo `Allocation`/`WarehouseTask` (`UC-16`) trong cùng một giao dịch nguyên tử; cập nhật `UC-15` chỉ dành cho `COORDINATOR` và đề xuất 1 kho gần khách nhất đủ 100%. |
+| **P1 (Cao)** | **Phân quyền trường dữ liệu & Phạm vi kho (`products`, `warehouses`, `inventory`, `orders`)** | `projectProduct` đang trả `current_unit_price_vnd` cho cả `WAREHOUSE_STAFF`; API kho, tồn kho và danh sách đơn chưa lọc cứng theo `warehouseId` của `WAREHOUSE_STAFF`. | Ẩn trường giá bán sản phẩm khi người gọi là `WAREHOUSE_STAFF` (`UC-05`); bắt buộc lọc/chặn tại Backend để `WAREHOUSE_STAFF` chỉ đọc được kho, tồn kho và đơn hàng thuộc đúng kho mình được gán (`UC-02, UC-06, UC-08, UC-13`). |
+| **P1 (Cao)** | **Quy tắc `INACTIVE` & Cảnh báo danh mục (`inventory`, `products`, `warehouses`)** | `InventoryService.setInventory` đang ném lỗi `422` chặn ghi tồn khi kho hoặc sản phẩm `inactive` và cho phép bỏ trống `reason`; cập nhật danh mục chưa trả cảnh báo khi đổi đơn vị tính còn tồn hoặc khi tắt đối tượng còn tồn/nghiệp vụ mở. | Cho phép `UC-09` khởi tạo/điều chỉnh tồn kiểm kê trên kho/sản phẩm `inactive` với `reason` bắt buộc; bổ sung kiểm tra cảnh báo và ghi lịch sử khi đổi đơn vị tính còn tồn hoặc ngừng hoạt động đối tượng còn tồn/việc đang xử lý (`UC-07`). |
+| **P1 (Cao)** | **Đơn giá trước xác nhận, sửa thông tin nhận hàng, phân bổ lại & hủy đơn (`orders`, `fulfillment`, `control`)** | Tạo/sửa đơn chỉ lấy giá cứng từ catalog; sau phân bổ khóa toàn bộ sửa đơn và chặn hủy khi đã `ISSUED`; phân bổ lại đang gắn với module `Recommendation` cũ. | Cho phép điều chỉnh đơn giá khi đơn còn `DRAFT` (`UC-11, UC-14`); sau `CONFIRMED` khóa SP/số lượng/giá nhưng cho sửa số điện thoại và địa chỉ trước mốc cam kết vận chuyển đang chờ chốt; mở hủy đơn (`UC-14`) và phân bổ lại trực tiếp (`UC-16`) tới trước mốc `HANDED_OVER` (đồng bộ hủy vận đơn chưa bàn giao). |
+| **P1 (Cao)** | **Loại bỏ hạn mức slot, thu hồi trước bàn giao & tín hiệu hoàn riêng (`transport`, `admin`, `prisma`)** | `Carrier` có `daily_lot_limit`, kiểm đếm/khóa slot theo ngày và chặn bàn giao khác ngày kế hoạch (`HANDOVER_BUSINESS_DATE_PASSED`). Nhánh thử nghiệm có API `recall` trước bàn giao và `simulator/return-expected`. | Gỡ bỏ kiểm tra hạn mức/slot ngày trên đối tác và vận đơn (`UC-04, UC-20, UC-21`), gỡ bỏ chức năng thu hồi trước bàn giao và kích hoạt `return-expected` riêng. |
+| **P1 (Cao)** | **Giả lập `PARTIAL` & Giao bổ sung (`transport`, `fulfillment`)** | Trên nhánh thử nghiệm, `Simulator` từ chối kịch bản `PARTIAL` nếu lô không có dòng nào số lượng `>= 2`; giao bổ sung đang bị chặn bởi `MAX_DELIVERY_RETRIES = 2` và dùng luồng riêng. | Cập nhật `Simulator` (`UC-22`) cho phép `PARTIAL` trên lô có nhiều dòng số lượng `1` (một số dòng giao `1`, dòng khác giao `0`); bỏ giới hạn cứng `MAX_DELIVERY_RETRIES` và đồng bộ công thức kiểm soát số lượng giao bổ sung (`UC-24`) tái sử dụng chu trình `UC-16`. |
+| **P2 (Trung bình)** | **Bộ lọc lịch sử biến động & Dọn module cũ (`inventory`, `transport`, `control`)** | `listMovements` mới tra theo từng cặp `(warehouseId, productId)` chưa lọc theo thời gian/loại biến động; code vẫn còn các controller/service `Trip`, `Vehicle`, `Driver`, `Alert`, `Recommendation`, `Dashboard`. | Mở rộng bộ lọc tra cứu lịch sử biến động (`UC-10`); vô hiệu hóa hoặc gỡ bỏ an toàn các route ghi của mô hình vận tải nội bộ, cảnh báo/đề xuất và dashboard cũ sau khi đối chiếu dữ liệu lịch sử. |
+
+---
+
+## 7. Rủi ro và Nguyên tắc Bảo toàn Tương thích Dữ liệu Cũ
+
+Trong trường hợp nâng cấp trên cơ sở dữ liệu đã phát sinh dữ liệu từ kiến trúc cũ (nơi đơn từng chia nhiều kho, `Allocation` đã mang trạng thái `ISSUED` kèm trừ tồn trước bàn giao, hoặc có dữ liệu `Trip`, hạn mức slot và `retry_no`), giai đoạn triển khai Backend và Migration bắt buộc tuân thủ 5 chốt chặn an toàn sau:
+
+1. **Tuyệt đối không trừ tồn lần hai:** Mọi lô lịch sử đã ở trạng thái `ISSUED` và đã có bản ghi `InventoryMovement(DEDUCT)` theo kiến trúc cũ phải được nhận diện rõ từ sổ biến động thực tế; nếu chuyển tiếp sang bước bàn giao/đối soát thì không được phát sinh `DEDUCT` lần thứ hai.
+2. **Không tự động cộng tồn giả:** Không tự ý viết script cộng ngược lại tồn kho khi chưa có nghiệp vụ thực nhận hàng hoàn hợp lệ hoặc đối soát kiểm kê có kiểm toán.
+3. **Bảo toàn lịch sử phân bổ đa kho và chuyến cũ:** Các đơn lịch sử đã từng phân bổ qua nhiều kho hoặc đi qua `Trip` cũ được giữ nguyên để đọc và đối soát tiến độ (`UC-13`), không xóa cứng và không viết lại dữ liệu lịch sử để giả vờ chúng được tạo theo quy tắc 1 kho mới.
+4. **Bảo toàn tuyệt đối chứng từ kiểm toán:** Giữ nguyên toàn bộ `AuditLog`, `InventoryMovement` và snapshot `OrderItem` đã lưu; các cột cũ không còn dùng trong luồng mới (như `daily_lot_limit`, `recall_requested_at`, `retry_no`) chỉ ngừng sử dụng ở tầng nghiệp vụ hoặc xử lý migration không phá hủy sau khi đã kiểm kê dữ liệu thật.
+5. **Kiểm kê trạng thái trung gian trước khi chuyển đổi:** Trước khi áp dụng mã nguồn Backend mới lên một cơ sở dữ liệu đang chạy, phải kiểm kê các lô đang ở trạng thái trung gian (`HELD`, `ISSUED` chưa bàn giao, vận đơn `DRAFT` hoặc `HANDED_OVER`) để xử lý chuyển tiếp nhất quán, không áp đặt máy móc quy tắc mới làm kẹt các lô dở dang.

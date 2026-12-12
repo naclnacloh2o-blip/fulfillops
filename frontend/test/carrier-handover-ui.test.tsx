@@ -22,8 +22,8 @@ Object.defineProperty(globalThis, "navigator", {
 
 const { render, screen, fireEvent, cleanup, waitFor } =
   await import("@testing-library/react");
-const { TransportPage } =
-  await import("../src/features/transport/TransportPage");
+const { CarrierHandoverPanel } =
+  await import("../src/features/transport/CarrierHandoverPanel");
 
 afterEach(() => cleanup());
 
@@ -42,7 +42,7 @@ const allocation = {
   order_expected_delivery_at: null,
   warehouse_id: "00000000-0000-4000-8000-000000000020",
   warehouse_code: "HN",
-  issued_at: "2026-12-09T09:00:00.000Z",
+  issued_at: null,
   lines: [
     {
       allocation_item_id: "00000000-0000-4000-8000-000000000030",
@@ -60,9 +60,9 @@ const carrier = {
   code: "GHN_DEMO",
   name: "Giao Hàng Nhanh Demo",
   active: true,
-  daily_lot_limit: 2,
+  daily_lot_limit: null,
   committed_count: 0,
-  remaining_capacity: 2,
+  remaining_capacity: null,
   eligible: true,
   exclusion_reasons: [],
   business_date: "2026-12-09",
@@ -102,7 +102,7 @@ function makeShipment(status: "DRAFT" | "HANDED_OVER" = "DRAFT", version = 1) {
   };
 }
 
-test("TV8 coordinator creates DRAFT shipment, records discrepancy, and confirms full-lot handover", async () => {
+test("TV8 coordinator creates DRAFT shipment, records carrier refusal, and confirms full-lot handover", async () => {
   let currentShipment: ReturnType<typeof makeShipment> | null = null;
   let createIdempotencyHeader: string | null = null;
   let rejectedPayload: Record<string, unknown> | null = null;
@@ -112,17 +112,6 @@ test("TV8 coordinator creates DRAFT shipment, records discrepancy, and confirms 
     const url = String(input);
     const method = init?.method ?? "GET";
 
-    if (url.startsWith("/api/transport/resources")) {
-      return json({
-        warehouses: [{ id: allocation.warehouse_id, warehouse_code: "HN", name: "Kho HN" }],
-        vehicles: [],
-        drivers: [],
-        eligible_allocations: [],
-      });
-    }
-    if (url.startsWith("/api/transport/trips")) {
-      return json({ items: [], total: 0 });
-    }
     if (url.startsWith("/api/carrier-demo/eligible-allocations")) {
       return json({
         items: currentShipment ? [] : [allocation],
@@ -177,16 +166,9 @@ test("TV8 coordinator creates DRAFT shipment, records discrepancy, and confirms 
     throw new Error(`Unexpected fetch: ${method} ${url}`);
   }) as typeof fetch;
 
-  render(<TransportPage role="COORDINATOR" />);
+  render(<CarrierHandoverPanel />);
 
-  await waitFor(() =>
-    screen.getByRole("tab", { name: "Vận đơn & bàn giao (Carrier)" }),
-  );
-  fireEvent.click(
-    screen.getByRole("tab", { name: "Vận đơn & bàn giao (Carrier)" }),
-  );
-
-  await waitFor(() => screen.getByLabelText("Lô đã xuất kho"));
+  await screen.findByLabelText("Lô phân bổ");
   await waitFor(() => {
     const select = screen.getByLabelText("Đối tác vận chuyển") as HTMLSelectElement;
     assert.ok(select.value === carrier.id);
@@ -198,20 +180,20 @@ test("TV8 coordinator creates DRAFT shipment, records discrepancy, and confirms 
   );
   assert.ok(createIdempotencyHeader && createIdempotencyHeader.length >= 8);
 
-  // Record discrepancy keeping DRAFT
+  // The carrier declines a complete lot and the draft can be handed over later.
   fireEvent.change(screen.getByLabelText("Số lượng thực nhận SKU-01"), {
-    target: { value: "4" },
+    target: { value: "5" },
   });
   fireEvent.change(screen.getByLabelText("Lý do sai lệch"), {
-    target: { value: "Thiếu 1 chai" },
+    target: { value: "Đối tác từ chối nhận đủ kiện" },
   });
   fireEvent.click(
     screen.getByRole("button", { name: "Ghi nhận sai lệch / từ chối" }),
   );
   await waitFor(() =>
-    screen.getByText(/lô vẫn ở trạng thái Nháp tại kho xuất/),
+    screen.getByText(/Đã ghi nhận từ chối bàn giao/),
   );
-  assert.equal(rejectedPayload?.reason, "Thiếu 1 chai");
+  assert.equal(rejectedPayload?.reason, "Đối tác từ chối nhận đủ kiện");
 
   // Confirm full-lot handover
   fireEvent.change(screen.getByLabelText("Số lượng thực nhận SKU-01"), {

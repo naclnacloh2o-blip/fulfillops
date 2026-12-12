@@ -2,9 +2,11 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
+import { DeliveryResultForm } from "../reconciliation/ReconciliationPage";
 import { ApiError } from "../../shared/api/client";
 import {
   EmptyState,
@@ -20,8 +22,6 @@ import {
 
 const EXCLUSION_LABELS: Record<string, string> = {
   CARRIER_INACTIVE: "Đối tác đã tắt",
-  CARRIER_CAPACITY_NOT_CONFIGURED: "Chưa cấu hình hạn mức",
-  CARRIER_DAILY_CAPACITY_EXCEEDED: "Đã hết chỗ trong ngày",
 };
 
 function errorText(error: unknown, fallback: string) {
@@ -58,12 +58,11 @@ function toVietnamIso(localValue: string) {
 export function CarrierHandoverPanel() {
   const [allocations, setAllocations] = useState<EligibleAllocation[]>([]);
   const [carriers, setCarriers] = useState<CarrierChoice[]>([]);
-  const [carrierMeta, setCarrierMeta] = useState<{
-    businessDate: string;
-    overallReason?: string;
-  }>({ businessDate: "" });
+  const [carrierAvailability, setCarrierAvailability] = useState<string>();
   const [shipments, setShipments] = useState<CarrierShipment[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const selectedIdRef = useRef("");
+  const listRequest = useRef(0);
   const [selectedDetail, setSelectedDetail] = useState<CarrierShipment | null>(
     null,
   );
@@ -105,10 +104,7 @@ export function CarrierHandoverPanel() {
       const iso = toVietnamIso(localDateTime);
       const data = await carrierShipmentApi.eligibleCarriers(iso);
       setCarriers(data.items);
-      setCarrierMeta({
-        businessDate: data.business_date,
-        overallReason: data.overall_reason,
-      });
+      setCarrierAvailability(data.overall_reason);
       setCarrierId((current) => {
         if (current && data.items.some((c) => c.id === current && c.eligible)) {
           return current;
@@ -116,17 +112,18 @@ export function CarrierHandoverPanel() {
         return data.items.find((c) => c.eligible)?.id ?? "";
       });
     } catch (err) {
-      setError(errorText(err, "Không thể kiểm tra sức chứa đối tác."));
+      setError(errorText(err, "Không thể tải danh sách đối tác."));
     }
   }, []);
 
   const loadDetail = useCallback(async (id: string) => {
-    if (!id) {
-      setSelectedDetail(null);
-      return;
-    }
+    selectedIdRef.current = id;
+    setSelectedId(id);
+    setSelectedDetail(null);
+    if (!id) return;
     try {
       const detail = await carrierShipmentApi.getShipment(id);
+      if (selectedIdRef.current !== id) return;
       setSelectedDetail(detail);
       setEditCarrierId(detail.carrier_id);
       setEditDueLocal(toVietnamLocalInput(detail.handover_due_at));
@@ -144,11 +141,14 @@ export function CarrierHandoverPanel() {
         ),
       );
     } catch (err) {
-      setError(errorText(err, "Không thể tải chi tiết vận đơn."));
+      if (selectedIdRef.current === id) {
+        setError(errorText(err, "Không thể tải chi tiết vận đơn."));
+      }
     }
   }, []);
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (preferredId?: string) => {
+    const requestId = ++listRequest.current;
     setLoading(true);
     setError("");
     try {
@@ -160,6 +160,7 @@ export function CarrierHandoverPanel() {
           handover_overdue: overdueFilter,
         }),
       ]);
+      if (requestId !== listRequest.current) return;
       setAllocations(allocRes.items);
       setAllocationId((current) =>
         current && allocRes.items.some((a) => a.id === current)
@@ -167,22 +168,20 @@ export function CarrierHandoverPanel() {
           : (allocRes.items[0]?.id ?? ""),
       );
       setShipments(shipRes.items);
-      const nextSelected =
-        selectedId && shipRes.items.some((s) => s.id === selectedId)
-          ? selectedId
-          : (shipRes.items[0]?.id ?? "");
-      setSelectedId(nextSelected);
-      if (nextSelected) {
-        await loadDetail(nextSelected);
-      } else {
-        setSelectedDetail(null);
-      }
+      const currentId = selectedIdRef.current;
+      await loadDetail(preferredId ?? (
+        shipRes.items.some((shipment) => shipment.id === currentId)
+          ? currentId
+          : (shipRes.items[0]?.id ?? "")
+      ));
     } catch (err) {
-      setError(errorText(err, "Không thể tải dữ liệu vận đơn Carrier."));
+      if (requestId === listRequest.current) {
+        setError(errorText(err, "Không thể tải danh sách vận đơn."));
+      }
     } finally {
-      setLoading(false);
+      if (requestId === listRequest.current) setLoading(false);
     }
-  }, [loadDetail, overdueFilter, searchQ, selectedId, statusFilter]);
+  }, [loadDetail, overdueFilter, searchQ, statusFilter]);
 
   useEffect(() => {
     void loadAll();
@@ -215,9 +214,7 @@ export function CarrierHandoverPanel() {
       });
       setNotice(`Đã tạo vận đơn nháp ${created.tracking_code}.`);
       setDeliveryNote("");
-      setSelectedId(created.id);
-      await loadAll();
-      await loadCarriersFor(handoverDueLocal);
+      await loadAll(created.id);
     } catch (err) {
       setError(errorText(err, "Không thể tạo vận đơn nháp."));
     } finally {
@@ -247,8 +244,7 @@ export function CarrierHandoverPanel() {
         },
       );
       setNotice(`Đã cập nhật vận đơn ${updated.tracking_code}.`);
-      await loadAll();
-      await loadCarriersFor(handoverDueLocal);
+      await loadAll(updated.id);
     } catch (err) {
       setError(errorText(err, "Không thể cập nhật vận đơn nháp."));
     } finally {
@@ -267,9 +263,8 @@ export function CarrierHandoverPanel() {
         selectedShipment.version,
         cancelReason.trim(),
       );
-      setNotice(`Đã hủy vận đơn ${cancelled.tracking_code} và trả chỗ.`);
+      setNotice(`Đã hủy vận đơn ${cancelled.tracking_code}.`);
       await loadAll();
-      await loadCarriersFor(handoverDueLocal);
     } catch (err) {
       setError(errorText(err, "Không thể hủy vận đơn nháp."));
     } finally {
@@ -319,9 +314,7 @@ export function CarrierHandoverPanel() {
           lines: buildActualLines(),
         },
       );
-      setNotice(
-        `Đã ghi nhận sai lệch cho ${kept.tracking_code}; lô vẫn ở trạng thái Nháp tại kho xuất.`,
-      );
+      setNotice(`Đã ghi nhận từ chối bàn giao cho ${kept.tracking_code}.`);
       await loadDetail(kept.id);
     } catch (err) {
       setError(errorText(err, "Không thể ghi nhận sai lệch bàn giao."));
@@ -355,21 +348,20 @@ export function CarrierHandoverPanel() {
         <div className="ops-card__header">
           <div>
             <h2>
-              Tạo vận đơn nháp (UC-033){" "}
+              Tạo vận đơn nháp{" "}
               <StatusBadge tone="info" label="Vận chuyển giả lập" />
             </h2>
             <p className="ops-card__desc">
-              Chọn lô đã xuất kho, đối tác còn chỗ theo ngày Việt Nam và hạn bàn
-              giao để giữ chỗ ngay khi tạo nháp.
+              Chọn lô, đối tác đang hoạt động và hạn bàn giao.
             </p>
           </div>
         </div>
         <form onSubmit={(event) => void handleCreateShipment(event)}>
           <div className="ops-grid ops-grid--2">
             <label>
-              Lô đã xuất kho (ISSUED)
+              Lô phân bổ
               <select
-                aria-label="Lô đã xuất kho"
+                aria-label="Lô phân bổ"
                 value={allocationId}
                 onChange={(event) => setAllocationId(event.target.value)}
                 required
@@ -394,7 +386,7 @@ export function CarrierHandoverPanel() {
               />
             </label>
             <label>
-              Đối tác vận chuyển ({carrierMeta.businessDate || "—"})
+              Đối tác vận chuyển
               <select
                 aria-label="Đối tác vận chuyển"
                 value={carrierId}
@@ -408,11 +400,7 @@ export function CarrierHandoverPanel() {
                     value={carrier.id}
                     disabled={!carrier.eligible}
                   >
-                    {carrier.code} · {carrier.name} (
-                    {carrier.daily_lot_limit === null
-                      ? "Chưa cấu hình"
-                      : `${carrier.committed_count}/${carrier.daily_lot_limit}, còn ${carrier.remaining_capacity}`}
-                    )
+                    {carrier.code} · {carrier.name}
                     {carrier.exclusion_reasons.length > 0
                       ? ` — ${carrier.exclusion_reasons
                           .map((r) => EXCLUSION_LABELS[r] ?? r)
@@ -433,9 +421,9 @@ export function CarrierHandoverPanel() {
               />
             </label>
           </div>
-          {carrierMeta.overallReason === "NO_ELIGIBLE_CARRIER" && (
+          {carrierAvailability === "NO_ELIGIBLE_CARRIER" && (
             <p className="form-error">
-              Không có đối tác nào đủ điều kiện nhận lô trong ngày đã chọn.
+              Không có đối tác đang hoạt động.
             </p>
           )}
           <div className="ops-card__footer">
@@ -504,8 +492,8 @@ export function CarrierHandoverPanel() {
           <div>
             {shipments.length === 0 ? (
               <EmptyState
-                title="Chưa có vận đơn Carrier"
-                description="Tạo vận đơn nháp từ lô đã xuất kho ở biểu mẫu phía trên."
+                title="Chưa có vận đơn"
+                description="Chọn lô phân bổ để tạo vận đơn nháp."
               />
             ) : (
               <div className="transport-trip-list">
@@ -516,10 +504,7 @@ export function CarrierHandoverPanel() {
                     className={`transport-trip-card${
                       shipment.id === selectedId ? " active" : ""
                     }`}
-                    onClick={() => {
-                      setSelectedId(shipment.id);
-                      void loadDetail(shipment.id);
-                    }}
+                    onClick={() => void loadDetail(shipment.id)}
                   >
                     <span>
                       <strong>{shipment.tracking_code}</strong>
@@ -592,7 +577,7 @@ export function CarrierHandoverPanel() {
                       <tr>
                         <th scope="col">Mặt hàng</th>
                         <th scope="col" className="num-col">
-                          SL xuất kho
+                          Số lượng của lô
                         </th>
                         {selectedShipment.status === "DRAFT" && (
                           <th scope="col" className="num-col">
@@ -664,8 +649,7 @@ export function CarrierHandoverPanel() {
                       <div className="exception-panel__head">
                         <strong>Ghi nhận sai lệch / từ chối bàn giao</strong>
                         <p>
-                          Nếu kiểm đếm không khớp phiếu xuất, giữ vận đơn ở
-                          trạng thái Nháp và lưu lý do tại kho xuất.
+                          Nếu số lượng lệch, nhiệm vụ kho chuyển sang Có sai lệch. Nếu hàng đủ nhưng đối tác từ chối, lô tiếp tục chờ bàn giao.
                         </p>
                       </div>
                       <div className="ops-grid ops-grid--2">
@@ -765,7 +749,7 @@ export function CarrierHandoverPanel() {
                           Lý do hủy nháp
                           <input
                             aria-label="Lý do hủy vận đơn"
-                            placeholder="Ghi rõ lý do hủy để trả chỗ"
+                            placeholder="Ghi rõ lý do hủy"
                             value={cancelReason}
                             onChange={(event) =>
                               setCancelReason(event.target.value)
@@ -786,6 +770,13 @@ export function CarrierHandoverPanel() {
                       </div>
                     </div>
                   </>
+                )}
+
+                {selectedShipment.status === "HANDED_OVER" && (
+                  <DeliveryResultForm key={selectedShipment.id} shipment={selectedShipment} onRecorded={async () => {
+                    setNotice("Đã ghi kết quả giao hàng.");
+                    await loadAll();
+                  }} />
                 )}
 
                 {selectedShipment.audit && selectedShipment.audit.length > 0 && (

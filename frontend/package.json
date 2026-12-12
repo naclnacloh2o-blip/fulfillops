@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite",
     "check": "tsc --noEmit",
-    "test": "node --test test/api.test.mjs && node --import tsx --test test/orders-api.test.ts test/auth-ui.test.tsx test/catalog-inventory-ui.test.tsx test/order-workflow-ui.test.tsx test/fulfillment-ui.test.tsx test/transport-ui.test.tsx test/carrier-handover-ui.test.tsx test/control-ui.test.tsx",
-    "test:ui": "node --import tsx --test test/auth-ui.test.tsx test/catalog-inventory-ui.test.tsx test/order-workflow-ui.test.tsx test/fulfillment-ui.test.tsx test/transport-ui.test.tsx test/carrier-handover-ui.test.tsx test/control-ui.test.tsx",
+    "test": "node --test test/api.test.mjs && node --import tsx --test test/orders-api.test.ts test/auth-ui.test.tsx test/catalog-inventory-ui.test.tsx test/order-workflow-ui.test.tsx test/fulfillment-ui.test.tsx test/transport-ui.test.tsx test/carrier-handover-ui.test.tsx test/control-ui.test.tsx test/reconciliation-ui.test.tsx",
+    "test:ui": "node --import tsx --test test/auth-ui.test.tsx test/catalog-inventory-ui.test.tsx test/order-workflow-ui.test.tsx test/fulfillment-ui.test.tsx test/transport-ui.test.tsx test/carrier-handover-ui.test.tsx test/control-ui.test.tsx test/reconciliation-ui.test.tsx",
     "build": "npm run check && vite build",
     "preview": "vite preview"
   },

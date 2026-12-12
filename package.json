@@ -16,8 +16,9 @@
     "check": "npm run check --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "test:sprint1": "node scripts/test-sprint1.mjs",
-    "test:release": "node scripts/test-sprint1.mjs",
-    "lint": "eslint frontend/src backend/src --max-warnings=0"
+    "test:release": "npm run test:unit --workspace=@fulfillops/backend && npm run test --workspace=@fulfillops/frontend && npm run test:sprint3",
+    "lint": "eslint frontend/src backend/src --max-warnings=0",
+    "test:sprint3": "npm run test:sprint3 --workspace=@fulfillops/backend"
   },
   "devDependencies": {
     "@fission-ai/openspec": "1.15.0",

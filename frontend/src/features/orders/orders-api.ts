@@ -100,7 +100,7 @@ export interface OrderListItem {
 export interface OrderFulfillmentProgress {
   order_id: string;
   status: OrderStatus;
-  fulfillment_status: "CANCELLED" | "DELIVERED" | "IN_TRANSIT" | "PARTIALLY_DELIVERED" |
+  fulfillment_status: "CANCELLED" | "CLOSED_SHORT" | "DELIVERED" | "IN_TRANSIT" | "PARTIALLY_DELIVERED" |
     "EXCEPTION" | "READY_FOR_TRANSPORT" | "PREPARING" | "UNALLOCATED";
   items: Array<{ order_item_id: string; product_code: string; ordered_quantity: number; delivered_quantity: number }>;
 }
@@ -138,6 +138,8 @@ export interface OrderAvailability {
   order_code: string;
   calculated_at: string;
   reservation_created: false;
+  can_confirm: boolean;
+  distance_ranking: "UNAVAILABLE";
   warehouses: OrderAvailabilityWarehouse[];
 }
 
@@ -268,7 +270,7 @@ export const ordersApi = {
     delivery_address: string;
     recipient_phone?: string | null;
     expected_delivery_at?: string | null;
-    items: { product_id: string; quantity: number }[];
+    items: { product_id: string; quantity: number; unit_price_vnd?: string }[];
   }) =>
     request<CoordinatorOrderDetail>("/api/orders", {
       method: "POST",
@@ -281,7 +283,7 @@ export const ordersApi = {
       order_code?: string;
       recipient_name?: string;
       delivery_address?: string;
-      items?: { product_id: string; quantity: number }[];
+      items?: { product_id: string; quantity: number; unit_price_vnd?: string }[];
       expected_version?: number;
     },
   ) =>
@@ -290,13 +292,20 @@ export const ordersApi = {
       body: JSON.stringify(payload),
     }),
 
-  confirmOrder: (id: string) =>
+  confirmOrder: (id: string, warehouseId: string) =>
     request<CoordinatorOrderDetail>(
       `/api/orders/${encodeURIComponent(id)}/confirm`,
       {
         method: "POST",
+        body: JSON.stringify({ warehouse_id: warehouseId }),
       },
     ),
+
+  reallocate: (id: string, allocationId: string, warehouseId: string, reason: string) =>
+    request<{ allocation_id: string }>(`/api/orders/${encodeURIComponent(id)}/reallocate`, {
+      method: "POST",
+      body: JSON.stringify({ allocation_id: allocationId, warehouse_id: warehouseId, reason }),
+    }),
 
   cancelOrder: (id: string, reason?: string) =>
     request<CoordinatorOrderDetail>(

@@ -25,7 +25,7 @@ const { render, screen, fireEvent, cleanup, waitFor } =
   await import("@testing-library/react");
 const { App } = await import("../src/app/App");
 const session = {
-  user: { id: "demo", username: "driver01", role: "DRIVER" },
+  user: { id: "demo", username: "warehouse01", role: "WAREHOUSE_STAFF" },
   session_expires_at: "2099-01-01T00:00:00.000Z",
 };
 const json = (value: unknown, status = 200) =>
@@ -48,7 +48,7 @@ test("giao diện login → workspace đúng role → logout với CSRF", async 
       return json({ code: "AUTHENTICATION_REQUIRED" }, 401);
     if (path === "/api/auth/login") {
       assert.deepEqual(JSON.parse(String(init?.body)), {
-        username: "driver01",
+        username: "warehouse01",
         password: "demo",
       });
       document.cookie = "fulfillops_csrf=test-csrf; path=/";
@@ -68,14 +68,14 @@ test("giao diện login → workspace đúng role → logout với CSRF", async 
   };
   render(<App />);
   const user = await screen.findByLabelText("Tên đăng nhập");
-  fireEvent.change(user, { target: { value: "driver01" } });
+  fireEvent.change(user, { target: { value: "warehouse01" } });
   fireEvent.change(screen.getByLabelText("Mật khẩu"), {
     target: { value: "demo" },
   });
   fireEvent.click(screen.getByRole("button", { name: /đăng nhập/i }));
-  assert.ok(await screen.findByText(/Xin chào, driver01/));
-  assert.ok(screen.getAllByText("Tài xế").length);
-  assert.equal(screen.queryByRole("link", { name: /kho & tồn kho/i }), null);
+  assert.ok(await screen.findByText(/Xin chào, warehouse01/));
+  assert.ok(screen.getAllByText("Nhân viên kho").length);
+  assert.ok(screen.getAllByRole("link", { name: /kho & tồn kho/i }).length);
   fireEvent.click(screen.getByRole("link", { name: /^đơn hàng$/i }));
   assert.ok(await screen.findByText("dh-ui-001"));
   assert.equal(screen.queryByRole("button", { name: /tạo đơn/i }), null);
@@ -105,7 +105,7 @@ test("TC-038: workspace reports the API and database states independently", asyn
 test("khôi phục phiên qua me khi tải lại và hiển thị lỗi kết nối", async () => {
   globalThis.fetch = async () => json(session);
   render(<App />);
-  assert.ok(await screen.findByText(/Xin chào, driver01/));
+  assert.ok(await screen.findByText(/Xin chào, warehouse01/));
   cleanup();
   globalThis.fetch = async () => {
     throw new Error("offline");
@@ -201,7 +201,6 @@ test(
     for (const [username, roleLabel] of [
       ["coordinator01", "Điều phối viên"],
       ["warehouse01", "Nhân viên kho"],
-      ["driver01", "Tài xế"],
     ]) {
       render(<App />);
       fireEvent.change(await screen.findByLabelText("Tên đăng nhập"), {

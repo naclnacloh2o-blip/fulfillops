@@ -12,11 +12,12 @@
     "prisma:seed:catalog": "tsx prisma/seed-catalog.ts",
     "admin:bootstrap": "node prisma/bootstrap-admin.cjs",
     "test:admin:integration": "node --test test/admin-users-http.cjs",
-    "test:unit": "node --test test/auth-security.test.cjs test/admin-users.test.cjs test/catalog.test.cjs test/inventory.test.cjs test/orders.test.cjs test/control-ranking.test.cjs test/carrier-shipment.test.cjs",
+    "test:unit": "node --test test/auth-security.test.cjs test/admin-users.test.cjs test/catalog.test.cjs test/inventory.test.cjs test/orders.test.cjs test/control-ranking.test.cjs test/carrier-shipment.test.cjs test/reconciliation.test.cjs test/sprint3-warehouse-carrier.test.cjs test/admin-carriers.test.cjs",
     "test:acceptance": "node --test --test-concurrency=1 test/*.integration.test.cjs && node test/sprint1-http.integration.cjs",
     "test:auth": "npm run build && node --test test/auth-security.test.cjs",
     "test:auth:integration": "node --test test/auth-api.integration.test.cjs",
-    "test:database": "node --test test/database.integration.test.cjs"
+    "test:database": "node --test test/database.integration.test.cjs",
+    "test:sprint3": "node --test --test-concurrency=1 test/auth-api.integration.test.cjs test/migration-upgrade.integration.test.cjs test/sprint3-*.integration.test.cjs test/reconciliation.integration.test.cjs test/sprint3-catalog-inventory-http.cjs"
   },
   "dependencies": {
     "@nestjs/common": "12.3.2",

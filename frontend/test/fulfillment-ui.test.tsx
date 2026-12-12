@@ -184,65 +184,32 @@ function mockCoordinatorStock(availableByWarehouse: readonly [number, number]) {
   return () => approval;
 }
 
-test("TC-046 coordinator nhận đề xuất chia nhiều kho và duyệt đúng payload", async () => {
-  const getApproval = mockCoordinatorStock([6, 8]);
+test("TC-033 điều phối viên chọn một kho đủ hàng cho đơn lịch sử", async () => {
+  const getApproval = mockCoordinatorStock([6, 12]);
   render(<FulfillmentPage role="COORDINATOR" userId="coordinator-1" />);
-  assert.ok(await screen.findByText(/lập phương án phân bổ/i));
-  assert.equal(
-    (screen.getByLabelText("Kho dòng 1") as HTMLSelectElement).value,
-    "warehouse-1",
-  );
-  assert.equal(
-    (screen.getByLabelText("Kho dòng 2") as HTMLSelectElement).value,
-    "warehouse-2",
-  );
-  assert.equal(
-    (screen.getByLabelText("Số lượng dòng 1") as HTMLInputElement).value,
-    "6",
-  );
-  assert.equal(
-    (screen.getByLabelText("Số lượng dòng 2") as HTMLInputElement).value,
-    "4",
-  );
+  const selector = await screen.findByLabelText<HTMLSelectElement>("Kho giữ đủ hàng");
+  assert.deepEqual([...selector.options].map((option) => option.value), ["", "warehouse-2"]);
   assert.equal(getApproval(), undefined);
-
-  fireEvent.change(screen.getByLabelText("Số lượng dòng 1"), {
-    target: { value: "5" },
-  });
-  fireEvent.change(screen.getByLabelText("Số lượng dòng 2"), {
-    target: { value: "5" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: /duyệt & giữ hàng/i }));
-
-  await waitFor(() =>
-    assert.deepEqual(getApproval(), {
-      lines: [
-        { order_item_id: "item-1", warehouse_id: "warehouse-1", quantity: 5 },
-        { order_item_id: "item-1", warehouse_id: "warehouse-2", quantity: 5 },
-      ],
-    }),
-  );
-  assert.ok(
-    await screen.findByText(/đã duyệt phương án và giữ tồn kho nguyên tử/i),
-  );
+  fireEvent.change(selector, { target: { value: "warehouse-2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Giữ đủ hàng" }));
+  await waitFor(() => assert.deepEqual(getApproval(), {
+    lines: [{ order_item_id: "item-1", warehouse_id: "warehouse-2", quantity: 10 }],
+  }));
+  assert.ok(await screen.findByText("Đã giữ đủ hàng cho đơn lịch sử."));
 });
 
-test("TC-046 báo số còn thiếu và khóa duyệt khi tổng tồn không đủ", async () => {
-  const getApproval = mockCoordinatorStock([6, 3]);
+test("TC-032 tổng tồn đủ qua hai kho vẫn khóa giữ hàng khi từng kho thiếu", async () => {
+  const getApproval = mockCoordinatorStock([6, 8]);
   render(<FulfillmentPage role="COORDINATOR" userId="coordinator-1" />);
-
-  assert.ok(
-    await screen.findByText(/nuoc-001 còn thiếu 1 chai trong phương án/i),
-  );
-  const approve = screen.getByRole("button", {
-    name: /duyệt & giữ hàng/i,
-  }) as HTMLButtonElement;
+  const selector = await screen.findByLabelText<HTMLSelectElement>("Kho giữ đủ hàng");
+  assert.deepEqual([...selector.options].map((option) => option.value), [""]);
+  const approve = screen.getByRole<HTMLButtonElement>("button", { name: "Giữ đủ hàng" });
   assert.equal(approve.disabled, true);
   fireEvent.click(approve);
   assert.equal(getApproval(), undefined);
 });
 
-test("TC-046 warehouse staff xử lý ASSIGNED → IN_PROGRESS → READY → ISSUED", async () => {
+test("TC-044 nhân viên kho soạn hàng đến READY", async () => {
   const taskUpdates: unknown[] = [];
   const allocation = {
     id: "allocation-1",
@@ -276,15 +243,10 @@ test("TC-046 warehouse staff xử lý ASSIGNED → IN_PROGRESS → READY → ISS
     if (url === "/api/fulfillment/tasks/task-1") {
       const payload = JSON.parse(String(init?.body)) as { action: string };
       taskUpdates.push(payload);
-      const status =
-        payload.action === "start"
-          ? "IN_PROGRESS"
-          : payload.action === "ready"
-            ? "READY"
-            : "ISSUED";
+      const status = payload.action === "start" ? "IN_PROGRESS" : "READY";
       return json({
         ...allocation,
-        status: status === "ISSUED" ? "ISSUED" : "HELD",
+        status: "HELD",
         task: { ...allocation.task, status },
       });
     }
@@ -301,15 +263,8 @@ test("TC-046 warehouse staff xử lý ASSIGNED → IN_PROGRESS → READY → ISS
   await waitFor(() =>
     assert.deepEqual(taskUpdates, [{ action: "start" }, { action: "ready" }]),
   );
-  fireEvent.click(screen.getByRole("button", { name: /xuất hàng/i }));
-  await waitFor(() =>
-    assert.deepEqual(taskUpdates, [
-      { action: "start" },
-      { action: "ready" },
-      { action: "issue" },
-    ]),
-  );
-  assert.ok(await screen.findByText(/đã xuất/i));
+  assert.ok(await screen.findByText("Sẵn sàng bàn giao cho đối tác."));
+  assert.equal(screen.queryByRole("button", { name: /xuất hàng/i }), null);
 });
 
 test("TC-046 warehouse staff không thể thao tác task được giao cho người khác", async () => {

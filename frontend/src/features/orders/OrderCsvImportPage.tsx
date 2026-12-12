@@ -10,10 +10,10 @@ import {
 } from "./orders-api";
 
 const SAMPLE_CSV_CONTENT = [
-  "order_code,recipient_name,delivery_address,product_code,quantity",
-  "dh001,Khach hang mau A,10 Le Loi Ha Noi,sp-keyboard-k2,10",
-  "dh001,Khach hang mau A,10 Le Loi Ha Noi,sp-mouse-mx3,5",
-  "dh002,Khach hang mau B,25 Tran Phu Ha Noi,sp-keyboard-k2,3",
+  "order_code,recipient_name,recipient_phone,delivery_address,product_code,quantity",
+  "dh001,Khach hang mau A,0901234567,10 Le Loi Ha Noi,sp-keyboard-k2,10",
+  "dh001,Khach hang mau A,0901234567,10 Le Loi Ha Noi,sp-mouse-mx3,5",
+  "dh002,Khach hang mau B,0912345678,25 Tran Phu Ha Noi,sp-keyboard-k2,3",
 ].join("\n");
 
 export function OrderCsvImportPage({
@@ -96,7 +96,7 @@ export function OrderCsvImportPage({
             className="secondary-button"
             onClick={downloadSampleCsv}
           >
-            ↓ Tải tệp CSV mẫu (5 cột)
+            ↓ Tải tệp CSV mẫu (6 cột)
           </button>
           <button
             type="button"
@@ -123,10 +123,13 @@ export function OrderCsvImportPage({
           <div className="ops-card__body">
             <div className="meta-grid">
               <div>
-                <strong>Cấu trúc 5 cột bắt buộc</strong>
+                <strong>Cấu trúc 6 cột khuyến nghị</strong>
                 <code>
-                  order_code,recipient_name,delivery_address,product_code,quantity
+                  order_code,recipient_name,recipient_phone,delivery_address,product_code,quantity
                 </code>
+                <span className="field-hint">
+                  File Sprint 2 gồm 5 cột, không có recipient_phone, vẫn được hỗ trợ.
+                </span>
               </div>
               <div>
                 <strong>Lưu ý mã dữ liệu</strong>

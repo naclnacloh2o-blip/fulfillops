@@ -10,7 +10,7 @@ export type TaskStatus =
   | "ISSUED"
   | "CANCELLED";
 export type TaskAction =
-  "assign" | "start" | "ready" | "report" | "resume" | "issue";
+  "assign" | "start" | "ready" | "report" | "resume";
 
 export interface FulfillmentItem {
   id: string;

@@ -16,6 +16,8 @@ test("TC-037 CSV: hiển thị import_batch_id và mở đúng danh sách đơn"
   let selectedBatch: string | undefined;
   globalThis.fetch = async () => new Response(JSON.stringify({ created_order_count: 2, created_item_count: 3, status: "DRAFT", import_batch_id: "11111111-1111-4111-8111-111111111111" }), { status: 201, headers: { "Content-Type": "application/json" } });
   render(<OrderCsvImportPage onNavigateOrders={(batchId) => { selectedBatch = batchId; }} />);
+  assert.ok(screen.getByText("order_code,recipient_name,recipient_phone,delivery_address,product_code,quantity"));
+  assert.ok(screen.getByText(/File Sprint 2 gồm 5 cột/i));
   const file = new File(["order_code,recipient_name,delivery_address,product_code,quantity"], "orders.csv", { type: "text/csv" });
   fireEvent.change(screen.getByLabelText(/chọn file csv/i), { target: { files: [file] } });
   fireEvent.click(screen.getByRole("button", { name: /nhập đơn nháp/i }));

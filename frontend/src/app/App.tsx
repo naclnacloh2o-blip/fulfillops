@@ -10,8 +10,9 @@ import { OrdersPage } from "../features/orders/OrdersPage";
 import { OrderCsvImportPage } from "../features/orders/OrderCsvImportPage";
 import { CatalogInventoryPage } from "../features/catalog/CatalogInventoryPage";
 import { FulfillmentPage } from "../features/fulfillment/FulfillmentPage";
-import { TransportPage } from "../features/transport/TransportPage";
-import { ControlPage } from "../features/control/ControlPage";
+import { CarrierHandoverPanel } from "../features/transport/CarrierHandoverPanel";
+import { ReconciliationPage } from "../features/reconciliation/ReconciliationPage";
+import { PartnerAdminPage } from "../features/admin/PartnerAdminPage";
 import { AdminPage } from "../features/admin/AdminPage";
 import { ApiError, request } from "../shared/api/client";
 import { StatusBadge, SupplyChainShowcase } from "../shared/ui/ops-ui";
@@ -34,6 +35,7 @@ const featureSets: Record<
       description: "Tạo, tra cứu và cập nhật quyền truy cập của nhân sự.",
       path: "/admin/users",
     },
+    { icon: "➜", title: "Đối tác vận chuyển", description: "Quản lý danh mục đối tác nội bộ.", path: "/admin/carriers" },
   ],
   COORDINATOR: [
     {
@@ -63,19 +65,19 @@ const featureSets: Record<
     {
       icon: "⇄",
       title: "Phân bổ & xử lý kho",
-      description: "Chia kho giữ hàng, phân công nhân sự và giám sát xuất kho.",
+      description: "Giữ hàng, phân công nhân sự và theo dõi soạn hàng.",
       path: "/fulfillment",
     },
     {
       icon: "➜",
-      title: "Điều phối vận chuyển",
-      description: "Lập chuyến giao và theo dõi kết quả giao hàng.",
+      title: "Vận đơn và bàn giao",
+      description: "Lập vận đơn, bàn giao và ghi kết quả giao.",
       path: "/transport",
     },
     {
       icon: "◉",
-      title: "Trung tâm điều hành",
-      description: "Theo dõi cảnh báo, ngoại lệ giao hàng và chỉ số vận hành.",
+      title: "Đối soát giao hàng",
+      description: "Theo dõi giao thiếu, hàng hoàn và giao bổ sung.",
       path: "/control",
     },
   ],
@@ -101,7 +103,7 @@ const featureSets: Record<
     {
       icon: "⇄",
       title: "Nhiệm vụ kho",
-      description: "Thực hiện soạn hàng, ghi nhận sai lệch và xác nhận xuất kho.",
+      description: "Soạn hàng, ghi sai lệch và xác nhận sẵn sàng bàn giao.",
       path: "/fulfillment",
     },
     {
@@ -111,20 +113,7 @@ const featureSets: Record<
       path: "/control",
     },
   ],
-  DRIVER: [
-    {
-      icon: "▤",
-      title: "Đơn hàng",
-      description: "Xem danh mục mặt hàng và số lượng trên từng đơn giao.",
-      path: "/orders",
-    },
-    {
-      icon: "➜",
-      title: "Chuyến giao của tôi",
-      description: "Nhận lộ trình chuyến giao và cập nhật kết quả giao thực tế.",
-      path: "/transport",
-    },
-  ],
+  DRIVER: [],
 };
 
 function followLink(
@@ -205,11 +194,11 @@ function Login({
           </span>
           <h1>
             Điều phối xuyên suốt từ{" "}
-            <em>kho xuất hàng đến chuyến giao</em>
+            <em>kho xuất hàng đến người nhận</em>
           </h1>
           <p>
             Theo dõi tồn khả dụng, phân kho xử lý đơn và đối soát kết quả
-            của từng chuyến giao.
+            của từng vận đơn.
           </p>
           <SupplyChainShowcase variant="login" />
           <div className="story-features">
@@ -217,7 +206,7 @@ function Login({
               01 · KHO HÀNG <b>Giữ tồn & xuất lô</b>
             </span>
             <span>
-              02 · CHUYẾN GIAO <b>Lập chuyến & giao hàng</b>
+              02 · VẬN ĐƠN <b>Lập vận đơn và bàn giao</b>
             </span>
             <span>
               03 · KẾT QUẢ <b>Giao hàng & đối soát</b>
@@ -512,7 +501,7 @@ function Workspace({
               <section className="welcome-banner">
                 <div>
                   <span className="banner-tag">CHUỖI CUNG ỨNG KHÉP KÍN</span>
-                  <h2>Điều phối đơn, kho và chuyến giao</h2>
+                  <h2>Điều phối đơn hàng, kho và vận đơn</h2>
                   <p>
                     Theo dõi lô hàng từ lúc phân bổ tồn, xuất kho đến khi tài xế
                     cập nhật kết quả giao.
@@ -591,9 +580,11 @@ function Workspace({
               userId={session.user.id}
             />
           ) : path === "/transport" && currentFeature ? (
-            <TransportPage role={session.user.role} />
+            <CarrierHandoverPanel />
           ) : path === "/control" && currentFeature ? (
-            <ControlPage role={session.user.role} />
+            <ReconciliationPage role={session.user.role} />
+          ) : path === "/admin/carriers" && currentFeature ? (
+            <PartnerAdminPage />
           ) : path === "/admin/users" && currentFeature ? (
             <AdminPage />
           ) : (

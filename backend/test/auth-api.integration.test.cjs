@@ -136,7 +136,7 @@ test(
 );
 
 test(
-  "TC-003 TC-005: sessions are independent and all demo roles authenticate",
+  "TC-003 TC-005: sessions are independent and the historical driver role is rejected",
   { skip: !baseUrl },
   async () => {
     const first = await login();
@@ -166,6 +166,8 @@ test(
     const warehouse = await login("warehouse01");
     const driver = await login("driver01");
     assert.equal(warehouse.body.user.role, "WAREHOUSE_STAFF");
-    assert.equal(driver.body.user.role, "DRIVER");
+    assert.equal(driver.response.status, 401);
+    assert.equal(driver.body.code, "INVALID_CREDENTIALS");
+    assert.deepEqual(driver.setCookies, []);
   },
 );

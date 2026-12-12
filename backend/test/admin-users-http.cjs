@@ -5,7 +5,7 @@ const { after, before, test } = require("node:test");
 const { join } = require("node:path");
 const { setup } = require("./fulfillment-fixture.cjs");
 
-const { fixture, login, get, post, patch, send, rows } = setup(after);
+const { login, get, post, patch, request, send, rows } = setup(after);
 const pass = `QA-${randomUUID()}!`;
 const username = () => `qa-${randomUUID().slice(0, 12)}`;
 const firstName = username();
@@ -75,7 +75,10 @@ test("TC-001/003: Admin can restore its session and log out only the current dev
 });
 
 test("TC-006: warehouse staff can read products but price is omitted from list and detail", async () => {
-  const { co, product } = await fixture([10]);
+  const co = await login("coordinator01");
+  const product = await post("/products", co, {
+    product_code: username(), name: "Hàng thử phạm vi", unit: "cai", current_unit_price_vnd: "1000",
+  });
   const staff = await login("warehouse01");
   const detail = await get(`/products/${product.id}`, staff);
   const filtered = await get(`/products?q=${product.product_code}`, staff);
@@ -109,13 +112,22 @@ test("TC-010: password reset, role change and disable each revoke every prior se
 test("TC-011: staff with open work can be disabled and must hand off before changing role", async () => {
   const staff = await create("WAREHOUSE_STAFF");
   const replacement = await create("WAREHOUSE_STAFF");
-  const { co, warehouses, order, line, approve } = await fixture([10]);
-  const warehouse = warehouses[0];
+  const co = await login("coordinator01");
+  const code = username();
+  const warehouse = await post("/warehouses", co, { warehouse_code: code, name: "Kho thử quyền", address: "Địa chỉ thử" });
+  const product = await post("/products", co, { product_code: code, name: "Hàng thử quyền", unit: "cai", current_unit_price_vnd: "1000" });
+  await request(`/warehouses/${warehouse.id}/inventory/${product.id}`, 200, {
+    method: "PUT", session: co, body: { quantity: 10, reason: "Tồn thử nghiệm" },
+  });
   for (const user of [staff, replacement]) {
     await patch(`/fulfillment/staff/${user.id}`, co, { warehouse_id: warehouse.id });
   }
-  const saved = await order(4);
-  const { items: [allocation] } = await approve(saved, [line(saved, warehouse, 4)]);
+  const saved = await post("/orders", co, {
+    order_code: code, recipient_name: "Người nhận thử", recipient_phone: "0900000104",
+    delivery_address: "Địa chỉ thử", items: [{ product_id: product.id, quantity: 4 }],
+  });
+  await post(`/orders/${saved.id}/confirm`, co, { warehouse_id: warehouse.id }, 200);
+  const { items: [allocation] } = await get(`/fulfillment?order_id=${saved.id}`, co);
   const path = `/fulfillment/tasks/${allocation.task.id}`;
   await patch(path, co, { action: "assign", assignee_id: staff.id });
   const existing = await get(account(staff.id), admin);

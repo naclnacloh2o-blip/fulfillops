@@ -1,0 +1,413 @@
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { after, test } = require("node:test");
+const { setup } = require("./fulfillment-fixture.cjs");
+
+const { login, send, get, post, rows, stock } = setup(after);
+
+async function makeHandedOverLot({ quantity, onHandAfterHandover }) {
+  const coordinator = await login("coordinator01");
+  const staff = await login("warehouse01");
+  const suffix = randomUUID().slice(0, 8);
+  const ids = Object.fromEntries(
+    ["product", "warehouse", "inventory", "order", "orderItem", "allocation", "allocationItem", "task", "carrier", "shipment"].map(
+      (name) => [name, randomUUID()],
+    ),
+  );
+  await rows(
+    `INSERT INTO products(id,product_code,name,unit,current_unit_price_vnd,active,updated_at)
+     VALUES($1,$2,'Sản phẩm đối soát','cai',1000,true,now())`,
+    [ids.product, `rc-${suffix}`],
+  );
+  await rows(
+    `INSERT INTO warehouses(id,warehouse_code,name,address,active,updated_at)
+     VALUES($1,$2,'Kho đối soát','Địa chỉ thử',true,now())`,
+    [ids.warehouse, `wh-${suffix}`],
+  );
+  await rows(
+    `UPDATE users SET warehouse_id=$1 WHERE id=$2`,
+    [ids.warehouse, staff.id],
+  );
+  await rows(
+    `INSERT INTO inventories(id,warehouse_id,product_id,quantity,reserved_quantity,version,updated_at)
+     VALUES($1,$2,$3,$4,0,1,now())`,
+    [ids.inventory, ids.warehouse, ids.product, onHandAfterHandover],
+  );
+  await rows(
+    `INSERT INTO orders(id,order_code,recipient_name,delivery_address,status,item_type_count,order_total_vnd,version,created_by,confirmed_by,confirmed_at,updated_at)
+     VALUES($1,$2,'Khách thử','Địa chỉ khách','CONFIRMED',1,$3,1,$4,$4,now(),now())`,
+    [ids.order, `dh-${suffix}`, String(quantity * 1000), coordinator.id],
+  );
+  await rows(
+    `INSERT INTO order_items(id,order_id,product_id,quantity,product_code_snapshot,product_name_snapshot,unit_snapshot,unit_price_vnd_snapshot,updated_at)
+     VALUES($1,$2,$3,$4,$5,'Sản phẩm đối soát','cai',1000,now())`,
+    [ids.orderItem, ids.order, ids.product, quantity, `rc-${suffix}`],
+  );
+  await rows(
+    `INSERT INTO allocations(id,order_id,warehouse_id,generation,status,approved_by,issued_at,updated_at)
+     VALUES($1,$2,$3,1,'ISSUED',$4,now(),now())`,
+    [ids.allocation, ids.order, ids.warehouse, coordinator.id],
+  );
+  await rows(
+    `INSERT INTO allocation_items(id,allocation_id,order_item_id,quantity)
+     VALUES($1,$2,$3,$4)`,
+    [ids.allocationItem, ids.allocation, ids.orderItem, quantity],
+  );
+  await rows(
+    `INSERT INTO warehouse_tasks(id,allocation_id,status,assignee_id,ready_at,issued_at,updated_at)
+     VALUES($1,$2,'ISSUED',$3,now(),now(),now())`,
+    [ids.task, ids.allocation, staff.id],
+  );
+  await rows(
+    `INSERT INTO carriers(id,code,name,active,updated_at) VALUES($1,$2,'Đối tác thử',true,now())`,
+    [ids.carrier, `DT_${suffix.toUpperCase()}`],
+  );
+  await rows(
+    `INSERT INTO carrier_shipments(id,tracking_code,allocation_id,carrier_id,status,handover_due_at,handed_over_at,updated_at)
+     VALUES($1,$2,$3,$4,'HANDED_OVER',now(),now(),now())`,
+    [ids.shipment, `DEMO-${suffix.toUpperCase()}`, ids.allocation, ids.carrier],
+  );
+  return { coordinator, staff, ids, quantity };
+}
+
+async function recordResult(context, delivered, session = context.coordinator) {
+  return send(`/reconciliation/shipments/${context.ids.shipment}/results`, {
+    method: "POST",
+    session,
+    headers: { "Idempotency-Key": `result-${randomUUID()}` },
+    body: {
+      lines: [
+        {
+          allocation_item_id: context.ids.allocationItem,
+          delivered_quantity: delivered,
+          ...(delivered < context.quantity ? { reason: "Khách chưa nhận đủ" } : {}),
+        },
+      ],
+    },
+  });
+}
+
+async function addHandedOverSupplement(context) {
+  const ids = {
+    allocation: randomUUID(),
+    allocationItem: randomUUID(),
+    task: randomUUID(),
+    shipment: randomUUID(),
+  };
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase();
+  await rows(
+    `INSERT INTO allocations(id,order_id,warehouse_id,generation,status,approved_by,origin_allocation_id,issued_at,updated_at)
+     VALUES($1,$2,$3,2,'ISSUED',$4,$5,now(),now())`,
+    [
+      ids.allocation,
+      context.ids.order,
+      context.ids.warehouse,
+      context.coordinator.id,
+      context.ids.allocation,
+    ],
+  );
+  await rows(
+    `INSERT INTO allocation_items(id,allocation_id,order_item_id,quantity)
+     VALUES($1,$2,$3,$4)`,
+    [ids.allocationItem, ids.allocation, context.ids.orderItem, context.quantity],
+  );
+  await rows(
+    `INSERT INTO warehouse_tasks(id,allocation_id,status,assignee_id,ready_at,issued_at,updated_at)
+     VALUES($1,$2,'ISSUED',$3,now(),now(),now())`,
+    [ids.task, ids.allocation, context.staff.id],
+  );
+  await rows(
+    `INSERT INTO carrier_shipments(id,tracking_code,allocation_id,carrier_id,status,handover_due_at,handed_over_at,updated_at)
+     VALUES($1,$2,$3,$4,'HANDED_OVER',now(),now(),now())`,
+    [ids.shipment, `DEMO-${suffix}`, ids.allocation, context.ids.carrier],
+  );
+  return { ...context, ids: { ...context.ids, ...ids } };
+}
+
+async function recordReturn(context, attemptId, key, line) {
+  return send("/reconciliation/returns", {
+    method: "POST",
+    session: context.staff,
+    headers: { "Idempotency-Key": key },
+    body: {
+      delivery_attempt_id: attemptId,
+      lines: [{ allocation_item_id: context.ids.allocationItem, ...line }],
+    },
+  });
+}
+
+test("TC-053/056/057: result is role-scoped and concurrent supplement stays below the per-line ceiling", async () => {
+  const context = await makeHandedOverLot({ quantity: 4, onHandAfterHandover: 16 });
+  const forbidden = await recordResult(context, 2, context.staff);
+  assert.equal(forbidden.status, 403);
+  assert.equal((await get("/reconciliation/returns/eligible", context.coordinator, 403)).code, "FORBIDDEN");
+
+  const result = await recordResult(context, 2);
+  assert.equal(result.status, 201);
+  assert.equal(result.data.outcome, "PARTIAL");
+  const duplicate = await recordResult(context, 2);
+  assert.equal(duplicate.status, 409);
+  assert.equal(duplicate.data.code, "DELIVERY_RESULT_EXISTS");
+
+  const early = await send(
+    `/reconciliation/orders/${context.ids.order}/supplements`,
+    {
+      method: "POST",
+      session: context.coordinator,
+      body: {
+        warehouse_id: context.ids.warehouse,
+        lines: [{ order_item_id: context.ids.orderItem, quantity: 2 }],
+        reason: "Chưa nhận hoàn nhưng thử giao bù",
+      },
+    },
+  );
+  assert.equal(early.status, 409);
+  assert.equal(early.data.code, "SUPPLEMENT_ORIGIN_RECONCILIATION_PENDING");
+  const reconciled = await recordReturn(
+    context,
+    result.data.delivery_attempt_id,
+    `return-${randomUUID()}`,
+    {
+      eligible_quantity: 0,
+      damaged_quantity: 2,
+      damage_reason: "Hư hỏng khi hoàn",
+    },
+  );
+  assert.equal(reconciled.status, 201);
+
+  const foreignWarehouse = randomUUID();
+  await rows(
+    `INSERT INTO warehouses(id,warehouse_code,name,address,active,updated_at)
+     VALUES($1,$2,'Kho ngoài','Địa chỉ ngoài',true,now())`,
+    [foreignWarehouse, `foreign-${randomUUID().slice(0, 8)}`],
+  );
+  const foreign = await send(
+    `/reconciliation/orders/${context.ids.order}/supplements`,
+    {
+      method: "POST",
+      session: context.coordinator,
+      body: {
+        warehouse_id: foreignWarehouse,
+        lines: [{ order_item_id: context.ids.orderItem, quantity: 2 }],
+        reason: "Thử chuyển sang kho khác",
+      },
+    },
+  );
+  assert.equal(foreign.status, 409);
+  assert.equal(foreign.data.code, "SUPPLEMENT_WAREHOUSE_MISMATCH");
+
+  const payload = {
+    warehouse_id: context.ids.warehouse,
+    lines: [{ order_item_id: context.ids.orderItem, quantity: 2 }],
+    reason: "Khách yêu cầu giao bù",
+  };
+  const attempts = await Promise.all([
+    send(`/reconciliation/orders/${context.ids.order}/supplements`, {
+      method: "POST",
+      session: context.coordinator,
+      body: payload,
+    }),
+    send(`/reconciliation/orders/${context.ids.order}/supplements`, {
+      method: "POST",
+      session: context.coordinator,
+      body: payload,
+    }),
+  ]);
+  assert.equal(attempts.filter((entry) => entry.status === 201).length, 1);
+  assert.equal(attempts.filter((entry) => entry.status === 409).length, 1);
+  const progress = await get(`/reconciliation/orders/${context.ids.order}`, context.coordinator);
+  assert.equal(progress.items[0].missing_quantity, 2);
+  assert.equal(progress.items[0].supplemental_in_process_quantity, 2);
+  assert.equal(progress.items[0].supplemental_available_quantity, 0);
+});
+
+test("TC-054/058/059: damaged return does not increase stock and physically reconciled failure can close short", async () => {
+  const context = await makeHandedOverLot({ quantity: 2, onHandAfterHandover: 8 });
+  const result = await recordResult(context, 0);
+  assert.equal(result.status, 201);
+  assert.equal(result.data.outcome, "FAILED");
+  const before = await stock(context.ids.warehouse, context.ids.product);
+  assert.equal(before.quantity, 8);
+
+  const receipt = await send("/reconciliation/returns", {
+    method: "POST",
+    session: context.staff,
+    headers: { "Idempotency-Key": `return-${randomUUID()}` },
+    body: {
+      delivery_attempt_id: result.data.delivery_attempt_id,
+      lines: [
+        {
+          allocation_item_id: context.ids.allocationItem,
+          eligible_quantity: 0,
+          damaged_quantity: 2,
+          damage_reason: "Vỡ hoàn toàn",
+        },
+      ],
+    },
+  });
+  assert.equal(receipt.status, 201);
+  assert.equal((await stock(context.ids.warehouse, context.ids.product)).quantity, 8);
+
+  const noLotOrder = randomUUID();
+  const noLotItem = randomUUID();
+  const suffix = randomUUID().slice(0, 8);
+  await rows(
+    `INSERT INTO orders(id,order_code,recipient_name,delivery_address,status,item_type_count,order_total_vnd,version,created_by,confirmed_by,confirmed_at,updated_at)
+     VALUES($1,$2,'Khách chưa giao','Địa chỉ khách','CONFIRMED',1,1000,1,$3,$3,now(),now())`,
+    [noLotOrder, `empty-${suffix}`, context.coordinator.id],
+  );
+  await rows(
+    `INSERT INTO order_items(id,order_id,product_id,quantity,product_code_snapshot,product_name_snapshot,unit_snapshot,unit_price_vnd_snapshot,updated_at)
+     VALUES($1,$2,$3,1,$4,'Sản phẩm đối soát','cai',1000,now())`,
+    [noLotItem, noLotOrder, context.ids.product, `rc-${suffix}`],
+  );
+  const noEvidence = await send(
+    `/reconciliation/orders/${noLotOrder}/close-short`,
+    {
+      method: "POST",
+      session: context.coordinator,
+      body: { reason: "Không có kết quả giao" },
+    },
+  );
+  assert.equal(noEvidence.status, 409);
+  assert.equal(noEvidence.data.code, "CLOSE_SHORT_BLOCKED");
+
+  await rows("UPDATE warehouse_tasks SET status='BLOCKED' WHERE id=$1", [
+    context.ids.task,
+  ]);
+  const openTask = await send(
+    `/reconciliation/orders/${context.ids.order}/close-short`,
+    {
+      method: "POST",
+      session: context.coordinator,
+      body: { reason: "Tác vụ vẫn đang lỗi" },
+    },
+  );
+  assert.equal(openTask.status, 409);
+  assert.equal(openTask.data.code, "CLOSE_SHORT_BLOCKED");
+  await rows("UPDATE warehouse_tasks SET status='ISSUED' WHERE id=$1", [
+    context.ids.task,
+  ]);
+
+  const closed = await post(
+    `/reconciliation/orders/${context.ids.order}/close-short`,
+    context.coordinator,
+    { reason: "Khách không nhận giao lại" },
+  );
+  assert.equal(closed.fulfillment_outcome, "CLOSED_SHORT");
+  assert.ok(closed.closed_short_at);
+  assert.equal(
+    (await rows("SELECT action FROM audit_logs WHERE entity_id=$1", [context.ids.order])).some(
+      (row) => row.action === "ORDER_CLOSED_SHORT",
+    ),
+    true,
+  );
+});
+
+test("TC-054/055: origin return stays open after supplemental delivery and remains idempotent under concurrent over-return", async () => {
+  const origin = await makeHandedOverLot({ quantity: 4, onHandAfterHandover: 12 });
+  const failed = await recordResult(origin, 0);
+  assert.equal(failed.status, 201);
+
+  const supplement = await addHandedOverSupplement(origin);
+  const delivered = await recordResult(supplement, 4);
+  assert.equal(delivered.status, 201);
+  assert.equal(delivered.data.outcome, "DELIVERED");
+  const progress = await get(
+    `/reconciliation/orders/${origin.ids.order}`,
+    origin.coordinator,
+  );
+  assert.equal(progress.fulfillment_outcome, "DELIVERED");
+  assert.ok(
+    (await get("/reconciliation/returns/eligible", origin.staff)).items.some(
+      (item) => item.delivery_attempt_id === failed.data.delivery_attempt_id,
+    ),
+  );
+
+  const otherWarehouse = randomUUID();
+  await rows(
+    `INSERT INTO warehouses(id,warehouse_code,name,address,active,updated_at)
+     VALUES($1,$2,'Kho khác','Địa chỉ khác',true,now())`,
+    [otherWarehouse, `other-${randomUUID().slice(0, 8)}`],
+  );
+  await rows("UPDATE users SET warehouse_id=$1 WHERE id=$2", [
+    otherWarehouse,
+    origin.staff.id,
+  ]);
+  const wrongWarehouse = await recordReturn(
+    origin,
+    failed.data.delivery_attempt_id,
+    `wrong-${randomUUID()}`,
+    { eligible_quantity: 1, damaged_quantity: 0 },
+  );
+  assert.equal(wrongWarehouse.status, 403);
+  assert.equal(wrongWarehouse.data.code, "RETURN_WAREHOUSE_MISMATCH");
+  await rows("UPDATE users SET warehouse_id=$1 WHERE id=$2", [
+    origin.ids.warehouse,
+    origin.staff.id,
+  ]);
+
+  const goodKey = `return-${randomUUID()}`;
+  const goodPayload = { eligible_quantity: 1, damaged_quantity: 0 };
+  const good = await recordReturn(
+    origin,
+    failed.data.delivery_attempt_id,
+    goodKey,
+    goodPayload,
+  );
+  assert.equal(good.status, 201);
+  const replay = await recordReturn(
+    origin,
+    failed.data.delivery_attempt_id,
+    goodKey,
+    goodPayload,
+  );
+  assert.equal(replay.status, 201);
+  assert.equal(replay.data.return_receipt_id, good.data.return_receipt_id);
+
+  const damaged = await recordReturn(
+    origin,
+    failed.data.delivery_attempt_id,
+    `return-${randomUUID()}`,
+    {
+      eligible_quantity: 0,
+      damaged_quantity: 1,
+      damage_reason: "Móp vỡ khi hoàn",
+    },
+  );
+  assert.equal(damaged.status, 201);
+  assert.equal((await stock(origin.ids.warehouse, origin.ids.product)).quantity, 13);
+
+  const racePayload = {
+    eligible_quantity: 0,
+    damaged_quantity: 2,
+    damage_reason: "Không còn sử dụng được",
+  };
+  const raced = await Promise.all([
+    recordReturn(
+      origin,
+      failed.data.delivery_attempt_id,
+      `return-${randomUUID()}`,
+      racePayload,
+    ),
+    recordReturn(
+      origin,
+      failed.data.delivery_attempt_id,
+      `return-${randomUUID()}`,
+      racePayload,
+    ),
+  ]);
+  assert.equal(raced.filter((entry) => entry.status === 201).length, 1);
+  assert.equal(raced.filter((entry) => entry.status === 409).length, 1);
+  assert.equal(
+    raced.find((entry) => entry.status === 409)?.data.code,
+    "RETURN_EXCEEDS_OUTSTANDING",
+  );
+  assert.equal((await stock(origin.ids.warehouse, origin.ids.product)).quantity, 13);
+  assert.equal(
+    (await get("/reconciliation/returns/eligible", origin.staff)).items.some(
+      (item) => item.delivery_attempt_id === failed.data.delivery_attempt_id,
+    ),
+    false,
+  );
+});

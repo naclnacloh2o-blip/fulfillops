@@ -33,7 +33,7 @@ export class AuthService {
       password,
       user?.passwordHash ?? DUMMY_PASSWORD_HASH,
     );
-    if (!user || !passwordMatches || !user.active) {
+    if (!user || !passwordMatches || !user.active || user.role === "DRIVER") {
       throw apiError(
         401,
         "INVALID_CREDENTIALS",
@@ -103,7 +103,8 @@ export class AuthService {
       !session ||
       session.revokedAt !== null ||
       session.expiresAt.getTime() <= Date.now() ||
-      !session.user.active
+      !session.user.active ||
+      session.user.role === "DRIVER"
     ) {
       throw apiError(
         401,

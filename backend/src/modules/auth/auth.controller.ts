@@ -10,7 +10,7 @@ import {
 } from "@nestjs/common";
 import type { IncomingMessage } from "node:http";
 import { apiError } from "./api-error";
-import { Authorized, Public } from "./auth.decorators";
+import { Authenticated, Public } from "./auth.decorators";
 import { AuthSecurityService } from "./auth-security.service";
 import { AuthService } from "./auth.service";
 import { AuthRequest, AuthResponse, CookieResponse } from "./auth.types";
@@ -91,7 +91,7 @@ export class AuthController {
   }
 
   @Get("me")
-  @Authorized("COORDINATOR", "WAREHOUSE_STAFF", "DRIVER")
+  @Authenticated()
   @Header("Cache-Control", "no-store")
   me(
     @Req() request: AuthRequest,
@@ -107,7 +107,7 @@ export class AuthController {
   }
 
   @Post("logout")
-  @Authorized("COORDINATOR", "WAREHOUSE_STAFF", "DRIVER")
+  @Authenticated()
   @HttpCode(204)
   @Header("Cache-Control", "no-store")
   async logout(

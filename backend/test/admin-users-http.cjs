@@ -64,6 +64,16 @@ test("TC-008: bootstrap is idempotent, account operations are Admin-only and aud
     ["ADMIN_USER_CREATED", "ADMIN_USER_UPDATED"]);
 });
 
+test("TC-001/003: Admin can restore its session and log out only the current device", async () => {
+  const second = await login(firstName, pass);
+  const before = await get("/auth/me", admin);
+  assert.equal(before.user.role, "ADMIN");
+  assert.equal((await get("/auth/me", admin)).session_expires_at, before.session_expires_at);
+  assert.equal((await send("/auth/logout", { method: "POST", session: second })).status, 204);
+  await get("/auth/me", second, 401);
+  assert.equal((await get("/auth/me", admin)).user.id, admin.id);
+});
+
 test("TC-006: warehouse staff can read products but price is omitted from list and detail", async () => {
   const { co, product } = await fixture([10]);
   const staff = await login("warehouse01");

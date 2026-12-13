@@ -4,6 +4,22 @@
 - **Trạng thái áp dụng:** Bản đặc tả chuẩn hóa hiện hành (Mục tiêu hoàn thiện **Sprint 3** của lộ trình 03 Sprint)
 - **Phạm vi:** 06 cụm nghiệp vụ · 14 Feature (`FEAT-01` .. `FEAT-14`) · 25 Use Case (`UC-01` .. `UC-25`) · 78 Tiêu chí nghiệm thu (`AC-01.1` .. `AC-25.3`)
 - **Tài liệu nền tảng:** [01-business-requirements.md](01-business-requirements.md), [03-non-functional-requirements.md](03-non-functional-requirements.md)
+- **Mốc đặc tả đã lưu:** `762c6cc`; baseline hành vi Sprint 2: `535777a`.
+- **Cách đọc trạng thái:** `AC` là điều kiện nghiệm thu mục tiêu. Trạng thái mã nguồn và kết quả chạy được quản lý riêng trong `05-traceability-matrix.md` và báo cáo `ket-qua-kiem-thu-tich-hop.md`.
+
+---
+
+## 0. Quyết định nghiệp vụ có ảnh hưởng tới AC
+
+| Quyết định | Use Case | Tình huống | AC chịu ảnh hưởng | Trạng thái áp dụng |
+| :--- | :--- | :--- | :--- | :--- |
+| `QD-01` | `UC-14` | Mốc khóa sửa số điện thoại và địa chỉ sau xác nhận. | `AC-14.3` | Chờ TV1 duyệt phương án khóa từ khi tạo vận đơn đầu tiên. |
+| `QD-02` | `UC-15` | Cách chọn kho khi nhiều kho đủ hàng. | `AC-15.2`, `AC-15.3` | Đã chốt: điều phối viên tự chọn, không tính khoảng cách. |
+| `QD-03` | `UC-16` | Cách hủy lô bổ sung chưa bàn giao khi khách dừng nhận. | `AC-16.4`, `AC-24.2` | Đã chốt: hủy riêng lô, nhả tồn giữ đúng một lần. |
+| `QD-04` | `UC-24` | Nguồn kho của lô bổ sung và quan hệ với phiếu nhận hoàn. | `AC-24.2`, `AC-24.3` | Đã chốt: dùng kho gốc sau khi nhận đủ phần chưa giao của lần trước. |
+| `QD-05` | `UC-25` | Dữ liệu chứng minh hàng ngoài kho không thể thu hồi. | `AC-25.1`, `AC-25.2`, `AC-25.3` | Đã chốt: khai báo theo lô/dòng, số lượng, lý do và mã hoặc liên kết chứng cứ. |
+
+Nguồn quyết định dùng chung là [mục Quy tắc xử lý đơn hàng](README.md#quy-tắc-xử-lý-đơn-hàng). Kết quả kiểm thử vẫn phải ghi đúng phiên bản thực tế. Việc một quyết định đã chốt không đồng nghĩa mã nguồn đã triển khai hoặc ca thử đã đạt.
 
 ---
 
@@ -25,7 +41,7 @@
 | **3** | `FEAT-06` — Tiếp nhận đơn hàng | `UC-12` — Nhập đơn hàng từ CSV | `COORDINATOR` |
 | **3** | `FEAT-07` — Quản lý vòng đời đơn hàng | `UC-13` — Tra cứu và theo dõi đơn hàng | `COORDINATOR`, `WAREHOUSE_STAFF` |
 | **3** | `FEAT-07` — Quản lý vòng đời đơn hàng | `UC-14` — Quản lý vòng đời đơn hàng | `COORDINATOR` |
-| **3** | `FEAT-08` — Đánh giá khả năng đáp ứng | `UC-15` — Đánh giá và đề xuất kho đáp ứng đơn hàng | `COORDINATOR` |
+| **3** | `FEAT-08` — Đánh giá khả năng đáp ứng | `UC-15` — Kiểm tra kho đủ hàng cho đơn | `COORDINATOR` |
 | **4** | `FEAT-09` — Phân bổ và giữ tồn | `UC-16` — Phân bổ đơn hàng và giữ tồn | `COORDINATOR` |
 | **4** | `FEAT-10` — Quản lý nhân sự và tác vụ kho | `UC-17` — Quản lý nhân sự theo kho | `COORDINATOR` |
 | **4** | `FEAT-10` — Quản lý nhân sự và tác vụ kho | `UC-18` — Điều phối nhiệm vụ kho | `COORDINATOR` |
@@ -416,8 +432,8 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **Điều kiện trước:** Đơn hàng đã tồn tại trong hệ thống; người dùng đăng nhập với vai trò `COORDINATOR`.
 - **Luồng chính:**
   1. **Cập nhật trước xác nhận (`DRAFT`):** `COORDINATOR` chỉnh sửa thông tin người nhận, số điện thoại, địa chỉ, hạn giao dự kiến, danh sách sản phẩm (`active`), số lượng và đơn giá; hệ thống tính lại tổng tiền, cập nhật snapshot và ghi `AuditLog` (chưa giữ tồn).
-  2. **Xác nhận đơn hàng (`DRAFT → CONFIRMED`):** `COORDINATOR` kiểm tra phương án một kho đáp ứng đủ 100% đơn (từ đề xuất của `UC-15`) và quyết định xác nhận. Hệ thống thực hiện **trong cùng một giao dịch nguyên tử với `UC-16`**: kiểm tra lại tồn khả dụng tại kho được chọn, chuyển đơn sang `CONFIRMED`, khóa cứng snapshot dòng hàng, tạo `Allocation`, giữ đủ tồn (`reserved_quantity` tăng, ghi `RESERVE`), tạo `WarehouseTask` và ghi `AuditLog`.
-  3. **Cập nhật sau xác nhận (`CONFIRMED`):** Hệ thống khóa không cho sửa sản phẩm, số lượng và đơn giá; chỉ cho phép `COORDINATOR` cập nhật số điện thoại, địa chỉ nhận hàng trong giới hạn trước mốc cam kết vận chuyển và theo dõi hạn giao phù hợp, kèm `AuditLog` *(mốc cam kết đang được đề xuất chờ Trưởng nhóm xác nhận chính thức: trước khi vận đơn đầu tiên của đơn được tạo thành công tại `UC-20`)*.
+  2. **Xác nhận đơn hàng (`DRAFT → CONFIRMED`):** `COORDINATOR` kiểm tra phương án một kho đáp ứng đủ 100% đơn (từ danh sách tại `UC-15`) và quyết định xác nhận. Hệ thống thực hiện **trong cùng một giao dịch nguyên tử với `UC-16`**: kiểm tra lại tồn khả dụng tại kho được chọn, chuyển đơn sang `CONFIRMED`, khóa cứng snapshot dòng hàng, tạo `Allocation`, giữ đủ tồn (`reserved_quantity` tăng, ghi `RESERVE`), tạo `WarehouseTask` và ghi `AuditLog`.
+  3. **Cập nhật sau xác nhận (`CONFIRMED`).** Bản hiện hành khóa sửa đơn. Đề xuất QD-01 chỉ mở sửa điện thoại và địa chỉ trước khi lập vận đơn đầu tiên, có ghi nhật ký. Đề xuất này chưa được duyệt.
   4. **Hủy đơn hàng (`→ CANCELLED`):** Khi chưa có bất kỳ lô hàng nào của đơn được bàn giao thành công (`HANDED_OVER`), `COORDINATOR` nhập lý do hủy đơn; hệ thống thực hiện đồng bộ việc chuyển đơn sang `CANCELLED`, hủy toàn bộ nhiệm vụ kho, phân bổ và vận đơn chưa bàn giao liên quan, giải phóng lượng tồn đang giữ (`reserved_quantity` giảm, ghi `RELEASE`, **không cộng thêm `quantity` thực tế**) và ghi `AuditLog`.
 - **Luồng thay thế và ngoại lệ:**
   - *Kho được chọn không đáp ứng đủ 100% hoặc xảy ra lỗi khi xác nhận:* Toàn bộ thao tác hủy bỏ, đơn hàng giữ nguyên trạng thái `DRAFT`, không tồn tại đơn `CONFIRMED` chưa giữ đủ tồn.
@@ -428,7 +444,7 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **AC liên quan:**
   - `AC-14.1`: Khi đơn ở trạng thái `DRAFT`, `COORDINATOR` sửa được thông tin đơn, sản phẩm, số lượng và đơn giá mà chưa làm phát sinh giữ tồn kho.
   - `AC-14.2`: Khi xác nhận đơn hàng, hệ thống bắt buộc kiểm tra và thực hiện đồng thời cùng `UC-16` việc chuyển đơn sang `CONFIRMED`, giữ đủ 100% tồn tại một kho, tạo `Allocation`, tạo `WarehouseTask`, ghi `RESERVE` và `AuditLog`; nếu bất kỳ bước nào lỗi thì hủy bỏ toàn bộ về `DRAFT`.
-  - `AC-14.3`: Sau khi đơn đã `CONFIRMED`, hệ thống chặn sửa sản phẩm, số lượng và đơn giá để bảo toàn snapshot; chỉ cho phép sửa số điện thoại và địa chỉ nhận hàng khi chưa qua mốc cam kết vận chuyển kèm `AuditLog`, và chặn sửa trực tiếp sau mốc cam kết *(ghi chú: mốc cụ thể "trước khi tạo vận đơn đầu tiên tại `UC-20`" đang ở trạng thái đề xuất chờ Trưởng nhóm chốt chính thức)*.
+  - `AC-14.3`: Khóa sản phẩm, số lượng và đơn giá khi xác nhận. Bản hiện hành cũng khóa điện thoại và địa chỉ. Chỉ kiểm tra việc mở sửa hai trường liên hệ trước vận đơn đầu tiên nếu TV1 duyệt QD-01.
   - `AC-14.4`: Khi hủy đơn hàng trước khi có bất kỳ lô nào bàn giao thành công, hệ thống hủy nguyên tử đơn hàng cùng các nhiệm vụ, phân bổ và vận đơn chưa bàn giao liên quan, giải phóng đúng lượng `reserved_quantity` (`RELEASE`), không cộng tăng `quantity` thực tế và lưu lý do vào `AuditLog`.
   - `AC-14.5`: Nếu đơn hàng đã có ít nhất một lô bàn giao thành công cho đối tác vận chuyển (`HANDED_OVER`), hệ thống từ chối hủy toàn bộ đơn theo luồng hủy thông thường.
 
@@ -436,28 +452,27 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 
 ## `FEAT-08` — Đánh giá khả năng đáp ứng
 
-Đánh giá chỉ đọc khả năng đáp ứng 100% đơn hàng của từng kho đang hoạt động và đề xuất một kho phù hợp nhất cho `COORDINATOR` trước khi ra quyết định xác nhận/phân bổ.
+Đánh giá chỉ đọc khả năng đáp ứng 100% đơn hàng của từng kho đang hoạt động để `COORDINATOR` tự chọn trước khi xác nhận/phân bổ.
 
-### `UC-15` — Đánh giá và đề xuất kho đáp ứng đơn hàng
+### `UC-15` — Kiểm tra kho đủ hàng cho đơn
 
 - **Mã:** `UC-15`
-- **Tên:** Đánh giá và đề xuất kho đáp ứng đơn hàng
+- **Tên:** Kiểm tra kho đủ hàng cho đơn
 - **Feature sở hữu:** `FEAT-08` — Đánh giá khả năng đáp ứng
-- **Mục tiêu:** Kiểm tra tồn khả dụng trên các kho đang hoạt động và đề xuất một kho gần khách hàng nhất có khả năng đáp ứng trọn vẹn 100% đơn hàng mà không tạo bất kỳ cam kết dữ liệu nào.
+- **Mục tiêu:** Kiểm tra tồn khả dụng trên các kho đang hoạt động và hiển thị các kho có khả năng đáp ứng trọn vẹn 100% đơn hàng mà không tạo bất kỳ cam kết dữ liệu nào.
 - **Actor:** `COORDINATOR`
 - **Điều kiện trước:** Đơn hàng tồn tại và có danh sách dòng sản phẩm; người dùng đăng nhập với vai trò `COORDINATOR`.
 - **Luồng chính:**
   1. `COORDINATOR` yêu cầu đánh giá khả năng đáp ứng cho đơn hàng.
   2. Hệ thống kiểm tra tất cả các kho đang hoạt động (`active = true`), đối chiếu nhu cầu từng dòng sản phẩm của đơn với `available_quantity` tại mỗi kho để phân loại từng dòng và từng kho thành `ENOUGH`, `SHORTAGE` hoặc `UNKNOWN`.
-  3. Trong tập các kho đáp ứng đủ **100% mọi dòng sản phẩm của đơn (`ENOUGH`)**, hệ thống sắp xếp và ưu tiên đề xuất một kho gần địa chỉ nhận hàng của khách nhất (nếu kho gần nhất không đủ hàng thì đề xuất kho gần tiếp theo đáp ứng đủ 100%).
-  4. Hệ thống hiển thị kho được đề xuất cùng bảng chi tiết khả năng đáp ứng của các kho để `COORDINATOR` kiểm tra và ra quyết định tại `UC-14` / `UC-16`.
+  3. Hệ thống hiển thị các kho đáp ứng đủ **100% mọi dòng sản phẩm của đơn (`ENOUGH`)** cùng bảng chi tiết khả năng đáp ứng để `COORDINATOR` tự chọn tại `UC-14` / `UC-16`. Không tính hoặc xếp hạng khoảng cách.
 - **Luồng thay thế và ngoại lệ:**
   - *Không có kho đơn lẻ nào đáp ứng đủ 100% đơn hàng (kể cả khi tổng tồn nhiều kho cộng lại đủ hàng):* Hệ thống **không tự động chia đơn ban đầu qua nhiều kho**, thông báo rõ đơn chưa đủ điều kiện xác nhận và hiển thị chi tiết mặt hàng/số lượng thiếu hoặc `UNKNOWN` để `COORDINATOR` rà soát hoặc trao đổi lại với khách hàng.
 - **Điều kiện sau:** Tuyệt đối không tạo `Allocation`, không tạo `WarehouseTask`, không giữ tồn, không trừ tồn và không thay đổi trạng thái đơn hàng.
 - **BR liên quan:** `BR-06`, `BR-07`, `BR-12`
 - **AC liên quan:**
   - `AC-15.1`: Hệ thống chỉ đánh giá trên các kho đang `active`, phân biệt đúng `ENOUGH`, `SHORTAGE` và `UNKNOWN` theo tồn khả dụng của từng dòng sản phẩm và hoàn toàn không tạo phân bổ, nhiệm vụ kho, giữ/trừ tồn hay đổi trạng thái đơn.
-  - `AC-15.2`: Khi có ít nhất một kho đáp ứng đủ 100% toàn bộ đơn hàng, hệ thống ưu tiên đề xuất kho gần địa chỉ khách hàng nhất trong số các kho đủ hàng (nếu kho gần nhất thiếu hàng thì chuyển sang đề xuất kho gần tiếp theo đáp ứng đủ 100%).
+  - `AC-15.2`: Điều phối viên chọn một kho đang hoạt động đủ toàn bộ đơn. Không yêu cầu tọa độ hay xếp theo khoảng cách.
   - `AC-15.3`: Khi không có kho đơn lẻ nào đáp ứng đủ 100% đơn hàng (dù tổng tồn trên toàn hệ thống lớn hơn số đặt), hệ thống không tự động chia đơn qua nhiều kho, thông báo chưa đủ điều kiện xác nhận và hiển thị chi tiết phần hàng thiếu.
 
 ---
@@ -476,12 +491,12 @@ Thực hiện quyết định phân bổ chính thức đơn hàng vào kho, cam
 - **Mục tiêu:** Thực thi việc giữ tồn kho và tạo lô phân bổ cùng nhiệm vụ kho cho đơn hàng (khi xác nhận lần đầu, khi phân bổ lại trước bàn giao, hoặc khi được `UC-24` tái sử dụng cho lô giao bổ sung).
 - **Actor:** `COORDINATOR`
 - **Điều kiện trước:** Người dùng đăng nhập với vai trò `COORDINATOR` và thuộc một trong ba tình huống hợp lệ:
-  1. *Phân bổ ban đầu:* Đơn hàng đang ở `DRAFT` và đã xem kết quả đánh giá/đề xuất kho từ `UC-15`.
+  1. *Phân bổ ban đầu:* Đơn hàng đang ở `DRAFT` và đã xem danh sách kho đủ hàng từ `UC-15`.
   2. *Phân bổ lại trước bàn giao:* Lô phân bổ hiện tại của đơn đang giữ tồn và chưa được bàn giao thành công (`HANDED_OVER`).
   3. *Phân bổ giao bổ sung (do `UC-24` tái sử dụng):* Đơn hàng đã `CONFIRMED`, phát sinh giao thiếu/thất bại ở lô trước, chưa kết thúc và đã xác định được lượng còn thiếu hợp lệ tại `UC-24`.
 - **Luồng chính:**
   1. **Nhánh 1 — Phân bổ ban đầu (thực hiện không tách rời cùng xác nhận đơn tại `UC-14`):**
-     - `COORDINATOR` chọn kho được `UC-15` đề xuất hoặc chọn một kho `active` khác đáp ứng đủ **100% từng sản phẩm trong toàn bộ đơn** (không lưu phương án phân bổ nháp riêng).
+     - `COORDINATOR` tự chọn một kho `active` đáp ứng đủ **100% từng sản phẩm trong toàn bộ đơn** (không lưu phương án phân bổ nháp riêng).
      - Hệ thống kiểm tra lại tồn khả dụng tại thời điểm thực thi, chuyển đơn sang `CONFIRMED`, tạo `Allocation`, tăng `reserved_quantity` đủ 100% đơn, tạo `WarehouseTask`, ghi biến động `RESERVE` và `AuditLog` (chưa trừ tồn thực tế `quantity`).
   2. **Nhánh 2 — Phân bổ lại (trước khi lô hàng được bàn giao thành công `HANDED_OVER`):**
      - `COORDINATOR` chọn phương án kho `active` mới đáp ứng đủ lượng hàng của lô kèm lý do phân bổ lại.
@@ -492,14 +507,14 @@ Thực hiện quyết định phân bổ chính thức đơn hàng vào kho, cam
 - **Luồng thay thế và ngoại lệ:**
   - *Tranh chấp tồn khả dụng tại thời điểm thực thi, vượt trần giao bổ sung hoặc kho được chọn `inactive`:* Thao tác bị từ chối; với phân bổ ban đầu thì đơn giữ nguyên `DRAFT`, với phân bổ lại thì **bảo toàn toàn bộ phương án phân bổ và lượng tồn giữ cũ**, với giao bổ sung thì không phát sinh lô mới.
   - *Lô hàng đã được bàn giao thành công (`HANDED_OVER`):* Nghiêm cấm phân bổ lại dữ liệu hàng đã bàn giao; mọi thiếu hụt phát sinh sau bàn giao được xử lý qua `UC-24`.
-  - *(Đề xuất làm rõ chờ Trưởng nhóm xác nhận: Trường hợp đã tạo lô giao bổ sung nhưng chưa bàn giao mà khách hàng đổi ý không nhận bù nữa — do `UC-14` không cho hủy toàn bộ đơn đã có lô bàn giao trước đó — đề xuất tận dụng `UC-16` để hủy riêng lô phân bổ bổ sung chưa bàn giao, giải phóng `reserved_quantity` bằng `RELEASE` và hủy nhiệm vụ/vận đơn chưa bàn giao của lô đó trước khi đóng đơn tại `UC-25`).*
+  - *Khách dừng nhận một lô giao bổ sung chưa bàn giao:* `COORDINATOR` gọi `POST /api/reconciliation/orders/:id/supplements/:allocationId/cancel` kèm lý do. Hệ thống hủy riêng lô bổ sung, nhiệm vụ và vận đơn nháp liên quan, đồng thời giải phóng `reserved_quantity` bằng đúng một `RELEASE`. Không hủy đơn gốc hoặc thay đổi phần đã giao.
 - **Điều kiện sau:** Lượng tồn đang giữ (`reserved_quantity`), `Allocation`, `WarehouseTask` và `InventoryMovement` (`RESERVE` / `RELEASE`) hoàn toàn khớp nhau; tồn thực tế (`quantity`) chưa bị trừ.
 - **BR liên quan:** `BR-06`, `BR-07`, `BR-09`, `BR-12`, `BR-13`, `BR-15`, `BR-23`
 - **AC liên quan:**
-  - `AC-16.1`: Phân bổ ban đầu chỉ chấp nhận một kho `active` đáp ứng đủ 100% số lượng từng sản phẩm của đơn (cho phép `COORDINATOR` chọn kho đề xuất từ `UC-15` hoặc kho đủ hàng khác), thực hiện giữ tồn (`RESERVE`), tạo `Allocation`, tạo `WarehouseTask` và xác nhận đơn trong cùng giao dịch mà chưa trừ tồn thực tế.
+  - `AC-16.1`: Phân bổ ban đầu chỉ chấp nhận một kho `active` đáp ứng đủ 100% số lượng từng sản phẩm của đơn (do `COORDINATOR` chọn tại `UC-15`), thực hiện giữ tồn (`RESERVE`), tạo `Allocation`, tạo `WarehouseTask` và xác nhận đơn trong cùng giao dịch mà chưa trừ tồn thực tế.
   - `AC-16.2`: Khi hai đơn hàng cùng xác nhận/phân bổ đồng thời tranh chấp lượng tồn khả dụng cuối cùng tại một kho, hệ thống bảo đảm chỉ đơn còn đủ 100% tồn khả dụng được giữ hàng, không bao giờ giữ vượt tồn thực tế hoặc giữ tồn hai lần cho cùng một đơn.
   - `AC-16.3`: Trước khi lô hàng được bàn giao thành công, `COORDINATOR` phân bổ lại được sang kho `active` đủ hàng trong một giao dịch nguyên tử (tính đúng lượng giữ hiện có nếu tái sử dụng tồn giữ của chính đơn), giữ hàng mới, giải phóng tồn giữ cũ, cập nhật nhiệm vụ/vận đơn chưa bàn giao liên quan và lưu lý do vào lịch sử.
-  - `AC-16.4`: Nếu giao dịch phân bổ lại thất bại vì kho mới không đủ tồn khả dụng, lô đã bàn giao hoặc lỗi hệ thống, toàn bộ phương án phân bổ cũ, nhiệm vụ kho cũ và lượng tồn đang giữ ban đầu được bảo toàn nguyên vẹn.
+  - `AC-16.4`: Nếu phân bổ lại thất bại, giữ nguyên phương án cũ. Khi khách dừng nhận, chỉ hủy lô bổ sung chưa bàn giao, ghi lý do, hủy nhiệm vụ và vận đơn nháp của lô, giải phóng đúng lượng đã giữ một lần. Không hủy đơn gốc.
 
 ---
 
@@ -684,16 +699,18 @@ Kiểm soát việc kiểm đếm vật lý và phân loại hàng chưa giao đ
 - **Feature sở hữu:** `FEAT-13` — Quản lý hàng hoàn
 - **Mục tiêu:** Cho phép `WAREHOUSE_STAFF` tại đúng kho gốc xác nhận số lượng hàng hoàn thực tế nhận về sau khi đối tác giao thiếu hoặc thất bại, phân loại hàng tốt và hàng hư hỏng để cộng tồn chính xác.
 - **Actor:** `WAREHOUSE_STAFF` *(thuộc đúng kho gốc của lô hàng)*
-- **Điều kiện trước:** Vận đơn của lô hàng đã ghi nhận kết quả giao thiếu (`PARTIAL`) hoặc thất bại (`FAILED`) tại `UC-22` và vẫn còn số lượng hàng chưa giao nằm ngoài kho chưa được xác nhận hoàn hết; nhân viên đăng nhập thuộc đúng kho gốc đã bàn giao lô hàng đó.
+- **Điều kiện trước:** Vận đơn của lô hàng đã ghi nhận kết quả giao thiếu (`PARTIAL`) hoặc thất bại (`FAILED`) tại `UC-22` và vẫn còn số lượng hàng chưa giao nằm ngoài kho chưa được xác nhận hoàn hết và chưa ghi mất khi đóng giao thiếu. Nhân viên đăng nhập thuộc đúng kho gốc đã bàn giao lô hàng đó.
 - **Luồng chính:**
   1. `WAREHOUSE_STAFF` tra cứu danh sách các lô hàng thuộc kho mình đang có hàng chưa giao cần hoàn về.
   2. Khi hàng vật lý về tới kho (có thể về một lần hoặc chia thành nhiều đợt), nhân viên kiểm đếm số lượng thực nhận trên từng dòng sản phẩm và phân loại thành:
      - Số lượng hàng đủ điều kiện sử dụng.
      - Số lượng hàng hư hỏng kèm lý do hư hỏng bắt buộc.
   3. Hệ thống kiểm tra tổng lượng xác nhận đợt này không vượt quá số lượng hàng còn đang ở ngoài kho của từng dòng, chống ghi trùng đồng thời và thực hiện nguyên tử trong một giao dịch: lưu phiếu thực nhận hàng hoàn, chỉ cộng tăng `quantity` thực tế kèm bản ghi `InventoryMovement` loại `RETURN` đối với **hàng đủ điều kiện sử dụng**, lưu thông tin hàng hư hỏng để đối soát và ghi `AuditLog`.
+  4. Kho nhận thông báo số thực nhận theo từng mặt hàng. Điều phối viên xem tổng thực nhận bằng số tốt cộng số hỏng tại từng lô, rà số hỏng, lý do, mã phiếu và thời điểm nhận kể cả sau khi đóng đơn. Cả hai loại đều giảm lượng ngoài kho.
 - **Luồng thay thế và ngoại lệ:**
-  - *Nhân viên thuộc kho khác thao tác, tổng lượng hoàn vượt lượng còn ngoài kho, thiếu lý do cho hàng hư hỏng hoặc gửi trùng yêu cầu xác nhận:* Hệ thống từ chối và rollback toàn bộ, không cộng tồn hai lần.
-  - *Khách hàng đã nhận đủ đơn qua đợt giao bổ sung nhưng hàng lỗi của lô trước mới quay về kho:* Hệ thống vẫn cho phép kho gốc xác nhận thực nhận hàng hoàn hợp lệ để khép đối soát vật lý.
+  - *Nhân viên thuộc kho khác thao tác, tổng lượng hoàn vượt lượng còn ngoài kho, thiếu lý do cho hàng hư hỏng:* Hệ thống từ chối và không ghi phiếu.
+  - *Mất phản hồi khi xác nhận:* Nhân viên gửi lại cùng phiếu trên màn hình đang mở. Nếu đã lưu, hệ thống trả phiếu cũ và không cộng tồn lần nữa. Đợt nhận tiếp theo dùng mã yêu cầu mới.
+  - *Dữ liệu cũ trước QD-04. Khách hàng đã nhận đủ đơn qua đợt giao bổ sung nhưng hàng lỗi của lô trước mới quay về kho:* Hệ thống vẫn cho phép kho gốc xác nhận thực nhận hàng hoàn hợp lệ để khép đối soát vật lý.
 - **Điều kiện sau:** `quantity` thực tế chỉ tăng đúng một lần bằng lượng hàng hoàn đủ điều kiện sử dụng (`RETURN`); hàng hư hỏng không cộng vào tồn sử dụng được; `reserved_quantity` và số lượng khách đã nhận không thay đổi.
 - **BR liên quan:** `BR-02`, `BR-04`, `BR-06`, `BR-07`, `BR-09`, `BR-22`
 - **AC liên quan:**
@@ -723,15 +740,15 @@ Giải quyết dứt điểm các đơn hàng khách chưa nhận đủ sau khi 
   2. Hệ thống xác định trần số lượng được phép phân bổ bổ sung theo công thức:
      - `Số có thể phân bổ bổ sung = Số còn thiếu - Số đang được xử lý bổ sung`.
      - *(Ví dụ: Khách đặt `10`, đã giao `6`, còn thiếu `4`, đang giao bổ sung `3` → chỉ được phân bổ bổ sung tối đa `1` sản phẩm).*
-  3. Khi `COORDINATOR` quyết định phân bổ giao bổ sung cho phần thiếu hợp lệ (tuân thủ các quy tắc bảo toàn nguồn hàng và đối soát hiện hành, không áp dụng lại quy tắc phải đủ 100% toàn đơn ban đầu và không áp dụng giới hạn cứng số lượt giao bổ sung), hệ thống tái sử dụng trực tiếp chuỗi nghiệp vụ phân bổ và giữ tồn (`UC-16`) → soạn hàng `READY` (`UC-19`) → lập vận đơn (`UC-20`) → xác nhận bàn giao trừ tồn (`UC-21`) → giả lập kết quả giao (`UC-22`) và ghi `AuditLog`.
+  3. Sau khi kho gốc đã thực nhận và đối soát đủ toàn bộ phần chưa giao của lần trước, `COORDINATOR` có thể tạo lô giao bổ sung tại chính kho đó. Hệ thống tái sử dụng trực tiếp chuỗi giữ tồn (`UC-16`) → soạn hàng `READY` (`UC-19`) → lập vận đơn (`UC-20`) → bàn giao trừ tồn (`UC-21`) → ghi kết quả giao (`UC-22`) và `AuditLog`.
 - **Luồng thay thế và ngoại lệ:**
   - *Số lượng yêu cầu giao bổ sung vượt quá `Số có thể phân bổ bổ sung`, kho không đủ tồn khả dụng hợp lệ, đơn đã đóng hoặc nhiều `COORDINATOR` thao tác đồng thời làm tổng vượt số đặt:* Hệ thống từ chối và rollback toàn bộ.
-  - *Khách hàng thống nhất không nhận giao bổ sung thêm:* `COORDINATOR` không tạo lô bổ sung mà chuyển sang hoàn tất đối soát và đóng đơn giao thiếu tại `UC-25`. *(Ghi chú điểm chờ Trưởng nhóm xác nhận: (1) trường hợp đã tạo lô bổ sung chưa bàn giao nhưng khách đổi ý dừng nhận, đề xuất tận dụng `UC-16` để hủy riêng phân bổ bổ sung chưa bàn giao; (2) quy tắc lô giao bổ sung có được phân bổ từ kho `active` khác kho gốc hoặc tạo trước khi hoàn tất phiếu nhận hoàn `UC-23` của lô lỗi trước đó hay không vẫn giữ theo nguyên tắc bảo toàn hiện có chờ chốt).*
+  - *Khách hàng dừng nhận khi đã có lô bổ sung chưa bàn giao:* `COORDINATOR` hủy riêng lô bổ sung theo `UC-16`, rồi hoàn tất đối soát trước khi đóng giao thiếu tại `UC-25`.
 - **Điều kiện sau:** Lô giao bổ sung hợp lệ được giữ tồn (`RESERVE`) và tạo nhiệm vụ kho theo đúng nhánh giao bổ sung của `UC-16`; tổng số đã giao cộng số đang xử lý không bao giờ vượt quá số lượng khách đặt.
 - **BR liên quan:** `BR-06`, `BR-07`, `BR-09`, `BR-15`, `BR-16`, `BR-23`
 - **AC liên quan:**
   - `AC-24.1`: Hệ thống tính chính xác trên từng sản phẩm `Số còn thiếu` và `Số có thể phân bổ bổ sung = Số còn thiếu - Số đang được xử lý bổ sung` (tính một lần cho mỗi lô đang giữ tồn, soạn hàng, chờ bàn giao hoặc đang giao).
-  - `AC-24.2`: Khi `COORDINATOR` duyệt giao bổ sung cho phần thiếu hợp lệ, hệ thống tái sử dụng trực tiếp nghiệp vụ phân bổ giữ tồn (`RESERVE`), nhiệm vụ kho, vận đơn và bàn giao đã có mà không áp dụng quy tắc 100% toàn đơn ban đầu và không áp dụng giới hạn cứng số lượt giao lại.
+  - `AC-24.2`: Chờ kho gốc nhận đủ hàng chưa giao từ lần trước. Điều phối viên dùng kho gốc còn đủ tồn khả dụng cho số lượng giao bù. Tái sử dụng quy trình giữ hàng, soạn, lập vận đơn và bàn giao.
   - `AC-24.3`: Hệ thống không tự động tạo lô bổ sung khi `COORDINATOR` chưa quyết định và từ chối mọi yêu cầu phân bổ bổ sung vượt quá số lượng khách đặt (kể cả khi nhiều `COORDINATOR` thao tác đồng thời) hoặc trên đơn đã đóng.
 
 ### `UC-25` — Đóng đơn giao thiếu
@@ -744,12 +761,12 @@ Giải quyết dứt điểm các đơn hàng khách chưa nhận đủ sau khi 
 - **Điều kiện trước:** Đơn hàng đã `CONFIRMED`, khách hàng chưa nhận đủ 100% số lượng đặt và đã thống nhất kết thúc đơn không tiếp tục giao bổ sung.
 - **Luồng chính:**
   1. `COORDINATOR` rà soát số lượng đã giao thành công, số lượng còn thiếu của từng sản phẩm và trạng thái của mọi phân bổ, nhiệm vụ kho, vận đơn và hàng hoàn liên quan.
-  2. `COORDINATOR` nhập lý do kết thúc đơn giao thiếu cùng lý do và chứng cứ đối với phần hàng nằm ngoài kho không thể thu hồi (nếu có).
+  2. `COORDINATOR` nhập lý do kết thúc. Với từng phần hàng mất, nhập `allocation_item_id`, số lượng, lý do và mã hoặc đường dẫn chứng cứ.
   3. Hệ thống kiểm tra toàn bộ điều kiện tiên quyết:
      - Đơn hàng thực sự còn thiếu (chưa giao đủ `DELIVERED`) và chưa bị hủy/đóng trước đó.
      - Không còn bất kỳ nhiệm vụ kho, lô phân bổ, cam kết tồn giữ (`reserved_quantity`) hoặc vận đơn nào của đơn đang xử lý dở dang chưa được giải quyết.
-     - Không còn lượng hàng nào nằm ngoài kho chưa được đối soát thực nhận hoàn tại `UC-23` hoặc chưa được khai báo đầy đủ lý do cùng chứng cứ hợp lệ về phần không thể thu hồi.
-  4. Trong cùng một giao dịch, hệ thống chuyển kết quả thực hiện đơn sang `CLOSED_SHORT` và ghi `AuditLog` lưu đầy đủ số lượng thiếu, lý do, chứng cứ và người thực hiện.
+     - Mỗi lượng hàng ngoài kho đã được đối soát bằng hàng thực nhận tại `UC-23` hoặc khai báo mất đúng lô, dòng hàng và số lượng còn lại, kèm lý do cùng mã hoặc đường dẫn chứng cứ.
+  4. `COORDINATOR` gọi `POST /api/reconciliation/orders/:id/close-short` với `reason` và danh sách `losses` nếu có. Trong cùng một giao dịch, hệ thống chuyển kết quả sang `CLOSED_SHORT` và ghi toàn bộ dữ liệu đối soát vào `AuditLog`; hàng mất không được cộng vào tồn kho.
 
 | Trạng thái / Kết quả | Ý nghĩa nghiệp vụ |
 | :--- | :--- |
@@ -763,6 +780,6 @@ Giải quyết dứt điểm các đơn hàng khách chưa nhận đủ sau khi 
 - **Điều kiện sau:** Đơn hàng mang kết quả kết thúc `CLOSED_SHORT` bất biến kèm `AuditLog` đối soát; lệnh đóng đơn không tự động sửa số lượng đã giao và không tự động thay đổi tồn kho thực tế.
 - **BR liên quan:** `BR-06`, `BR-09`, `BR-16`, `BR-22`, `BR-24`
 - **AC liên quan:**
-  - `AC-25.1`: Hệ thống từ chối đóng đơn giao thiếu nếu đơn hàng đã giao đủ (`DELIVERED`), vẫn còn phân bổ/nhiệm vụ kho/cam kết tồn giữ/vận đơn đang xử lý chưa giải quyết, hoặc còn hàng ngoài kho chưa được đối soát hoàn hay chưa có lý do và chứng cứ hợp lệ cho phần không thể thu hồi.
+  - `AC-25.1`: Chỉ đóng giao thiếu khi có kết quả giao thiếu hoặc thất bại, khách dừng nhận và không còn việc đang xử lý. Mỗi phần chưa giao phải đã về kho hoặc được khai báo mất đúng lô, dòng hàng và số lượng còn lại, có lý do cùng mã hoặc liên kết chứng cứ. Không cộng hàng mất vào kho.
   - `AC-25.2`: Khi đủ điều kiện đóng giao thiếu, hệ thống chuyển kết quả thực hiện đơn sang `CLOSED_SHORT` (phân biệt rõ với `CANCELLED` và `DELIVERED`), lưu số lượng thiếu, lý do kết thúc và chứng cứ vào `AuditLog` mà không làm thay đổi số lượng đã giao hay tồn kho thực tế, đồng thời chặn mọi phân bổ/giao bổ sung tiếp theo cho đơn đó.
   - `AC-25.3`: Hệ thống phân biệt rõ trạng thái khách hàng đã nhận đủ hàng (`DELIVERED`) với việc hoàn tất đối soát các lô phát sinh trước đó, không khóa việc xác nhận thực nhận hàng hoàn hợp lệ chỉ vì khách hàng đã nhận đủ đơn.

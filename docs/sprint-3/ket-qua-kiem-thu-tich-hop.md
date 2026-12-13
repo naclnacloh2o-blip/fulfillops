@@ -14,15 +14,36 @@ Ngày chạy 12/12/2026 (giờ Việt Nam). Nhánh triển khai `sprint-3`. Mố
 
 **Quyết định phạm vi đã có trong SRS.** Kho A có 3, kho B có 2, đơn cần 5. Tổng tồn sẵn có là 5 nhưng từng kho đều thiếu. Điều phối viên xem được thiếu hụt theo kho, yêu cầu xác nhận bị từ chối, đơn giữ nguyên `DRAFT`, tồn giữ vẫn bằng 0. Khi một kho riêng có đủ 5, hệ thống tạo một lô và một tác vụ trong cùng giao dịch xác nhận. Đây là thay đổi so với phân bổ đa kho ở Sprint 2.
 
-## Năm điểm chờ TV1
+## Kiểm tra bổ sung ngày 13/12/2026
 
-| Điểm cần chốt | Hành vi bản tích hợp | Lựa chọn đề xuất và ca nghiệm thu sau khi chốt |
+Bản làm việc trên nền `22c02f8`, chưa commit. Dùng Node.js 26, PostgreSQL 16 riêng và Chrome trên macOS. Đọc [quy tắc hiện hành](README.md#quy-tắc-xử-lý-đơn-hàng) trước khi đối chiếu với kết quả ngày 12/12. Chỉ còn **QD-01** chờ quyết định. Bản đang chạy khóa sửa điện thoại và địa chỉ lúc xác nhận đơn.
+
+| Tình huống | Kết quả quan sát trên bản làm việc | Bằng chứng |
 | --- | --- | --- |
-| `QD-01` · Mốc khóa điện thoại và địa chỉ | Đơn đã xác nhận giữ khóa chỉnh sửa. Snapshot sản phẩm, số lượng và đơn giá được khóa. | Mở sửa điện thoại và địa chỉ trước lúc tạo thành công vận đơn đầu tiên. Thử sửa trước mốc, sau khi lập nháp và khi yêu cầu sửa chạy đồng thời với tạo vận đơn. UC-14 · AC-14.3 · TC-035. |
-| `QD-02` · Nguồn dữ liệu khoảng cách | API hiển thị các kho đủ hàng theo mã kho và báo chưa có xếp hạng khoảng cách. Điều phối viên chọn kho đủ. | Dùng tọa độ bộ demo sau khi xác minh nguồn và quy tắc tính khoảng cách. Thử kho gần nhất thiếu hàng, có kho đủ xa hơn và địa chỉ thiếu tọa độ. UC-15 · AC-15.2 · TC-031. |
-| `QD-03` · Hủy một lô bổ sung trước bàn giao | Hủy toàn đơn sau khi đã bàn giao bị chặn. Lô bổ sung giữ nguyên quy trình hiện có. | Thêm lệnh hủy riêng một lô với lý do. Thử hủy cùng lúc với bàn giao, kiểm đúng một `RELEASE`, hủy nhiệm vụ/vận đơn nháp và khôi phục trần bổ sung. UC-16/25 · AC-16.3/16.4, AC-25.1 · mở rộng TC-036/037/050/058. |
-| `QD-04` · Chọn kho và thời điểm giao bổ sung | Luồng đã kiểm tra dùng kho gốc sau khi đối soát thực nhận phần thiếu của lô ban đầu. Trần từng dòng tính cả lô bổ sung đang mở. | Duyệt việc chọn kho khác đang hoạt động và giữ hàng trước khi nhận hoàn. Thử đủ/thiếu hàng, từng dòng có kho gốc khác nhau, và hai yêu cầu tranh cùng trần. UC-24 · AC-24.1–24.3 · TC-056/057. |
-| `QD-05` · Chứng cứ không thể thu hồi | Đóng thiếu chờ mọi phần hàng ngoài kho được đối soát thực nhận. | Duyệt dữ liệu theo lô và dòng hàng, số lượng, lý do và mã hoặc liên kết chứng cứ. Thử chứng cứ thiếu, sai lô, vượt lượng ngoài kho và chứng cứ hợp lệ kèm audit. UC-25 · AC-25.1/25.2 · TC-058/059. |
+| QD-02 · Chọn kho | Chỉ chọn một kho đủ hàng, không tính khoảng cách. | [Đơn hàng](../../backend/test/sprint3-orders.integration.test.cjs) và bước chọn kho trên Chrome. |
+| QD-03 · Khách đổi ý | Hủy riêng lần giao bù trước bàn giao, hủy cả nhiệm vụ và vận đơn nháp. Hàng giữ được giải phóng một lần. Nếu hủy và bàn giao cùng lúc, chỉ một thao tác thành công. | [Ca QD-03](../../backend/test/reconciliation.integration.test.cjs) và [kiểm thử giao diện](../../frontend/test/reconciliation-ui.test.tsx). |
+| QD-04 · Chờ nhận hoàn | Từ chối kho khác. Sau lần giao bù vẫn thiếu, hệ thống chặn lần tiếp theo đến khi kho gốc ghi nhận đủ hàng hoàn. | Ca QD-03/04 và TC-053/056/057 trong bộ đối soát. |
+| QD-05 · Hàng mất | Đơn 10, khách nhận 7, kho nhận lại 2 tốt, mất 1. Tồn tăng từ 90 lên 92, giữ nguyên khi đóng đơn. Lưu chứng cứ trong nhật ký, chặn nhận lại hàng đã báo mất và chặn giao bù sau đóng. Thiếu chứng cứ, sai dòng, sai số lượng hoặc lặp dòng đều bị từ chối. | Ca QD-05 trong bộ đối soát và kiểm thử giao diện. |
+
+Kiểm tra kiểu, lint và build đều đạt. Lệnh `npm run test:release` đạt 69/69 ca đơn vị backend, 4/4 ca API frontend, 31/31 ca giao diện và 27/27 ca tích hợp Sprint 3, không bỏ qua ca nào. Riêng TC-031, kho 1 thiếu, kho 2 và 3 đủ, kho 4 ngừng hoạt động. Chọn kho 3 thì chỉ kho 3 giữ hàng. Các con số trên đếm bài kiểm thử tự động. Chưa xác nhận đủ mọi nhánh của 60 TC trong SRS.
+
+Chrome đã chạy qua bàn giao, ghi kết quả giao thiếu, nhận hàng hỏng và đóng đơn (`s3-browser-a60fb0713e`). Hai lượt kiểm thêm bằng biến thể tạm của kịch bản Chrome đã tạo rồi hủy giao bù (`s3-browser-f010d58022`) và đóng thiếu kèm bằng chứng mất hàng (`s3-browser-e605b6ed2a`). Các ảnh ở cuối tài liệu thuộc lượt cũ.
+
+## Kiểm tra sau sửa nhận hoàn và chọn lô ngày 13/12/2026
+
+Bản làm việc chưa commit trên nền `22c02f8`, Node 26, PostgreSQL 16 tách riêng, Chrome trên macOS. Kiểm kiểu, lint, build và `npm run test:release` đạt 70/70 ca đơn vị backend, 4/4 ca API frontend, 34/34 ca TypeScript và giao diện, 27/27 ca tích hợp Sprint 3. Không bỏ qua ca nào. Đây là số bài tự động, chưa xác nhận mọi nhánh của 60 TC.
+
+- [Ca giao diện nhận hoàn](../../frontend/test/reconciliation-ui.test.tsx) mô phỏng mất phản hồi sau khi lưu. Gửi lại ngay trong phiếu đang mở dùng cùng mã yêu cầu, đợt nhận tiếp theo dùng mã mới. Ca khai báo mất phân biệt hai vận đơn cùng sản phẩm.
+- [Ca giao diện vận đơn](../../frontend/test/carrier-handover-ui.test.tsx) dùng dữ liệu mô phỏng để kiểm tra nhãn lô, yêu cầu trang 2 và tìm theo sản phẩm.
+- [Chrome](../../scripts/test-sprint3-integration-browser.py) chạy đơn `s3-browser-7556bb593b`, tìm lô theo mã đơn, bàn giao, giao một phần, nhận lại 1 hàng hỏng, đóng thiếu và đọc lại lý do “Vỡ bao bì”. [TC-054](../../backend/test/reconciliation.test.cjs) kiểm riêng đơn 10 áo giao 7, hoàn 2 tốt và 1 hỏng, tổng thực nhận 3.
+
+## Lượt nghiệm thu hồ sơ cuối ngày 13/12/2026
+
+Bản làm việc hiện tại được chạy lại theo cấu hình CI trên PostgreSQL tạm thời tách biệt. `npm run check`, `npm run lint`, `npm run build` và `git diff --check` đạt. `npm run test:release` đạt **70/70 backend unit**, **4/4 frontend API client**, **34/34 TypeScript/React** và **27/27 Sprint 3 HTTP/DB**, không bỏ qua ca nào. Lượt React thực đã đi qua Vite → NestJS → PostgreSQL với ba vai trò.
+
+CSV 5.000 dòng hoàn tất trong **6,608 giây** so với ngưỡng 30 giây. Đánh giá khả năng đáp ứng trên 12 kho × 24 dòng hàng có p95 **112,6 ms** so với ngưỡng 5 giây. Bộ Admin chạy riêng trên database mới đã migrate và seed đạt **6/6**. Chrome cuối chạy đơn `s3-browser-9997dc4969`, giao 1/2, nhận lại 1 hàng hỏng và đóng `CLOSED_SHORT`. Ảnh được đưa vào `Ho_so_nop_Nhom_14/03_Thiet_ke_va_UML/UI/`.
+
+Đối chiếu chi tiết 60 TC và giới hạn bằng chứng nằm tại [`Ho_so_nop_Nhom_14/04_Kiem_thu/02-ket-qua-thuc-thi-60-tc.md`](../../Ho_so_nop_Nhom_14/04_Kiem_thu/02-ket-qua-thuc-thi-60-tc.md). Kết luận theo TC là 39 PASS và 21 PASS một phần. Không có TC FAIL, chưa chạy hoặc bị chặn trong lượt cuối. Các con số bài tự động không được dùng để quy đổi thành số TC.
 
 ## Chạy lại
 
@@ -52,9 +73,11 @@ npm run test:sprint3
 
 - Đề nghị TV1 review ranh giới giao dịch, khóa đồng thời, quyền, bảo toàn dữ liệu và phạm vi chuyển đổi. TV2 review UI. TV3 review danh mục và tồn. TV4/TV6 review xác nhận và phân bổ. TV7/TV8 review nhiệm vụ, sổ kho và bàn giao. TV5/TV7/TV6 review Simulator, hàng hoàn và đối soát.
 - Triển khai theo lịch sử migration hiện có, gồm hai migration Sprint 3 về tài khoản và đối soát. Trước khi chuyển DB đang hoạt động, kiểm kê chuyến còn mở, lô `HELD` và `ISSUED`, vận đơn `DRAFT` và `HANDED_OVER` dở dang. Đường đọc lịch sử chuyến vẫn dành cho điều phối viên. Đối chiếu `InventoryMovement` trước khi đưa lô `ISSUED` cũ qua bàn giao.
-- Dùng bảng truy vết phía trên khi cập nhật DOC-01/02/04/05/06, lưu các dòng ca có bằng chứng và để mở năm quyết định.
+- Dùng bảng truy vết phía trên khi cập nhật DOC-01/02/04/05/06, ghi riêng bằng chứng theo mốc và giữ QD-01 ở trạng thái chờ.
 
 ## Kết quả thực chạy
+
+Phần dưới ghi lại lượt ngày 12/12/2026, trước khi cập nhật bốn quy tắc.
 
 Mã được kiểm `4a3e2c442a743d11acd10be25dae8324badc6299`. Các commit ghi báo cáo và hướng dẫn demo giữ cùng mã ứng dụng đã kiểm. Không có thay đổi Prisma sau nền `762c6cc`. Bản dựng cài đủ chín migration trên PostgreSQL mới và kiểm tra nâng cấp riêng từ schema lịch sử bằng fixture.
 
@@ -68,7 +91,7 @@ Mã được kiểm `4a3e2c442a743d11acd10be25dae8324badc6299`. Các commit ghi 
 | `node --test --test-name-pattern='readiness reflects' backend/test/release-acceptance.integration.test.cjs` | NFR-11 | API sức khỏe trả 200 khi DB kết nối được và 503 khi cấu hình tới cổng DB không mở. Phản hồi và log không lộ chuỗi kết nối. | PASS |
 | `test/sprint3-orders.integration.test.cjs` | TC-005–007, TC-025/026/029–038, NFR-03–06 | Đơn thiếu một kho giữ `DRAFT`, tranh tồn chỉ một đơn thắng, lỗi audit rollback, và lô/vận đơn cũ bị hủy đồng bộ khi phân bổ lại. API chỉ trả tác vụ và dữ liệu đơn cần thiết cho người được giao. | PASS trên nhánh đã thử. TC-035 còn phần mốc khóa điện thoại/địa chỉ chờ TV1. |
 | `test/sprint3-handover*.integration.test.cjs` | TC-044/045/047–050, TC-060 | READY giữ số dư, giao song song chỉ ghi một `DEDUCT`, đua hủy chỉ phát sinh một trong `DEDUCT` hoặc `RELEASE`. Audit lỗi trả lô về READY và vận đơn nháp. Lô `ISSUED` có `DEDUCT` từ trước vẫn giữ nguyên số dư và số dòng sổ khi bàn giao. | PASS |
-| `test/reconciliation.integration.test.cjs` | TC-051/053–059 | Chặn sai vai trò và ghi kết quả trùng. Chỉ kho gốc nhận hoàn. Nhận nhiều đợt tốt/hỏng có lý do, phát lại cùng khóa giữ cùng mã phiếu, hai yêu cầu vượt số hoàn chỉ một yêu cầu thắng. Trần giao bổ sung đúng từng dòng và đóng thiếu bị chặn khi còn việc hoặc hàng ngoài kho. | PASS trên nhánh đã thử. TC-059 nhánh chứng cứ thất lạc chờ TV1. |
+| `test/reconciliation.integration.test.cjs` | TC-051/053–059 | Chặn sai vai trò và ghi kết quả trùng. Chỉ kho gốc nhận hoàn. Nhận nhiều đợt tốt/hỏng có lý do, phát lại cùng khóa giữ cùng mã phiếu, hai yêu cầu vượt số hoàn chỉ một yêu cầu thắng. Trần giao bổ sung đúng từng dòng và đóng thiếu bị chặn khi còn việc hoặc hàng ngoài kho. | PASS trên nhánh đã thử. Lượt này chưa thử mất hàng. Xem lượt 13/12 ở trên. |
 | `test/sprint3-csv-http.integration.test.cjs`, phép đo trong `test/sprint3-orders.integration.test.cjs` | TC-027/028/060, NFR-07/08 | Nhập CSV 5.000 dòng trong 7,252 giây so với ngưỡng 30 giây. Đánh giá đáp ứng p95 42,9 ms trên 30 yêu cầu HTTP, dữ liệu thử 12 kho × 24 mặt hàng, ngưỡng 5 giây. | PASS trên dữ liệu mẫu |
 | `python3 scripts/test-sprint3-integration-browser.py` | Luồng qua UI và API, UC-02/11/14/16/18–23/25, TC-052 | Đơn `s3-browser-9f18e73909`, ID `8e80a66c-467f-4145-90a8-24d972051afa`. Hai mặt hàng mỗi dòng 1. Giữ hàng và soạn đến READY, bàn giao, ghi PARTIAL 1/2, nhận 1 hàng hỏng tại kho gốc rồi đóng `CLOSED_SHORT`; lượng ngoài kho còn 0. Staff bị chặn ở màn hình quản trị đối tác. [Ảnh READY](minh-chung/sprint-3-ready.png) · [Ảnh CLOSED_SHORT](minh-chung/sprint-3-closed-short.png). | PASS |
 
@@ -76,4 +99,4 @@ Mã được kiểm `4a3e2c442a743d11acd10be25dae8324badc6299`. Các commit ghi 
 
 - Lượt chạy `npm run test:acceptance --workspace=@fulfillops/backend` trên bản tích hợp trước khi sửa fixture cuối ghi 12 đạt, 38 lỗi. Bộ này trộn ca cũ với tệp mới. Các ca cũ vẫn gửi xác nhận thiếu kho/chia nhiều kho, thao tác `issue`, đăng nhập `DRIVER`, sửa chuyến nội bộ, dùng hạn mức theo ngày và kiểm kê thiếu lý do. Ca readiness ở lượt cũ thiếu cấu hình CSRF cho tiến trình con và đã chạy lại đạt. Dùng kết quả 22/22 của `test:sprint3` cho hợp đồng hiện hành.
 - Đối chiếu trực tiếp tại tag `sprint-2`: `backend/src/modules/orders/orders.service.ts` chỉ chuyển trạng thái xác nhận. `backend/test/warehouse-fulfillment.integration.test.cjs` TC-040/043–045 mong phân bổ chia kho và trừ tồn ở `issue`. `backend/test/carrier-shipment.integration.test.cjs` TC-134–138 mong kiểm hạn mức và loại đối tác chưa cấu hình slot. Dữ liệu cũ được kiểm riêng bằng `migration-upgrade.integration.test.cjs` và ca bàn giao `ISSUED`.
-- Kết quả này chỉ ghi các nhánh đã chạy. Ma trận đầy đủ 60 TC vẫn cần đối chiếu chi tiết theo từng nhánh; năm điểm QD-01–05 chờ duyệt. Hiệu năng đo trên mẫu local. Nghiệm thu trên bản sao DB đang vận hành và kiểm thử ngắt mạng ngoài ở cấp máy chưa được thực hiện.
+- Kết quả này chỉ ghi các nhánh đã chạy. Ma trận đầy đủ 60 TC vẫn cần đối chiếu chi tiết theo từng nhánh; tại ngày 12/12, cả năm điểm còn chờ duyệt. Hiệu năng đo trên mẫu local. Nghiệm thu trên bản sao DB đang vận hành và kiểm thử ngắt mạng ngoài ở cấp máy chưa được thực hiện.

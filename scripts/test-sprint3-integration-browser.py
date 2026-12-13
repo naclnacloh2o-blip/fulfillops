@@ -106,7 +106,10 @@ with sync_playwright() as playwright:
     expect(staff.get_by_text("GIỚI HẠN PHÂN QUYỀN", exact=True)).to_be_visible()
 
     co.goto(BASE + "/transport")
-    co.get_by_label("Lô phân bổ").select_option(allocation["id"])
+    co.get_by_label("Tìm lô phân bổ").fill(code)
+    with co.expect_response(lambda response: "eligible-allocations" in response.url and code in response.url):
+        co.get_by_role("button", name="Tìm lô", exact=True).click()
+    co.get_by_label("Lô phân bổ", exact=True).select_option(allocation["id"])
     co.get_by_label("Đối tác vận chuyển", exact=True).select_option(label=f"{carrier_code} · Đối tác thử trình duyệt")
     co.get_by_role("button", name="Tạo vận đơn nháp").click()
     expect(co.get_by_text(re.compile("Đã tạo vận đơn"))).to_be_visible()
@@ -129,9 +132,10 @@ with sync_playwright() as playwright:
     co.goto(BASE + "/control")
     co.get_by_label("Mã đơn hàng hoặc ID").fill(code)
     co.get_by_role("button", name="Tải đối soát").click()
-    co.get_by_label("Lý do quyết định").fill("Khách đồng ý nhận phần đã giao")
+    co.get_by_label("Lý do kết thúc đơn").fill("Khách đồng ý nhận phần đã giao")
     co.get_by_role("button", name="Đóng đơn giao thiếu").click()
     expect(co.get_by_text("Đã đóng thiếu", exact=True)).to_be_visible()
+    expect(co.get_by_text(re.compile("Vỡ bao bì"))).to_be_visible()
     evidence(co, "sprint-3-closed-short.png")
     outcome = request(co, "GET", f"/reconciliation/orders/{order['id']}")
     assert outcome["fulfillment_outcome"] == "CLOSED_SHORT"

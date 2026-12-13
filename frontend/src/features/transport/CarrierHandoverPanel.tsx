@@ -55,6 +55,14 @@ function toVietnamIso(localValue: string) {
   return new Date(normalized).toISOString();
 }
 
+function allocationLabel(item: EligibleAllocation) {
+  const lotCode = item.allocation_id.slice(-8);
+  const contents = item.lines
+    .map((line) => `${line.product_code} × ${line.quantity}`)
+    .join(", ");
+  return `${item.order_code} · ${item.warehouse_code} · Lô ${lotCode} · ${contents}`;
+}
+
 export function CarrierHandoverPanel() {
   const [allocations, setAllocations] = useState<EligibleAllocation[]>([]);
   const [carriers, setCarriers] = useState<CarrierChoice[]>([]);
@@ -78,6 +86,10 @@ export function CarrierHandoverPanel() {
   );
   const [carrierId, setCarrierId] = useState("");
   const [deliveryNote, setDeliveryNote] = useState("");
+  const [allocationSearch, setAllocationSearch] = useState("");
+  const [allocationQuery, setAllocationQuery] = useState("");
+  const [allocationPage, setAllocationPage] = useState(1);
+  const [allocationTotal, setAllocationTotal] = useState(0);
 
   // List filters
   const [searchQ, setSearchQ] = useState("");
@@ -153,7 +165,11 @@ export function CarrierHandoverPanel() {
     setError("");
     try {
       const [allocRes, shipRes] = await Promise.all([
-        carrierShipmentApi.eligibleAllocations(),
+        carrierShipmentApi.eligibleAllocations({
+          q: allocationQuery,
+          page: allocationPage,
+          page_size: 100,
+        }),
         carrierShipmentApi.listShipments({
           q: searchQ,
           status: statusFilter,
@@ -162,6 +178,7 @@ export function CarrierHandoverPanel() {
       ]);
       if (requestId !== listRequest.current) return;
       setAllocations(allocRes.items);
+      setAllocationTotal(allocRes.total);
       setAllocationId((current) =>
         current && allocRes.items.some((a) => a.id === current)
           ? current
@@ -181,7 +198,7 @@ export function CarrierHandoverPanel() {
     } finally {
       if (requestId === listRequest.current) setLoading(false);
     }
-  }, [loadDetail, overdueFilter, searchQ, statusFilter]);
+  }, [allocationPage, allocationQuery, loadDetail, overdueFilter, searchQ, statusFilter]);
 
   useEffect(() => {
     void loadAll();
@@ -212,9 +229,9 @@ export function CarrierHandoverPanel() {
         handover_due_at: toVietnamIso(handoverDueLocal),
         delivery_note: deliveryNote.trim() ? deliveryNote.trim() : null,
       });
-      setNotice(`Đã tạo vận đơn nháp ${created.tracking_code}.`);
       setDeliveryNote("");
       await loadAll(created.id);
+      setNotice(`Đã tạo vận đơn nháp ${created.tracking_code}.`);
     } catch (err) {
       setError(errorText(err, "Không thể tạo vận đơn nháp."));
     } finally {
@@ -356,6 +373,32 @@ export function CarrierHandoverPanel() {
             </p>
           </div>
         </div>
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          setAllocationPage(1);
+          setAllocationQuery(allocationSearch.trim());
+        }}>
+          <div className="ops-grid ops-grid--2">
+            <label>
+              Tìm lô theo đơn / kho / sản phẩm
+              <input
+                aria-label="Tìm lô phân bổ"
+                placeholder="Ví dụ: DH-001, KHO-A, SKU-01"
+                value={allocationSearch}
+                onChange={(event) => setAllocationSearch(event.target.value)}
+              />
+            </label>
+            <div className="ops-card__footer-end">
+              <button
+                className="secondary-button"
+                type="submit"
+                disabled={busy || loading}
+              >
+                Tìm lô
+              </button>
+            </div>
+          </div>
+        </form>
         <form onSubmit={(event) => void handleCreateShipment(event)}>
           <div className="ops-grid ops-grid--2">
             <label>
@@ -369,8 +412,7 @@ export function CarrierHandoverPanel() {
                 <option value="">-- Chọn lô --</option>
                 {allocations.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.order_code} · {item.warehouse_code} (
-                    {item.lines.length} mặt hàng)
+                    {allocationLabel(item)}
                   </option>
                 ))}
               </select>
@@ -421,6 +463,28 @@ export function CarrierHandoverPanel() {
               />
             </label>
           </div>
+          <div className="pagination">
+            <button
+              className="secondary-button compact"
+              type="button"
+              disabled={loading || allocationPage <= 1}
+              onClick={() => setAllocationPage((page) => page - 1)}
+            >
+              ← Trang lô trước
+            </button>
+            <span>
+              Trang {allocationPage}/{Math.max(1, Math.ceil(allocationTotal / 100))}
+              {` · ${allocationTotal} lô`}
+            </span>
+            <button
+              className="secondary-button compact"
+              type="button"
+              disabled={loading || allocationPage * 100 >= allocationTotal}
+              onClick={() => setAllocationPage((page) => page + 1)}
+            >
+              Trang lô sau →
+            </button>
+          </div>
           {carrierAvailability === "NO_ELIGIBLE_CARRIER" && (
             <p className="form-error">
               Không có đối tác đang hoạt động.
@@ -431,7 +495,7 @@ export function CarrierHandoverPanel() {
               <button
                 className="primary-button compact"
                 type="submit"
-                disabled={busy || !allocationId || !carrierId}
+                disabled={busy || loading || !allocationId || !carrierId}
               >
                 Tạo vận đơn nháp
               </button>
@@ -627,6 +691,7 @@ export function CarrierHandoverPanel() {
                         Chứng cứ bàn giao
                         <input
                           aria-label="Chứng cứ bàn giao"
+                          disabled={busy || loading || !selectedDetail}
                           placeholder="Ví dụ: Biên bản bàn giao #BB-01"
                           value={evidence}
                           onChange={(event) => setEvidence(event.target.value)}

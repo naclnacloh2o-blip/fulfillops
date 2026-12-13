@@ -108,6 +108,66 @@ test("TC-056 computes missing and supplemental ceiling once per in-flight lot", 
   assert.equal(progress.lots[1].lines[0].outside_warehouse_quantity, 0);
 });
 
+test("TC-054 reports every physical return including damaged goods and its reason", () => {
+  const confirmedAt = new Date("2026-12-13T03:00:00Z");
+  const orderItem = {
+    id: ID_A,
+    productId: ID_B,
+    productCodeSnapshot: "AO-1",
+    productNameSnapshot: "Áo",
+    quantity: 10,
+  };
+  const progress = projectReconciliationOrder({
+    id: ID_A,
+    orderCode: "DH-RETURN",
+    status: "CONFIRMED",
+    closedShortAt: null,
+    items: [orderItem],
+    allocations: [{
+      id: ID_A,
+      originAllocationId: null,
+      warehouseId: ID_C,
+      warehouse: { id: ID_C, warehouseCode: "KHO-A", name: "Kho A" },
+      status: "ISSUED",
+      task: { id: ID_B, status: "COMPLETED" },
+      items: [{
+        id: ID_B,
+        orderItemId: ID_A,
+        quantity: 10,
+        orderItem,
+        deliveryResultLines: [{ deliveredQuantity: 7 }],
+        returnReceiptLines: [{
+          quantity: 2,
+          notEligibleQuantity: 1,
+          conditionReason: "Rách bao bì",
+          receipt: { id: ID_C, confirmedAt },
+        }],
+      }],
+      shipments: [{
+        id: ID_A,
+        trackingCode: "VD-RETURN",
+        status: "RESULT_RECORDED",
+        handedOverAt: confirmedAt,
+        carrier: { code: "GHN", name: "Giao hàng" },
+        deliveryAttempt: { id: ID_B },
+      }],
+    }],
+  });
+
+  const line = progress.lots[0].lines[0];
+  assert.equal(line.returned_eligible_quantity, 2);
+  assert.equal(line.returned_damaged_quantity, 1);
+  assert.equal(line.returned_total_quantity, 3);
+  assert.equal(line.outside_warehouse_quantity, 0);
+  assert.deepEqual(line.return_receipts, [{
+    return_receipt_id: ID_C,
+    eligible_quantity: 2,
+    damaged_quantity: 1,
+    damage_reason: "Rách bao bì",
+    confirmed_at: confirmedAt.toISOString(),
+  }]);
+});
+
 test("TC-057 rejects duplicate supplemental product lines at the request boundary", () => {
   assert.throws(
     () =>

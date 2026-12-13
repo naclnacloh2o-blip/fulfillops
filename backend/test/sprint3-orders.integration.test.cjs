@@ -76,6 +76,22 @@ test("TC-025/026/030/031/032/033: kiểm tra chỉ đọc, trọn đơn tại m�
   await api.patch(`/orders/${order.id}`, co, { items: [{ product_id: product.id, quantity: 3 }] }, 409);
 });
 
+test("TC-031: điều phối viên chọn kho thứ hai đủ hàng, bỏ qua kho ngừng hoạt động", async () => {
+  const { co, warehouses: [a, b, c, d], create, confirm, product } = await fixture([3, 8, 5, 10]);
+  await api.rows("UPDATE warehouses SET active=false WHERE id=$1", [d.id]);
+  const order = await create(5);
+  const availability = await api.get(`/orders/${order.id}/availability`, co);
+  assert.equal(availability.warehouses.find((w) => w.warehouse_id === a.id).status, "SHORTAGE");
+  assert.equal(availability.warehouses.some((w) => w.warehouse_id === d.id), false);
+  assert.deepEqual(availability.warehouses.filter((w) => w.status === "ENOUGH").map((w) => w.warehouse_id), [b.id, c.id]);
+  assert.equal(availability.reservation_created, false);
+  assert.deepEqual(await api.rows("SELECT id FROM allocations WHERE order_id=$1", [order.id]), []);
+  assert.equal((await api.stock(c.id, product.id)).reserved_quantity, 0);
+  await confirm(order, c);
+  assert.equal((await api.stock(c.id, product.id)).reserved_quantity, 5);
+  assert.equal((await api.stock(b.id, product.id)).reserved_quantity, 0);
+});
+
 test("TC-034: hai đơn tranh tồn và lỗi ghi audit rollback xác nhận, lô, tác vụ và sổ tồn", async () => {
   const { co, warehouses: [warehouse], create, product } = await fixture([5]);
   const [first, second] = await Promise.all([create(5), create(5)]);

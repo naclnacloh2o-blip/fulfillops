@@ -3,9 +3,11 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "../../generated/prisma/client";
 import { DatabaseService } from "../../database/database.service";
 import { apiError } from "../auth/api-error";
+import { releaseOrderFulfillmentForCancellation } from "../fulfillment/fulfillment-order-hooks";
 import { reserveOrderAllocation } from "../fulfillment/reserve-order-allocation";
 import { writeAuditLog } from "../orders/order-write";
 import {
+  cancelSupplementBody,
   closeBody,
   idempotencyKey,
   resultBody,
@@ -27,7 +29,11 @@ const ORDER_INCLUDE = {
         include: {
           orderItem: true,
           deliveryResultLines: true,
-          returnReceiptLines: true,
+          returnReceiptLines: {
+            include: {
+              receipt: { select: { id: true, confirmedAt: true } },
+            },
+          },
         },
       },
       shipments: {
@@ -69,6 +75,18 @@ export function projectReconciliationOrder(order: OrderRecord) {
         (sum, line) => sum + line.notEligibleQuantity,
         0,
       );
+      const returnReceipts = item.returnReceiptLines
+        .map((line) => ({
+          return_receipt_id: line.receipt.id,
+          eligible_quantity: line.quantity,
+          damaged_quantity: line.notEligibleQuantity,
+          damage_reason: line.conditionReason,
+          confirmed_at: line.receipt.confirmedAt.toISOString(),
+        }))
+        .sort((left, right) =>
+          left.confirmed_at.localeCompare(right.confirmed_at) ||
+          left.return_receipt_id.localeCompare(right.return_receipt_id),
+        );
       const hasFinalResult = item.deliveryResultLines.length > 0;
       const warehouseHeld =
         !hasFinalResult && (!shipment || shipment.status === "DRAFT")
@@ -99,9 +117,13 @@ export function projectReconciliationOrder(order: OrderRecord) {
         delivered_quantity: delivered,
         returned_eligible_quantity: returned,
         returned_damaged_quantity: damaged,
+        returned_total_quantity: returned + damaged,
+        return_receipts: returnReceipts,
         warehouse_held_quantity: warehouseHeld,
         in_transit_quantity: inTransit,
-        outside_warehouse_quantity: outside,
+        // Closing requires evidence for the entire outstanding balance of each line.
+        lost_quantity: order.closedShortAt ? outside : 0,
+        outside_warehouse_quantity: order.closedShortAt ? 0 : outside,
       };
     });
     return {
@@ -137,7 +159,7 @@ export function projectReconciliationOrder(order: OrderRecord) {
       delivered_quantity: delivered,
       missing_quantity: missing,
       supplemental_in_process_quantity: processing,
-      supplemental_available_quantity: Math.max(0, missing - processing),
+      supplemental_available_quantity: order.closedShortAt ? 0 : Math.max(0, missing - processing),
     };
   });
   const delivered = items.length > 0 && items.every((item) => item.missing_quantity === 0);
@@ -302,7 +324,7 @@ export class ReconciliationService {
     const attempts = await this.db.deliveryAttempt.findMany({
       where: {
         carrierShipmentId: { not: null },
-        allocation: { warehouseId: actor.warehouseId },
+        allocation: { warehouseId: actor.warehouseId, order: { closedShortAt: null } },
       },
       orderBy: [{ reportedAt: "asc" }, { id: "asc" }],
       include: {
@@ -379,6 +401,12 @@ export class ReconciliationService {
           throw apiError(409, "IDEMPOTENCY_CONFLICT", "Idempotency-Key đã dùng cho dữ liệu khác.");
         return this.returnView(prior);
       }
+      const order = await tx.order.findUniqueOrThrow({
+        where: { id: preliminary.allocation.orderId },
+        select: { closedShortAt: true },
+      });
+      if (order.closedShortAt)
+        throw apiError(409, "RETURN_BLOCKED", "Đơn đã đóng giao thiếu, không thể ghi thêm hàng hoàn.");
       const attempt = await tx.deliveryAttempt.findUnique({
         where: { id: input.delivery_attempt_id },
         include: {
@@ -529,26 +557,17 @@ export class ReconciliationService {
           "SUPPLEMENT_BLOCKED",
           "Đơn chưa có lô gốc để đối soát giao bổ sung.",
         );
-      const unresolvedRoot = roots.find((allocation) =>
-        allocation.items.some((item) => {
-          if (item.deliveryResultLines.length === 0) return true;
-          const delivered = item.deliveryResultLines.reduce(
-            (sum, result) => sum + result.deliveredQuantity,
-            0,
-          );
-          const reconciled = item.returnReceiptLines.reduce(
-            (sum, receipt) =>
-              sum + receipt.quantity + receipt.notEligibleQuantity,
-            0,
-          );
-          return item.quantity - delivered - reconciled > 0;
-        }),
+      const awaitingResult = roots.some((lot) =>
+        lot.items.some((item) => item.deliveryResultLines.length === 0),
       );
-      if (unresolvedRoot)
+      const awaitingReturn = progress.lots.some((lot) =>
+        lot.lines.some((line) => line.outside_warehouse_quantity > 0),
+      );
+      if (awaitingResult || awaitingReturn)
         throw apiError(
           409,
           "SUPPLEMENT_ORIGIN_RECONCILIATION_PENDING",
-          "Cần đối soát xong hàng ngoài kho của lô gốc trước khi giao bổ sung.",
+          "Cần có kết quả giao và nhận đủ hàng hoàn tại kho gốc trước khi giao bù.",
         );
       const origin = roots.find(
         (allocation) =>
@@ -584,6 +603,30 @@ export class ReconciliationService {
         data: { version: { increment: 1 }, updatedById: actorId },
       });
       return { allocation_id: allocationId, order_id: id, status: "HELD" };
+    });
+  }
+
+  async cancelSupplement(rawId: string, rawAllocationId: string, raw: unknown, actorId: string) {
+    const id = uuid(rawId);
+    const allocationId = uuid(rawAllocationId, "allocation_id");
+    const { reason } = cancelSupplementBody(raw);
+    return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
+      await this.actor(tx, actorId, "COORDINATOR");
+      const order = await tx.order.findUnique({ where: { id } });
+      if (!order) throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
+      if (order.status !== "CONFIRMED" || order.closedShortAt)
+        throw apiError(409, "SUPPLEMENT_BLOCKED", "Đơn không còn được xử lý giao bù.");
+      await releaseOrderFulfillmentForCancellation(tx, id, actorId, reason, {
+        allocationId,
+        cancelSupplement: true,
+      });
+      const updated = await tx.order.update({
+        where: { id },
+        data: { version: { increment: 1 }, updatedById: actorId },
+        include: ORDER_INCLUDE,
+      });
+      return projectReconciliationOrder(updated);
     });
   }
 
@@ -636,11 +679,16 @@ export class ReconciliationService {
             quantity: line.outside_warehouse_quantity,
           })),
       );
-      if (!hasProvedShortResult || hasOpenWork || outside.length > 0)
+      const losses = new Map(input.losses.map((line) => [line.allocation_item_id, line.quantity]));
+      const matchesLosses = outside.length === losses.size &&
+        outside.every((line) => losses.get(line.allocation_item_id) === line.quantity);
+      if (!hasProvedShortResult || hasOpenWork || !matchesLosses)
         throw apiError(
           409,
           "CLOSE_SHORT_BLOCKED",
-          "Còn công việc hoặc hàng ngoài kho chưa được đối soát.",
+          !matchesLosses
+            ? "Số lượng mất phải khớp từng dòng chưa thu hồi. Nếu còn hàng đang về, hãy chờ kho nhận."
+            : "Cần có kết quả giao thiếu và hoàn tất các công việc đang xử lý.",
           outside,
         );
       const now = new Date();
@@ -656,10 +704,10 @@ export class ReconciliationService {
         action: "ORDER_CLOSED_SHORT",
         entityType: "ORDER",
         entityId: id,
-        afterState: { closed_short_at: now.toISOString(), short },
+        afterState: { closed_short_at: now.toISOString(), short, losses: input.losses },
         reason: input.reason,
       });
-      return { ...progress, fulfillment_outcome: "CLOSED_SHORT", closed_short_at: now.toISOString() };
+      return projectReconciliationOrder({ ...order, closedShortAt: now });
     });
   }
 }

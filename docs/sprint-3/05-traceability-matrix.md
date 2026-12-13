@@ -3,6 +3,7 @@
 - **Mã tài liệu:** `DOC-05`
 - **Trạng thái áp dụng:** Bản đặc tả chuẩn hóa hiện hành (Mục tiêu hoàn thiện **Sprint 3** của lộ trình 03 Sprint)
 - **Tài liệu đối chiếu:** [01-business-requirements.md](01-business-requirements.md), [02-functional-specification.md](02-functional-specification.md), [03-non-functional-requirements.md](03-non-functional-requirements.md), [04-test-cases.md](04-test-cases.md)
+- **Mốc mã và bằng chứng:** ứng dụng `4a3e2c4`, commit lưu báo cáo/ảnh `22c02f8`, baseline Sprint 2 `535777a`, [báo cáo nghiệm thu](ket-qua-kiem-thu-tich-hop.md).
 
 ---
 
@@ -41,8 +42,8 @@ Mỗi liên kết dưới đây phản ánh đúng quan hệ giải quyết vấ
 | **3** | `BP-04` | `BO-01`, `BO-08` | `FEAT-06` | `UC-12` — Nhập đơn hàng từ CSV | `BR-06`, `BR-09`, `BR-10`, `BR-11` | `AC-12.1`, `AC-12.2` | `TC-027`, `TC-028` |
 | **3** | `BP-01`, `BP-04`, `BP-08` | `BO-01`, `BO-02`, `BO-07`, `BO-08` | `FEAT-07` | `UC-13` — Tra cứu và theo dõi đơn hàng | `BR-02`, `BR-09`, `BR-23`, `BR-24` | `AC-13.1`, `AC-13.2` | `TC-006`, `TC-007`, `TC-029` |
 | **3** | `BP-04`, `BP-05` | `BO-01`, `BO-05`, `BO-08` | `FEAT-07` | `UC-14` — Quản lý vòng đời đơn hàng | `BR-06`, `BR-09`, `BR-10`, `BR-13`, `BR-14`, `BR-16` | `AC-14.1`, `AC-14.2`, `AC-14.3`, `AC-14.4`, `AC-14.5` | `TC-030`, `TC-033`, `TC-034`, `TC-035`, `TC-038` |
-| **3** | `BP-03`, `BP-05` | `BO-04` | `FEAT-08` | `UC-15` — Đánh giá và đề xuất kho đáp ứng đơn hàng | `BR-06`, `BR-07`, `BR-12` | `AC-15.1`, `AC-15.2`, `AC-15.3` | `TC-031`, `TC-032` |
-| **4** | `BP-05`, `BP-08` | `BO-03`, `BO-05`, `BO-07`, `BO-08` | `FEAT-09` | `UC-16` — Phân bổ đơn hàng và giữ tồn | `BR-06`, `BR-07`, `BR-09`, `BR-12`, `BR-13`, `BR-15`, `BR-23` | `AC-16.1`, `AC-16.2`, `AC-16.3`, `AC-16.4` | `TC-033`, `TC-034`, `TC-036`, `TC-037`, `TC-056` |
+| **3** | `BP-03`, `BP-05` | `BO-04` | `FEAT-08` | `UC-15` — Kiểm tra kho đủ hàng cho đơn | `BR-06`, `BR-07`, `BR-12` | `AC-15.1`, `AC-15.2`, `AC-15.3` | `TC-031`, `TC-032` |
+| **4** | `BP-05`, `BP-08` | `BO-03`, `BO-05`, `BO-07`, `BO-08` | `FEAT-09` | `UC-16` — Phân bổ đơn hàng và giữ tồn | `BR-06`, `BR-07`, `BR-09`, `BR-12`, `BR-13`, `BR-15`, `BR-23` | `AC-16.1`, `AC-16.2`, `AC-16.3`, `AC-16.4` | `TC-033`, `TC-034`, `TC-036`, `TC-037`, `TC-050`, `TC-056` |
 | **4** | `BP-06` | `BO-02`, `BO-05`, `BO-08` | `FEAT-10` | `UC-17` — Quản lý nhân sự theo kho | `BR-06`, `BR-09`, `BR-17` | `AC-17.1`, `AC-17.2` | `TC-039`, `TC-040` |
 | **4** | `BP-06` | `BO-05`, `BO-08` | `FEAT-10` | `UC-18` — Điều phối nhiệm vụ kho | `BR-03`, `BR-09`, `BR-17` | `AC-18.1`, `AC-18.2`, `AC-18.3` | `TC-041`, `TC-042`, `TC-043` |
 | **4** | `BP-01`, `BP-06` | `BO-02`, `BO-03`, `BO-05` | `FEAT-10` | `UC-19` — Soạn hàng và chuẩn bị bàn giao | `BR-02`, `BR-06`, `BR-18` | `AC-19.1`, `AC-19.2`, `AC-19.3` | `TC-043`, `TC-044` |
@@ -70,7 +71,7 @@ Mỗi liên kết dưới đây phản ánh đúng quan hệ giải quyết vấ
 | `BR-09` | Tính bất biến của Lịch sử biến động tồn kho và Nhật ký kiểm toán | `FEAT-02` .. `FEAT-07`, `FEAT-09` .. `FEAT-14` | `UC-03`, `UC-04`, `UC-07`, `UC-09`, `UC-10`, `UC-11`, `UC-12`, `UC-13`, `UC-14`, `UC-16`, `UC-17`, `UC-18`, `UC-20`, `UC-21`, `UC-22`, `UC-23`, `UC-24`, `UC-25` |
 | `BR-10` | Đơn hàng nháp (`DRAFT`), không lặp sản phẩm và Snapshot | `FEAT-06`, `FEAT-07` | `UC-11`, `UC-12`, `UC-14` |
 | `BR-11` | Nhập đơn hàng CSV nguyên tử (All-or-Nothing) và gom dòng cùng mã đơn | `FEAT-06` | `UC-12` |
-| `BR-12` | Đánh giá chỉ đọc và đề xuất một kho đáp ứng 100% đơn hàng | `FEAT-08`, `FEAT-09` | `UC-15`, `UC-16` |
+| `BR-12` | Đánh giá chỉ đọc các kho đáp ứng 100% đơn hàng | `FEAT-08`, `FEAT-09` | `UC-15`, `UC-16` |
 | `BR-13` | Xác nhận đơn hàng đồng thời phân bổ một kho và giữ tồn | `FEAT-07`, `FEAT-09` | `UC-14`, `UC-16` |
 | `BR-14` | Bảo vệ đơn hàng sau xác nhận và giới hạn sửa thông tin nhận hàng | `FEAT-07` | `UC-14` |
 | `BR-15` | Phân bổ đơn hàng, phân bổ lại trước bàn giao và tái sử dụng giao bổ sung | `FEAT-09`, `FEAT-14` | `UC-16`, `UC-24` |
@@ -158,7 +159,7 @@ Mỗi liên kết dưới đây phản ánh đúng quan hệ giải quyết vấ
 | `TC-047` | `AC-21.1` | `UC-21` | `FEAT-11` |
 | `TC-048` | `AC-21.2` | `UC-21` | `FEAT-11` |
 | `TC-049` | `AC-21.3`, `AC-07.4`, `NFR-04`, `NFR-06` | `UC-21`, `UC-07` | `FEAT-11`, `FEAT-04` |
-| `TC-050` | `AC-21.4`, `NFR-04`, `NFR-05` | `UC-21` | `FEAT-11` |
+| `TC-050` | `AC-16.4`, `AC-21.4`, `NFR-04`, `NFR-05` | `UC-16`, `UC-21` | `FEAT-09`, `FEAT-11` |
 | `TC-051` | `AC-22.1`, `NFR-12` | `UC-22` | `FEAT-12` |
 | `TC-052` | `AC-22.2` | `UC-22` | `FEAT-12` |
 | `TC-053` | `AC-22.3`, `AC-22.4`, `NFR-05` | `UC-22` | `FEAT-12` |
@@ -169,3 +170,49 @@ Mỗi liên kết dưới đây phản ánh đúng quan hệ giải quyết vấ
 | `TC-058` | `AC-25.1` | `UC-25` | `FEAT-14` |
 | `TC-059` | `AC-25.2`, `NFR-06` | `UC-25` | `FEAT-14` |
 | `TC-060` | `NFR-07`, `NFR-08`, `NFR-10`, `NFR-11`, `NFR-12` | Kiểm thử kỹ thuật hệ thống | Hạ tầng & Bảo toàn dữ liệu |
+
+---
+
+## 6. Chuỗi truy vết PBI → UC → AC → mã nguồn → TC → bằng chứng
+
+Mỗi AC được liệt kê đúng một lần trong bảng dưới. `PASS một phần` giữ nguyên các nhánh chưa được chạy hoặc còn phụ thuộc [quy tắc nghiệp vụ đã chốt](README.md#quy-tắc-xử-lý-đơn-hàng). Trạng thái từng TC chi tiết nằm tại [DOC-04 mục 4](04-test-cases.md#4-trạng-thái-thực-thi-theo-từng-tc-tại-mốc-4a3e2c4).
+
+| PBI / UC | AC | Mã nguồn chính | TC và trạng thái bằng chứng |
+| :--- | :--- | :--- | :--- |
+| `PBI-01` · `UC-01` | `AC-01.1..01.4` | `modules/auth`, middleware phiên | `TC-001` PASS; `TC-002` chưa đối chiếu riêng; `TC-003` PASS; `TC-004` chưa đối chiếu riêng. |
+| `PBI-01` · `UC-02` | `AC-02.1..02.3` | controller/projection theo vai trò trong auth, catalog, orders, inventory | `TC-005..007` PASS cho các nhánh Sprint 3 đã chạy. |
+| `PBI-01` · `UC-03` | `AC-03.1..03.4` | `modules/admin/admin-users*` | `TC-008..011` PASS trên PostgreSQL mới. |
+| `PBI-02` · `UC-04` | `AC-04.1..04.3` | `modules/admin/admin-carriers*`, transport | `TC-012`, `TC-013` PASS một phần; ma trận `inactive` chưa tách đủ. |
+| `PBI-03` · `UC-05` | `AC-05.1`, `AC-05.2` | `modules/products` | `TC-006` PASS; `TC-014` PASS một phần. |
+| `PBI-03` · `UC-06` | `AC-06.1`, `AC-06.2` | `modules/warehouses` | `TC-007` PASS; `TC-015` PASS một phần. |
+| `PBI-03` · `UC-07` | `AC-07.1..07.4` | `modules/products`, `modules/warehouses` | `TC-016` chưa đối chiếu riêng; `TC-017`, `TC-018`, `TC-023`, `TC-049`, `TC-054` cung cấp bằng chứng từng phần. |
+| `PBI-03` · `UC-08` | `AC-08.1`, `AC-08.2` | `modules/inventory` | `TC-007` PASS; `TC-019` PASS một phần. |
+| `PBI-03` · `UC-09` | `AC-09.1..09.4` | `modules/inventory` | `TC-020`, `TC-023` PASS một phần; `TC-021`, `TC-022` chưa đối chiếu riêng ở báo cáo mục tiêu. |
+| `PBI-03` · `UC-10` | `AC-10.1`, `AC-10.2` | `modules/inventory` và `InventoryMovement` | `TC-024` PASS một phần. |
+| `PBI-04` · `UC-11` | `AC-11.1..11.3` | `modules/orders` | `TC-025`, `TC-026` PASS. |
+| `PBI-04` · `UC-12` | `AC-12.1`, `AC-12.2` | `csv-import.parser`, `csv-order-import` | `TC-027`, `TC-028` PASS. |
+| `PBI-04` · `UC-13` | `AC-13.1`, `AC-13.2` | `modules/orders`, reconciliation projection | `TC-006`, `TC-007`, `TC-029` PASS cho nhánh đã chạy. |
+| `PBI-05` · `UC-14` | `AC-14.1`, `AC-14.2`, `AC-14.4`, `AC-14.5` | `modules/orders`, fulfillment hooks | `TC-030`, `TC-033`, `TC-034`, `TC-038` PASS. |
+| `PBI-05` · `UC-14` | `AC-14.3` | `modules/orders` | `TC-035` PASS một phần; `QD-01` chờ TV1. |
+| `PBI-05` · `UC-15` | `AC-15.1` | order availability | `TC-031` PASS cho đủ/thiếu từng kho. |
+| `PBI-05` · `UC-15` | `AC-15.2`, `AC-15.3` | order availability | `TC-031` PASS ngày 13/12, chọn kho thứ hai trong hai kho đủ hàng; `TC-032` PASS. |
+| `PBI-05` · `UC-16` | `AC-16.1..16.3` | `reserve-order-allocation`, fulfillment | `TC-033`, `TC-034` PASS; `TC-036` PASS một phần cho phân bổ lại. |
+| `PBI-05` · `UC-16` | `AC-16.4` | fulfillment phân bổ lại/hủy; API hủy lô bổ sung | `TC-037` PASS phần phân bổ lại; `TC-050` kiểm hủy riêng lô bù, hủy lặp và tranh chấp với bàn giao ngày 13/12, đạt. |
+| `PBI-06` · `UC-17` | `AC-17.1`, `AC-17.2` | admin users, fulfillment staff assignment | `TC-039`, `TC-040` chưa đối chiếu riêng. |
+| `PBI-06` · `UC-18` | `AC-18.1..18.3` | fulfillment tasks | `TC-041..043` chưa đối chiếu riêng. |
+| `PBI-06` · `UC-19` | `AC-19.1..19.3` | fulfillment task actions | `TC-043` chưa đối chiếu riêng; `TC-044` PASS. |
+| `PBI-07` · `UC-20` | `AC-20.1`, `AC-20.2` | transport shipment service | `TC-045` PASS. |
+| `PBI-07` · `UC-20` | `AC-20.3`, `AC-20.4` | transport shipment service | `TC-046` PASS một phần. |
+| `PBI-07` · `UC-21` | `AC-21.1..21.4` | transport handover, inventory ledger | `TC-047..049` PASS; `TC-050` PASS một phần cho tranh chấp hiện hành. |
+| `PBI-08` · `UC-22` | `AC-22.1..22.4` | `modules/reconciliation` | `TC-051..053` PASS. |
+| `PBI-08` · `UC-23` | `AC-23.1..23.3` | reconciliation return receipt | `TC-054`, `TC-055` PASS. |
+| `PBI-08` · `UC-24` | `AC-24.1..24.3` | reconciliation ceiling, fulfillment allocation | `TC-056`, `TC-057` PASS một phần; ngày 13/12 đã kiểm đạt điều kiện nhận đủ hàng hoàn tại kho gốc và tranh chấp lượng bù. |
+| `PBI-08` · `UC-25` | `AC-25.1..25.3` | reconciliation close-short; `losses` trong `AuditLog` | `TC-055` PASS; `TC-058`, `TC-059` đã kiểm đối soát vật lý và bổ sung ca khai báo mất ngày 13/12, đạt trên các nhánh đã chạy. |
+
+### Bằng chứng kỹ thuật và giới hạn kết luận
+
+Bảng gồm các kết quả cũ và phần bổ sung được ghi ngày 13/12. [Báo cáo chạy lại](ket-qua-kiem-thu-tich-hop.md#kiểm-tra-bổ-sung-ngày-13122026) tách bản làm việc khỏi số liệu ngày 12/12 dưới đây.
+
+- Backend unit `69/69`, Frontend API `4/4`, Frontend TS/React `29/29`, Sprint 3 HTTP/DB `22/22`, Admin integration `6/6`, check/lint/build và health mục tiêu đều đạt trên môi trường ghi trong báo cáo.
+- `TC-060` đạt một phần với CSV 5.000 dòng `7,252 s`, đánh giá p95 `42,9 ms`, fixture nâng cấp và lô `ISSUED` cũ. Nghiệm thu trên bản sao DB đang vận hành và ngắt mạng ngoài ở cấp máy chưa được thực hiện.
+- Bộ acceptance lịch sử `12` đạt, `38` lỗi dùng hợp đồng Sprint 1/2 đã nghỉ. Kết quả đó là bằng chứng cần lưu cho quản lý thay đổi, không thay thế bộ Sprint 3 và không được diễn giải thành 38 lỗi của đặc tả hiện hành.

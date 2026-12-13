@@ -7,12 +7,12 @@ export async function releaseOrderFulfillmentForCancellation(
   orderId: string,
   actorId: string | null,
   reason: string | null,
-  replacement?: { allocationId: string; warehouseId: string },
+  target?: { allocationId: string; warehouseId: string } | { allocationId: string; cancelSupplement: true },
 ): Promise<void> {
   // Unit doubles written before Sprint 2 do not expose the additive delegate.
   if (!(tx as unknown as { allocation?: unknown }).allocation) return;
   const allocations = await tx.allocation.findMany({
-    where: { orderId, ...(replacement ? { id: replacement.allocationId } : {}) },
+    where: { orderId, ...(target ? { id: target.allocationId } : {}) },
     include: {
       items: { include: { orderItem: { select: { productId: true } } } },
       task: true,
@@ -21,6 +21,11 @@ export async function releaseOrderFulfillmentForCancellation(
     },
     orderBy: [{ warehouseId: "asc" }, { id: "asc" }],
   });
+  if (target && "cancelSupplement" in target &&
+      (allocations[0]?.status !== "HELD" || !allocations[0].originAllocationId)) {
+    throw apiError(409, "SUPPLEMENT_NOT_CANCELLABLE", "Chỉ được hủy lô giao bù chưa bàn giao của đơn này.");
+  }
+  const replacement = target && "warehouseId" in target ? target : undefined;
   if (replacement && (allocations[0]?.status !== "HELD" || allocations[0].originAllocationId)) {
     throw apiError(409, "ALLOCATION_NOT_REPLACEABLE", "Chỉ phân bổ lại lô ban đầu đang giữ hàng.");
   }

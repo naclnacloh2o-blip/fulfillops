@@ -132,8 +132,29 @@ export function supplementBody(raw: unknown) {
   };
 }
 
-export function closeBody(raw: unknown) {
+export function cancelSupplementBody(raw: unknown) {
   const body = object(raw);
   only(body, ["reason"]);
   return { reason: text(body.reason, "reason")! };
+}
+
+export function closeBody(raw: unknown) {
+  const body = object(raw);
+  only(body, ["reason", "losses"]);
+  const entries = body.losses === undefined ? [] : body.losses;
+  if (!Array.isArray(entries) || entries.length > 1000)
+    throw apiError(400, "VALIDATION_ERROR", "Danh sách hàng mất không hợp lệ.");
+  const losses = entries.map((value) => {
+    const line = object(value);
+    only(line, ["allocation_item_id", "quantity", "reason", "evidence"]);
+    return {
+      allocation_item_id: uuid(line.allocation_item_id, "Dòng hàng mất"),
+      quantity: quantity(line.quantity, "Số lượng mất", 1),
+      reason: text(line.reason, "Lý do mất hàng")!,
+      evidence: text(line.evidence, "Mã hoặc liên kết chứng cứ")!,
+    };
+  });
+  if (new Set(losses.map((line) => line.allocation_item_id)).size !== losses.length)
+    throw apiError(400, "VALIDATION_ERROR", "Dòng hàng mất không được trùng.");
+  return { reason: text(body.reason, "Lý do đóng đơn")!, losses };
 }

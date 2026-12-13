@@ -136,6 +136,48 @@ async function recordReturn(context, attemptId, key, line) {
   });
 }
 
+async function createSupplement(context, quantity) {
+  return send(`/reconciliation/orders/${context.ids.order}/supplements`, {
+    method: "POST",
+    session: context.coordinator,
+    body: {
+      warehouse_id: context.ids.warehouse,
+      lines: [{ order_item_id: context.ids.orderItem, quantity }],
+      reason: "Khách yêu cầu giao bù",
+    },
+  });
+}
+
+async function prepareSupplement(context) {
+  const result = await recordResult(context, context.quantity - 2);
+  assert.equal(result.status, 201);
+  const receipt = await recordReturn(context, result.data.delivery_attempt_id, `return-${randomUUID()}`,
+    { eligible_quantity: 2, damaged_quantity: 0 });
+  assert.equal(receipt.status, 201);
+  const supplement = await createSupplement(context, 2);
+  assert.equal(supplement.status, 201);
+  const allocation = supplement.data.allocation_id;
+  await rows("UPDATE warehouse_tasks SET status='READY',assignee_id=$2,ready_at=now() WHERE allocation_id=$1",
+    [allocation, context.staff.id]);
+  const draft = await send("/carrier-demo/shipments", {
+    method: "POST", session: context.coordinator,
+    headers: { "Idempotency-Key": `supp-${randomUUID()}` },
+    body: {
+      allocation_id: allocation, carrier_id: context.ids.carrier,
+      handover_due_at: new Date(Date.now() + 86_400_000).toISOString(),
+    },
+  });
+  assert.equal(draft.status, 201, JSON.stringify(draft.data));
+  const { id: shipment, lines, version } = draft.data;
+  const allocationItem = lines[0].allocation_item_id;
+  const handover = () => send(`/carrier-demo/shipments/${shipment}/handover`, {
+    method: "POST", session: context.coordinator,
+    body: { expected_version: version, evidence: "Biên bản giao bù",
+      lines: [{ allocation_item_id: allocationItem, actual_quantity: 2 }] },
+  });
+  return { ...context, quantity: 2, ids: { ...context.ids, allocation, allocationItem, shipment }, handover };
+}
+
 test("TC-053/056/057: result is role-scoped and concurrent supplement stays below the per-line ceiling", async () => {
   const context = await makeHandedOverLot({ quantity: 4, onHandAfterHandover: 16 });
   const forbidden = await recordResult(context, 2, context.staff);
@@ -247,6 +289,27 @@ test("TC-054/058/059: damaged return does not increase stock and physically reco
   });
   assert.equal(receipt.status, 201);
   assert.equal((await stock(context.ids.warehouse, context.ids.product)).quantity, 8);
+  const returnProgress = await get(
+    `/reconciliation/orders/${context.ids.order}`,
+    context.coordinator,
+  );
+  const returnLine = returnProgress.lots[0].lines[0];
+  assert.equal(returnLine.returned_eligible_quantity, 0);
+  assert.equal(returnLine.returned_damaged_quantity, 2);
+  assert.equal(returnLine.returned_total_quantity, 2);
+  assert.deepEqual(returnLine.return_receipts.map((entry) => ({
+    return_receipt_id: entry.return_receipt_id,
+    eligible_quantity: entry.eligible_quantity,
+    damaged_quantity: entry.damaged_quantity,
+    damage_reason: entry.damage_reason,
+    confirmed_at_is_string: typeof entry.confirmed_at === "string",
+  })), [{
+    return_receipt_id: receipt.data.return_receipt_id,
+    eligible_quantity: 0,
+    damaged_quantity: 2,
+    damage_reason: "Vỡ hoàn toàn",
+    confirmed_at_is_string: true,
+  }]);
 
   const noLotOrder = randomUUID();
   const noLotItem = randomUUID();
@@ -410,4 +473,109 @@ test("TC-054/055: origin return stays open after supplemental delivery and remai
     ),
     false,
   );
+});
+
+test("QD-03: cancel only a held supplement, release once and cancel its task and draft", async () => {
+  const context = await makeHandedOverLot({ quantity: 4, onHandAfterHandover: 16 });
+  const lot = await prepareSupplement(context);
+  const cancel = (id, body = { reason: "Khách dừng nhận bù" }, session = context.coordinator) =>
+    send(`/reconciliation/orders/${context.ids.order}/supplements/${id}/cancel`, { method: "POST", session, body });
+  assert.equal((await cancel(lot.ids.allocation, {})).status, 400);
+  assert.equal((await cancel(lot.ids.allocation, undefined, context.staff)).status, 403);
+  assert.equal((await cancel(context.ids.allocation)).status, 409);
+  assert.equal((await cancel(randomUUID())).status, 409);
+  const before = await stock(context.ids.warehouse, context.ids.product);
+  assert.equal(before.reserved_quantity, 2);
+  const race = await Promise.all([cancel(lot.ids.allocation), cancel(lot.ids.allocation)]);
+  assert.deepEqual(race.map((r) => r.status).sort(), [201, 409]);
+  const cancelled = race.find((r) => r.status === 201);
+  assert.equal(cancelled.data.items[0].supplemental_in_process_quantity, 0);
+  assert.equal(cancelled.data.items[0].supplemental_available_quantity, 2);
+  assert.equal(cancelled.data.items[0].delivered_quantity, 2);
+  assert.equal((await lot.handover()).status, 409);
+  const after = await stock(context.ids.warehouse, context.ids.product);
+  assert.equal(after.reserved_quantity, 0);
+  assert.equal(after.quantity, before.quantity);
+  assert.deepEqual(await rows(
+    `SELECT a.status allocation,t.status task,s.status shipment FROM allocations a
+     JOIN warehouse_tasks t ON t.allocation_id=a.id JOIN carrier_shipments s ON s.allocation_id=a.id
+     WHERE a.id=$1`, [lot.ids.allocation]),
+    [{ allocation: "CANCELLED", task: "CANCELLED", shipment: "CANCELLED" }]);
+  assert.deepEqual(await rows(
+    "SELECT delta_reserved FROM inventory_movements WHERE movement_type='RELEASE' AND reference_id=$1",
+    [lot.ids.allocation]), [{ delta_reserved: -2 }]);
+  assert.equal((await createSupplement(context, 2)).status, 201);
+});
+
+test("QD-03/04: handed-over supplement cannot be cancelled, next lot waits for its return", async () => {
+  const context = await makeHandedOverLot({ quantity: 3, onHandAfterHandover: 12 });
+  const lot = await prepareSupplement(context);
+  const handover = await lot.handover();
+  assert.equal(handover.status, 200, JSON.stringify(handover.data));
+  const cancel = await send(`/reconciliation/orders/${context.ids.order}/supplements/${lot.ids.allocation}/cancel`,
+    { method: "POST", session: context.coordinator, body: { reason: "Quá muộn" } });
+  assert.equal(cancel.status, 409);
+  const result = await recordResult(lot, 1);
+  assert.equal(result.status, 201);
+  const early = await createSupplement(context, 1);
+  assert.equal(early.status, 409);
+  assert.equal(early.data.code, "SUPPLEMENT_ORIGIN_RECONCILIATION_PENDING");
+  const receipt = await recordReturn(lot, result.data.delivery_attempt_id, `return-${randomUUID()}`,
+    { eligible_quantity: 1, damaged_quantity: 0 });
+  assert.equal(receipt.status, 201);
+  assert.equal((await createSupplement(context, 1)).status, 201);
+});
+
+test("QD-03: handover and cancellation cannot both change inventory", async () => {
+  const context = await makeHandedOverLot({ quantity: 3, onHandAfterHandover: 12 });
+  const lot = await prepareSupplement(context);
+  const [handover, cancel] = await Promise.all([
+    lot.handover(),
+    send(`/reconciliation/orders/${context.ids.order}/supplements/${lot.ids.allocation}/cancel`,
+      { method: "POST", session: context.coordinator, body: { reason: "Khách dừng nhận" } }),
+  ]);
+  const issued = handover.status === 200;
+  assert.deepEqual([handover.status, cancel.status], issued ? [200, 409] : [409, 201]);
+  const after = await stock(context.ids.warehouse, context.ids.product);
+  assert.equal(after.quantity, issued ? 12 : 14);
+  assert.equal(after.reserved_quantity, 0);
+});
+
+test("QD-05: close with exact loss evidence after a partial return, reject extra returns", async () => {
+  const context = await makeHandedOverLot({ quantity: 10, onHandAfterHandover: 90 });
+  const result = await recordResult(context, 7);
+  assert.equal(result.status, 201);
+  const receipt = await recordReturn(context, result.data.delivery_attempt_id, `return-${randomUUID()}`,
+    { eligible_quantity: 2, damaged_quantity: 0 });
+  assert.equal(receipt.status, 201);
+  const url = `/reconciliation/orders/${context.ids.order}`;
+  const close = (losses) => send(url + "/close-short", {
+    method: "POST", session: context.coordinator, body: { reason: "Khách dừng nhận", losses },
+  });
+  const loss = { allocation_item_id: context.ids.allocationItem, quantity: 1,
+    reason: "Hãng vận chuyển xác nhận thất lạc", evidence: "BB-MAT-01" };
+  assert.equal((await close()).status, 409);
+  assert.equal((await close([{ ...loss, evidence: " " }])).status, 400);
+  assert.equal((await close([loss, loss])).status, 400);
+  assert.equal((await close([{ ...loss, allocation_item_id: randomUUID() }])).status, 409);
+  assert.equal((await close([{ ...loss, quantity: 2 }])).status, 409);
+  const closed = await close([loss]);
+  assert.equal(closed.status, 201);
+  assert.equal(closed.data.fulfillment_outcome, "CLOSED_SHORT");
+  assert.equal(closed.data.lots[0].lines[0].lost_quantity, 1);
+  const projected = await get(url, context.coordinator);
+  assert.equal(projected.lots[0].lines[0].lost_quantity, 1);
+  assert.equal(projected.lots[0].lines[0].outside_warehouse_quantity, 0);
+  assert.equal(projected.items[0].delivered_quantity, 7);
+  assert.equal(projected.items[0].supplemental_available_quantity, 0);
+  assert.equal((await createSupplement(context, 1)).status, 409);
+  const audit = await rows("SELECT after_state FROM audit_logs WHERE entity_id=$1 AND action='ORDER_CLOSED_SHORT'",
+    [context.ids.order]);
+  assert.deepEqual(audit[0].after_state.losses, [loss]);
+  assert.equal((await get("/reconciliation/returns/eligible", context.staff)).items.some(
+    (item) => item.delivery_attempt_id === result.data.delivery_attempt_id), false);
+  const late = await recordReturn(context, result.data.delivery_attempt_id, `return-${randomUUID()}`,
+    { eligible_quantity: 1, damaged_quantity: 0 });
+  assert.equal(late.status, 409);
+  assert.equal((await stock(context.ids.warehouse, context.ids.product)).quantity, 92);
 });

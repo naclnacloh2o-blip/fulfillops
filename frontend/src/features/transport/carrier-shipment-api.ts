@@ -104,9 +104,15 @@ function idempotencyKey() {
 }
 
 export const carrierShipmentApi = {
-  eligibleAllocations: () =>
+  eligibleAllocations: (
+    filters: { q?: string; page?: number; page_size?: number } = {},
+  ) =>
     request<Page<EligibleAllocation>>(
-      "/api/carrier-demo/eligible-allocations?page=1&page_size=100",
+      `/api/carrier-demo/eligible-allocations${buildQuery({
+        page: filters.page ?? 1,
+        page_size: filters.page_size ?? 100,
+        q: filters.q,
+      })}`,
     ),
   eligibleCarriers: (handoverDueAt: string) =>
     request<

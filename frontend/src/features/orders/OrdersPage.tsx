@@ -1203,7 +1203,7 @@ export function OrdersPage({
                   ) : <p role="status">Chưa có một kho đáp ứng toàn bộ đơn hàng.</p>}
                 </div>
               )}
-              <p className="field-hint">Chưa có dữ liệu xếp kho theo khoảng cách.</p>
+              <p className="field-hint">Điều phối viên tự chọn một kho đủ toàn bộ đơn hàng.</p>
               {availability.warehouses.length === 0 ? (
                 <p style={{ fontSize: "13px" }}>
                   Hiện chưa có kho hoạt động nào trong hệ thống.

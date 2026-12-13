@@ -25,6 +25,7 @@ export interface ReconciliationOrder {
     warehouse_id: string;
     warehouse_code: string;
     status: string;
+    shipment: { tracking_code: string } | null;
     lines: Array<{
       allocation_item_id: string;
       order_item_id: string;
@@ -33,6 +34,15 @@ export interface ReconciliationOrder {
       delivered_quantity: number;
       returned_eligible_quantity: number;
       returned_damaged_quantity: number;
+      returned_total_quantity: number;
+      return_receipts: Array<{
+        return_receipt_id: string;
+        eligible_quantity: number;
+        damaged_quantity: number;
+        damage_reason: string | null;
+        confirmed_at: string;
+      }>;
+      lost_quantity: number;
       warehouse_held_quantity: number;
       in_transit_quantity: number;
       outside_warehouse_quantity: number;
@@ -95,10 +105,10 @@ export const reconciliationApi = {
       damage_reason?: string;
     }>;
     reason?: string;
-  }) =>
-    request("/api/reconciliation/returns", {
+  }, key: string) =>
+    request<{ return_receipt_id: string }>("/api/reconciliation/returns", {
       method: "POST",
-      headers: { "Idempotency-Key": commandKey() },
+      headers: { "Idempotency-Key": key },
       body: JSON.stringify(payload),
     }),
   order: (id: string) =>
@@ -117,9 +127,25 @@ export const reconciliationApi = {
       `/api/reconciliation/orders/${encodeURIComponent(orderId)}/supplements`,
       { method: "POST", body: JSON.stringify(payload) },
     ),
-  closeShort: (orderId: string, reason: string) =>
+  cancelSupplement: (orderId: string, allocationId: string, reason: string) =>
+    request<ReconciliationOrder>(
+      `/api/reconciliation/orders/${encodeURIComponent(orderId)}/supplements/${encodeURIComponent(allocationId)}/cancel`,
+      { method: "POST", body: JSON.stringify({ reason }) },
+    ),
+  closeShort: (
+    orderId: string,
+    payload: {
+      reason: string;
+      losses?: Array<{
+        allocation_item_id: string;
+        quantity: number;
+        reason: string;
+        evidence: string;
+      }>;
+    },
+  ) =>
     request<ReconciliationOrder>(
       `/api/reconciliation/orders/${encodeURIComponent(orderId)}/close-short`,
-      { method: "POST", body: JSON.stringify({ reason }) },
+      { method: "POST", body: JSON.stringify(payload) },
     ),
 };

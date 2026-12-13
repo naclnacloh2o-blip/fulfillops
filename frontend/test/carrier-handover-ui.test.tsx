@@ -210,3 +210,56 @@ test("TV8 coordinator creates DRAFT shipment, records carrier refusal, and confi
   );
   assert.equal(handoverPayload?.evidence, "Biên bản #BB-01");
 });
+
+test("coordinator identifies similar lots and searches or pages beyond the first 100", async () => {
+  const requestedAllocationUrls: string[] = [];
+  const secondAllocation = {
+    ...allocation,
+    id: "00000000-0000-4000-8000-000000000002",
+    allocation_id: "00000000-0000-4000-8000-000000000002",
+    lines: [{ ...allocation.lines[0], allocation_item_id: "line-2", quantity: 2 }],
+  };
+
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith("/api/carrier-demo/eligible-allocations")) {
+      requestedAllocationUrls.push(url);
+      const params = new URLSearchParams(url.split("?")[1]);
+      const page = Number(params.get("page"));
+      const q = params.get("q");
+      return json({
+        items: q === "SKU-01" ? [secondAllocation] : page === 1 ? [allocation, secondAllocation] : [secondAllocation],
+        page,
+        page_size: 100,
+        total: q === "SKU-01" ? 1 : 101,
+      });
+    }
+    if (url.startsWith("/api/carrier-demo/carriers/eligible")) {
+      return json({
+        items: [carrier], page: 1, page_size: 100, total: 1,
+        eligible_total: 1, ineligible_total: 0, business_date: "2026-12-09",
+      });
+    }
+    if (url.startsWith("/api/carrier-demo/shipments?")) {
+      return json({ items: [], page: 1, page_size: 100, total: 0 });
+    }
+    throw new Error(`Unexpected fetch: ${url}`);
+  }) as typeof fetch;
+
+  render(<CarrierHandoverPanel />);
+
+  const lotSelect = await screen.findByLabelText("Lô phân bổ") as HTMLSelectElement;
+  await waitFor(() => assert.equal(lotSelect.options.length, 3));
+  assert.match(lotSelect.options[1].text, /Lô 00000001 · SKU-01 × 5/);
+  assert.match(lotSelect.options[2].text, /Lô 00000002 · SKU-01 × 2/);
+
+  fireEvent.click(screen.getByRole("button", { name: "Trang lô sau →" }));
+  await waitFor(() => assert.ok(requestedAllocationUrls.some((url) => url.includes("page=2"))));
+
+  fireEvent.change(screen.getByLabelText("Tìm lô phân bổ"), {
+    target: { value: "SKU-01" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Tìm lô" }));
+  await waitFor(() => assert.ok(requestedAllocationUrls.some((url) => url.includes("q=SKU-01"))));
+  assert.match(screen.getByText(/Trang 1\/1 · 1 lô/).textContent ?? "", /1 lô/);
+});

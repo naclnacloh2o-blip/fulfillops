@@ -54,6 +54,18 @@ export class ReconciliationController {
     return this.reconciliation.supplement(id, body, request.auth!.user.id);
   }
 
+  @Post("orders/:id/supplements/:allocationId/cancel")
+  @Authorized("COORDINATOR")
+  cancelSupplement(
+    @Req() request: AuthRequest,
+    @Param("id") id: string,
+    @Param("allocationId") allocationId: string,
+    @Body() body: unknown,
+  ) {
+    assertJsonContentType(request.headers);
+    return this.reconciliation.cancelSupplement(id, allocationId, body, request.auth!.user.id);
+  }
+
   @Post("orders/:id/close-short")
   @Authorized("COORDINATOR")
   closeShort(

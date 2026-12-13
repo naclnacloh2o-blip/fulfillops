@@ -3,6 +3,8 @@
 - **Mã tài liệu:** `DOC-01`
 - **Trạng thái áp dụng:** Bản đặc tả chuẩn hóa hiện hành (Mục tiêu hoàn thiện **Sprint 3** của lộ trình 03 Sprint)
 - **Phạm vi:** Toàn bộ 06 cụm nghiệp vụ · 14 Feature (`FEAT-01` .. `FEAT-14`) · 25 Use Case (`UC-01` .. `UC-25`)
+- **Mốc tài liệu đã lưu trong Git:** `762c6cc`; mốc hành vi Sprint 2 dùng để so sánh: tag `sprint-2` tại commit hợp nhất `535777a`.
+- **Nguyên tắc trạng thái:** Nội dung trong tài liệu này là yêu cầu cần nghiệm thu. Việc một yêu cầu đã được mô tả hoặc đã có mã nguồn không đồng nghĩa đã đạt cho đến khi có kết quả chạy gắn với đúng commit bàn giao trong `ket-qua-kiem-thu-tich-hop.md`.
 
 ---
 
@@ -21,7 +23,7 @@ Khi chưa có một hệ thống điều phối tập trung và nhất quán, do
 - **Quản lý danh mục và nhiều kho thiếu đồng nhất:** Mã sản phẩm, đơn vị tính, trạng thái hoạt động của từng kho và từng đối tác vận chuyển dễ bị sửa đổi hoặc ngừng sử dụng thiếu kiểm soát, gây nhầm lẫn ý nghĩa số liệu tồn kho và làm gián đoạn các lô hàng đang xử lý dở dang.
 - **Khó nắm bắt lượng hàng thực sự có thể bán và cam kết giao:** Dễ nhầm lẫn giữa tổng hàng đang nằm vật lý trong kho với lượng hàng đã hứa giữ cho các đơn hàng khác, hoặc đánh đồng mặt hàng chưa từng được kiểm kê khai báo với mặt hàng đã kiểm kê hết hàng.
 - **Tiếp nhận đơn hàng dễ trùng lặp và thất lạc tiến độ:** Việc nhập đơn lẻ hoặc nhập danh sách nhiều đơn dễ xảy ra trùng mã đơn, lặp mặt hàng, lưu dở dang một phần danh sách khi có dòng sai sót và rất khó theo dõi từng mặt hàng đã đi tới khâu nào.
-- **Khó chọn kho đáp ứng đủ hàng và rủi ro hứa giao vượt tồn kho:** Điều phối viên phải đối chiếu thủ công nhiều kho để tìm kho đủ toàn bộ đơn và gần khách hàng; nếu chốt xác nhận đơn mà chưa giữ hàng ngay thì dễ dẫn tới nhiều đơn cùng tranh một lượng hàng cuối cùng.
+- **Khó chọn kho đáp ứng đủ hàng và rủi ro hứa giao vượt tồn kho:** Điều phối viên phải đối chiếu thủ công nhiều kho để tìm kho đủ toàn bộ đơn; nếu chốt xác nhận đơn mà chưa giữ hàng ngay thì dễ dẫn tới nhiều đơn cùng tranh một lượng hàng cuối cùng.
 - **Phân công công việc tại kho và xử lý thiếu hàng còn rời rạc:** Khó kiểm soát nhân viên nào thuộc kho nào, xử lý chuyển giao ra sao khi nhân viên nghỉ hoặc bị khóa tài khoản, và thiếu quy trình chuẩn khi nhân viên phát hiện hàng thực tế trên kệ không đủ như sổ sách.
 - **Mơ hồ trách nhiệm giữ hàng và thời điểm trừ tồn kho khi bàn giao:** Nếu trừ tồn kho quá sớm ngay khi nhân viên mới đóng gói xong nhưng đối tác chưa nhận hàng, số liệu kho sẽ bị lệch khi đối tác từ chối nhận hoặc đổi đơn vị vận chuyển; ngược lại, nếu bàn giao thiếu đối chiếu nguyên lô sẽ dễ phát sinh tranh chấp.
 - **Đối soát hàng giao thiếu, hàng hoàn và giao bổ sung dễ sai số:** Việc giao thất bại ngoài thực địa dễ bị hiểu nhầm là hàng đã quay về kho làm sinh ra tồn kho ảo; khi giao bù nhiều đợt dễ tính chồng chéo dẫn tới giao vượt số lượng khách đặt hoặc khép đơn khi vẫn còn hàng ngoài kho chưa đối soát.
@@ -40,7 +42,7 @@ Khi chưa có một hệ thống điều phối tập trung và nhất quán, do
 1. **Tập trung hóa một nguồn dữ liệu chuẩn** cho danh mục đối tác, sản phẩm, kho hàng, tồn kho và đơn hàng với cơ chế ngừng hoạt động an toàn, bảo toàn nguyên vẹn lịch sử.
 2. **Phân định chặt chẽ quyền hạn và phạm vi dữ liệu** giữa quản trị, điều phối và nhân viên từng kho ngay tại tầng xử lý nghiệp vụ.
 3. **Kiểm soát minh bạch ba đại lượng tồn kho** (tồn thực tế, tồn đang giữ, tồn khả dụng) kèm sổ lịch sử biến động bất biến xuyên suốt mọi khâu.
-4. **Bảo đảm tính chắc chắn của cam kết đơn hàng** bằng cách đánh giá đề xuất một kho gần khách hàng nhất đáp ứng đủ 100% đơn và gắn kết việc xác nhận đơn với giữ đủ hàng và tạo nhiệm vụ kho trong cùng một bước không tách rời.
+4. **Bảo đảm tính chắc chắn của cam kết đơn hàng** bằng cách cho điều phối viên chọn một kho đang hoạt động đáp ứng đủ 100% đơn và gắn kết việc xác nhận đơn với giữ đủ hàng và tạo nhiệm vụ kho trong cùng một bước không tách rời.
 5. **Chuẩn hóa ranh giới trách nhiệm giữa kho và đối tác vận chuyển**, trong đó nhân viên kho chuẩn bị hàng tới mốc sẵn sàng bàn giao (`READY`) mà chưa trừ tồn, còn bước xác nhận bàn giao đủ 100% nguyên lô cho đối tác (`HANDED_OVER`) là thời điểm duy nhất trừ tồn kho thực tế.
 6. **Khép kín vòng đời xử lý sau giao hàng**, chỉ cộng lại tồn kho khi kho gốc thực nhận hàng hoàn đủ điều kiện sử dụng, kiểm soát trần số lượng giao bổ sung không vượt số đặt và chỉ đóng đơn giao thiếu sau khi đã đối soát sạch.
 
@@ -61,7 +63,32 @@ Hệ thống bao gồm đúng **06 cụm nghiệp vụ · 14 Feature (`FEAT-01` 
 
 - Hệ thống chỉ phục vụ vận hành nội bộ với đúng 03 vai trò người dùng; **không** xây dựng tài khoản, ứng dụng hay cổng thông tin riêng cho khách hàng hoặc đối tác vận chuyển.
 - Hệ thống sử dụng thành phần giả lập giao hàng nội bộ (`Simulator`) để phục vụ triển khai, kiểm thử và trình diễn; **không** tích hợp API hãng vận chuyển thật và **không** quản lý tài khoản kết nối đối tác.
-- **Không** thuộc phạm vi hệ thống: quản lý đội xe, tài xế và lập chuyến xe nội bộ; hạn mức lô theo ngày và cơ chế giữ/chuyển/trả slot vận chuyển; chia đơn ban đầu qua nhiều kho hoặc thuật toán tối ưu đa kho; thu hồi lô hàng trước bàn giao; quản lý nhà cung cấp, phiếu nhập mua hàng, điều chuyển hàng liên kho, quy trình phê duyệt kiểm kê nhiều cấp, quy đổi đơn vị tính; tính cước phí vận chuyển, khuyến mãi, thanh toán hoặc bồi thường tài chính.
+- **Không** thuộc phạm vi hệ thống: quản lý đội xe, tài xế và lập chuyến xe nội bộ; hạn mức lô theo ngày và cơ chế giữ/chuyển/trả slot vận chuyển; chia đơn ban đầu qua nhiều kho hoặc thuật toán tối ưu đa kho; quy trình thu hồi riêng ngoài việc hủy đơn hoặc hủy lần giao bù chưa bàn giao, quản lý nhà cung cấp, phiếu nhập mua hàng, điều chuyển hàng liên kho, quy trình phê duyệt kiểm kê nhiều cấp, quy đổi đơn vị tính; tính cước phí vận chuyển, khuyến mãi, thanh toán hoặc bồi thường tài chính.
+
+### 1.7. Thay đổi phạm vi qua ba Sprint
+
+| Mốc | Phạm vi được ghi nhận | Cách dùng trong hồ sơ Sprint 3 |
+| :--- | :--- | :--- |
+| Sprint 1 | SRS ban đầu đề cập phân bổ một đơn qua nhiều kho. | Giữ làm lịch sử yêu cầu và nguồn gốc mã cũ; không dùng để nghiệm thu quy tắc xác nhận đơn hiện hành. |
+| Sprint 2 | Tag `sprint-2` tại `535777a` là mốc hành vi tích hợp cũ, gồm phần gợi ý/phân bổ nhiều kho đã được hợp nhất. | Dùng làm baseline hồi quy và xác định dữ liệu cần nâng cấp. |
+| Sprint 3 | Đơn ban đầu chỉ được xác nhận khi **một kho đang hoạt động** đủ 100% từng dòng; giao bổ sung được quản lý theo lô riêng và trần từng mặt hàng. | Đây là thay đổi phạm vi chính thức của dự án, được kiểm chứng bởi `BR-12`, `BR-13`, `BR-15`, `UC-14..16` và `TC-031..037`. |
+
+Thay đổi trên phải xuất hiện đồng nhất trong backlog, SRS, sơ đồ, mã nguồn, dữ liệu nâng cấp và kịch bản demo. Một kết quả kiểm thử đa kho của Sprint 1/2 không chứng minh yêu cầu một kho của Sprint 3 đã đạt.
+
+### 1.8. Product Backlog Item và User Story của Sprint 3
+
+Các PBI dưới đây là lớp truy vết giữa mục tiêu nghiệp vụ và Use Case. Chúng không thay thế mô tả chi tiết UC trong `02-functional-specification.md`.
+
+| PBI | User Story | BP / BO / BR nguồn | Use Case |
+| :--- | :--- | :--- | :--- |
+| `PBI-01` · Định danh và quyền truy cập | Là `ADMIN`, tôi muốn quản trị tài khoản và thu hồi phiên theo đúng vai trò để quyền truy cập thay đổi có hiệu lực ngay. | `BP-01`; `BO-02`, `BO-08`; `BR-01..03` | `UC-01..03` |
+| `PBI-02` · Danh mục đối tác | Là `ADMIN`, tôi muốn quản lý trạng thái đối tác vận chuyển để ngăn dùng đối tác ngừng hoạt động cho lô mới mà vẫn xử lý được lịch sử. | `BP-02`, `BP-07`; `BO-01`, `BO-06`, `BO-08`; `BR-04` | `UC-04` |
+| `PBI-03` · Danh mục và tồn kho | Là `COORDINATOR`, tôi muốn quản lý sản phẩm, kho và số dư có truy vết để biết chính xác hàng thực tế, hàng giữ và hàng khả dụng. | `BP-02`, `BP-03`; `BO-01`, `BO-03`, `BO-08`; `BR-05..09` | `UC-05..10` |
+| `PBI-04` · Tiếp nhận đơn | Là `COORDINATOR`, tôi muốn tạo hoặc nhập nguyên tử các đơn nháp để dữ liệu sai không làm phát sinh đơn dở dang. | `BP-04`; `BO-01`, `BO-08`; `BR-10`, `BR-11` | `UC-11..13` |
+| `PBI-05` · Xác nhận và giữ đủ hàng | Là `COORDINATOR`, tôi muốn xác nhận đơn cùng lúc giữ đủ hàng tại một kho để không hứa giao vượt tồn khả dụng. | `BP-03`, `BP-05`; `BO-03..05`; `BR-12..16` | `UC-14..16` |
+| `PBI-06` · Thực thi tại kho | Là `WAREHOUSE_STAFF`, tôi muốn nhận đúng nhiệm vụ tại kho của mình và chuẩn bị hàng tới `READY` để bàn giao có kiểm soát mà chưa trừ tồn thực tế. | `BP-01`, `BP-06`; `BO-02`, `BO-03`, `BO-05`; `BR-17`, `BR-18` | `UC-17..19` |
+| `PBI-07` · Vận đơn và bàn giao | Là `COORDINATOR`, tôi muốn lập vận đơn và chỉ trừ tồn khi đối tác nhận đủ nguyên lô để ranh giới trách nhiệm được ghi nhận chính xác. | `BP-07`; `BO-03`, `BO-06`, `BO-08`; `BR-19`, `BR-20` | `UC-20`, `UC-21` |
+| `PBI-08` · Kết quả giao và đối soát | Là `COORDINATOR` hoặc `WAREHOUSE_STAFF` đúng kho, tôi muốn ghi kết quả giao, thực nhận hàng hoàn và xử lý phần thiếu để không cộng tồn ảo hoặc giao vượt số đặt. | `BP-08`; `BO-03`, `BO-07`, `BO-08`; `BR-21..24` | `UC-22..25` |
 
 ---
 
@@ -87,7 +114,7 @@ Hệ thống chỉ có đúng **03 vai trò người dùng** đăng nhập:
 | `BP-02` | **Thông tin sản phẩm, kho và đối tác thiếu đồng nhất, khó quản lý lịch sử thay đổi** | Mã danh mục sản phẩm, kho hàng và đối tác vận chuyển nếu bị đặt trùng, xóa bỏ hoặc thay đổi đơn vị tính, giá bán tùy tiện sẽ làm mất căn cứ đối chiếu các đơn hàng đã xác nhận và làm sai lệch ý nghĩa số lượng tồn kho. Ngược lại, nếu ngừng sử dụng một mặt hàng, kho hoặc đối tác mà chặn cứng toàn bộ thao tác liên quan sẽ làm tắc nghẽn các lô hàng cũ đang thực hiện dở. | `BO-01`, `BO-08` |
 | `BP-03` | **Khó xác định chính xác lượng hàng còn trong kho và lượng hàng có thể cung cấp** | Việc theo dõi tồn kho dễ nhầm lẫn giữa lượng hàng thực tế đang nằm trong kho với lượng hàng đã cam kết giữ cho các đơn chưa bàn giao, đồng thời dễ đánh đồng mặt hàng đã kiểm kê hết hàng với mặt hàng chưa từng khai báo số liệu. Khi nhiều điều phối viên cùng cập nhật số liệu kiểm kê hoặc hạ tồn kho xuống thấp hơn lượng hàng đang giữ cho khách, số liệu kho sẽ mất chính xác và thiếu lịch sử truy nguyên nguyên nhân tăng/giảm. | `BO-03`, `BO-04`, `BO-08` |
 | `BP-04` | **Tiếp nhận và quản lý nhiều đơn hàng dễ phát sinh sai sót, trùng lặp và khó theo dõi** | Khi tiếp nhận đơn hàng lẻ hoặc nhập danh sách nhiều đơn hàng cùng lúc, điều phối viên dễ gặp lỗi trùng mã đơn, khai báo lặp mặt hàng trong một đơn, hoặc lưu dở dang một phần danh sách khi có dòng dữ liệu sai. Khi số lượng đơn tăng lên, doanh nghiệp cũng khó theo dõi chi tiết từng mặt hàng trong đơn đã được chuẩn bị, bàn giao và giao thực tế bao nhiêu. | `BO-01`, `BO-07`, `BO-08` |
-| `BP-05` | **Khó lựa chọn kho phù hợp và bảo đảm đủ hàng cho đơn đã xác nhận** | Khi doanh nghiệp có nhiều kho hàng, việc kiểm tra thủ công xem kho nào còn đủ toàn bộ mặt hàng của đơn và gần địa chỉ khách hàng nhất tốn nhiều thời gian và dễ nhầm lẫn. Nếu đơn hàng được xác nhận với khách nhưng chưa giữ hàng ngay tại kho được chọn, hai đơn hàng có thể cùng tranh một lượng tồn cuối cùng làm phát sinh đơn đã xác nhận nhưng không có hàng để giao, hoặc làm thất thoát hàng giữ khi cần đổi kho. | `BO-03`, `BO-04`, `BO-05` |
+| `BP-05` | **Khó lựa chọn kho phù hợp và bảo đảm đủ hàng cho đơn đã xác nhận** | Khi doanh nghiệp có nhiều kho hàng, việc kiểm tra thủ công xem kho nào còn đủ toàn bộ mặt hàng của đơn tốn nhiều thời gian và dễ nhầm lẫn. Nếu đơn hàng được xác nhận với khách nhưng chưa giữ hàng ngay tại kho được chọn, hai đơn hàng có thể cùng tranh một lượng tồn cuối cùng làm phát sinh đơn đã xác nhận nhưng không có hàng để giao, hoặc làm thất thoát hàng giữ khi cần đổi kho. | `BO-03`, `BO-04`, `BO-05` |
 | `BP-06` | **Khó phân công nhân viên và theo dõi quá trình chuẩn bị hàng** | Nếu không tách rõ việc quản lý nhân viên thuộc biên chế kho nào với việc giao từng nhiệm vụ soạn hàng cụ thể, công việc tại kho dễ bị bỏ sót hoặc đình trệ khi nhân viên chuyển kho, vắng mặt hay bị khóa tài khoản. Ngoài ra, kho thiếu cơ chế tạm dừng có kiểm soát khi phát hiện hàng thực tế trên kệ bị thiếu, hoặc dễ trừ tồn kho quá sớm ngay lúc mới đóng gói xong khi hàng thực chất vẫn chưa rời kho. | `BO-02`, `BO-03`, `BO-05`, `BO-08` |
 | `BP-07` | **Khó quản lý vận đơn và kiểm soát quá trình bàn giao hàng cho đối tác** | Một lô hàng chuẩn bị tại kho có nguy cơ bị lập trùng nhiều vận đơn, hoặc khi hủy vận đơn để đổi sang đối tác vận chuyển khác lại làm mất nhầm lượng hàng đang giữ cho đơn. Nếu xác nhận bàn giao khi hàng chưa chuẩn bị đủ, khi đối tác đã ngừng hợp tác hoặc không đối chiếu đủ 100% số lượng từng mặt hàng của lô, doanh nghiệp dễ gặp tranh chấp trách nhiệm giữ hàng và trừ sai hoặc trừ trùng tồn kho thực tế. | `BO-03`, `BO-06`, `BO-08` |
 | `BP-08` | **Khó theo dõi kết quả giao hàng và xử lý các đơn giao thiếu, giao thất bại** | Sau khi bàn giao cho đối tác, các trường hợp giao một phần hoặc giao thất bại nếu bị tự động cộng ngược vào tồn kho khi hàng chưa thực sự về tới kho gốc (hoặc đã hư hỏng) sẽ tạo ra số tồn kho ảo. Đồng thời, khi tổ chức giao bổ sung phần còn thiếu qua nhiều đợt, việc tính trùng số lượng đang xử lý dễ dẫn tới giao vượt số lượng khách đặt, hoặc kết thúc đơn giao thiếu khi vẫn còn công việc và hàng hóa ngoài kho chưa đối soát xong. | `BO-03`, `BO-07`, `BO-08` |
@@ -101,7 +128,7 @@ Hệ thống chỉ có đúng **03 vai trò người dùng** đăng nhập:
 | `BO-01` | **Quản lý tập trung và thống nhất danh mục, thông tin đơn hàng** | Duy trì một nguồn thông tin chuẩn xác, không trùng lặp cho toàn bộ danh mục đối tác vận chuyển, sản phẩm, kho hàng và đơn hàng tiếp nhận (cả đơn tạo lẻ lẫn đơn nhập theo lô), bảo toàn thông tin mặt hàng và đơn giá tại thời điểm chốt đơn. | `BP-02`, `BP-04` |
 | `BO-02` | **Bảo đảm người dùng thực hiện đúng quyền hạn và trách nhiệm được giao** | Phân định rõ ràng phạm vi thao tác và phạm vi dữ liệu được phép tiếp cận của Quản trị viên, Điều phối viên và Nhân viên từng kho; ngăn chặn mọi truy cập trái thẩm quyền, bảo mật thông tin giá bán/giá trị đơn hàng và cô lập dữ liệu giữa các kho. | `BP-01`, `BP-06` |
 | `BO-03` | **Nâng cao độ chính xác và khả năng kiểm soát số lượng tồn kho** | Tách biệt và duy trì chính xác ở mọi thời điểm ba đại lượng tồn thực tế, tồn đang giữ và tồn khả dụng tại từng kho; phân biệt rõ mặt hàng hết hàng với mặt hàng chưa khai báo tồn; ngăn chặn tồn âm, ghi đè số liệu hoặc cộng/trừ tồn kho sai thời điểm nghiệp vụ. | `BP-03`, `BP-05`, `BP-06`, `BP-07`, `BP-08` |
-| `BO-04` | **Hỗ trợ điều phối viên nhanh chóng xác định kho có khả năng đáp ứng đơn hàng** | Cung cấp khả năng đánh giá tức thời mức độ đáp ứng của từng kho đang hoạt động đối với toàn bộ đơn hàng và ưu tiên gợi ý kho gần khách hàng nhất đáp ứng đủ 100% đơn mà chưa làm ảnh hưởng số dư tồn kho. | `BP-03`, `BP-05` |
+| `BO-04` | **Hỗ trợ điều phối viên nhanh chóng xác định kho có khả năng đáp ứng đơn hàng** | Cung cấp khả năng đánh giá tức thời mức độ đáp ứng của từng kho đang hoạt động đối với toàn bộ đơn hàng để điều phối viên chọn một kho đủ 100% đơn mà chưa làm ảnh hưởng số dư tồn kho. | `BP-03`, `BP-05` |
 | `BO-05` | **Bảo đảm đủ hàng cho đơn đã xác nhận và nâng cao hiệu quả điều phối công việc tại kho** | Bảo đảm mọi đơn hàng khi được xác nhận lần đầu đều được cam kết giữ đủ 100% hàng tại một kho phù hợp và sinh ngay nhiệm vụ chuẩn bị hàng; hỗ trợ điều phối nhân sự theo kho, chuyển giao công việc an toàn, xử lý vướng mắc thiếu hàng và chuẩn bị kiện hàng sẵn sàng bàn giao. | `BP-05`, `BP-06` |
 | `BO-06` | **Kiểm soát chính xác số lượng và trách nhiệm khi bàn giao hàng cho đối tác** | Quản lý chặt chẽ vận đơn theo từng lô phân bổ và xác lập mốc đối tác vận chuyển đang hoạt động nhận đủ 100% số lượng nguyên lô là thời điểm chính thức duy nhất chuyển giao trách nhiệm giữ hàng và trừ tồn kho thực tế. | `BP-07` |
 | `BO-07` | **Theo dõi tiến độ giao hàng và xử lý hiệu quả các trường hợp giao thiếu, hàng hoàn** | Theo dõi xuyên suốt kết quả giao hàng theo từng mặt hàng; kiểm soát việc kiểm đếm phân loại hàng hoàn thực tế về kho gốc, điều phối giao bổ sung đúng phần còn thiếu không vượt số lượng đặt và khép lại đơn giao thiếu minh bạch khi khách hàng thống nhất dừng nhận. | `BP-04`, `BP-08` |
@@ -213,18 +240,18 @@ Mọi đặc tả chức năng (`DOC-02`), tiêu chí nghiệm thu (`AC`) và ca
 - **Kết quả bắt buộc:** Toàn bộ file CSV phải thành công trọn vẹn hoặc hủy bỏ toàn bộ (All-or-Nothing); khi hợp lệ, tất cả đơn hàng trong file được tạo ở trạng thái `DRAFT` (chưa giữ tồn) và gắn chung một mã lô `import_batch_id` để truy vết.
 - **Use Case liên quan:** `UC-12`.
 
-#### `BR-12` — Đánh giá chỉ đọc và đề xuất một kho đáp ứng 100% đơn hàng
+#### `BR-12` — Đánh giá chỉ đọc các kho đáp ứng 100% đơn hàng
 - **Quyền hạn & Điều kiện áp dụng:** Chỉ `COORDINATOR` thực hiện đánh giá khả năng đáp ứng cho đơn hàng dựa trên các kho đang hoạt động (`active`).
 - **Hành vi được phép và không được phép:**
   - Đây là nghiệp vụ đánh giá và dự kiến hoàn toàn chỉ đọc: **không** ghi nhận phân bổ chính thức, **không** tạo nhiệm vụ kho, **không** giữ tồn hay trừ tồn và **không** đổi trạng thái đơn.
   - **Không** tự động chia đơn hàng ban đầu qua nhiều kho (kể cả khi tổng tồn của nhiều kho cộng lại đủ số lượng đặt) và không xây dựng thuật toán tối ưu chi phí phức tạp.
-- **Kết quả bắt buộc:** Hệ thống kiểm tra từng dòng sản phẩm để phân biệt `ENOUGH`, `SHORTAGE`, `UNKNOWN`, ưu tiên đề xuất **một kho gần địa chỉ khách hàng nhất** trong các kho đáp ứng đủ 100% toàn bộ đơn (nếu kho gần nhất thiếu thì xét kho gần tiếp theo đáp ứng đủ 100%); nếu không có kho nào đủ 100% thì báo chưa đủ điều kiện xác nhận kèm chi tiết thiếu hàng.
+- **Kết quả bắt buộc:** Hệ thống kiểm tra từng dòng sản phẩm để phân biệt `ENOUGH`, `SHORTAGE`, `UNKNOWN` và hiển thị các kho đáp ứng đủ 100% toàn bộ đơn để `COORDINATOR` tự chọn. Không tính hoặc xếp hạng khoảng cách. Nếu không có kho nào đủ 100% thì báo chưa đủ điều kiện xác nhận kèm chi tiết thiếu hàng.
 - **Use Case liên quan:** `UC-15`, `UC-16`.
 
 #### `BR-13` — Xác nhận đơn hàng đồng thời phân bổ một kho và giữ tồn không tách rời
 - **Quyền hạn & Điều kiện áp dụng:** `COORDINATOR` quyết định xác nhận đơn hàng từ trạng thái `DRAFT` sang `CONFIRMED`.
 - **Hành vi được phép và không được phép:**
-  - Chỉ được xác nhận khi có phương án phân bổ đáp ứng đủ **100% số lượng từng sản phẩm** của đơn tại đúng **một kho đang hoạt động** (kho được đề xuất hoặc kho đủ hàng khác do `COORDINATOR` chọn; không lưu bản phân bổ nháp riêng).
+  - Chỉ được xác nhận khi có phương án phân bổ đáp ứng đủ **100% số lượng từng sản phẩm** của đơn tại đúng **một kho đang hoạt động** (do `COORDINATOR` tự chọn; không lưu bản phân bổ nháp riêng).
   - Không cho phép tạo ra đơn `CONFIRMED` lần đầu nhưng chưa giữ đủ tồn kho, và không giữ tồn hai lần cho cùng một lần xác nhận.
 - **Kết quả bắt buộc:** Việc kiểm tra lại tồn khả dụng tại thời điểm xác nhận, chuyển đơn sang `CONFIRMED`, tạo lô phân bổ (`Allocation`), tăng tồn đang giữ (`RESERVE`), tạo nhiệm vụ kho (`WarehouseTask`) và ghi lịch sử phải thành công hoặc hủy bỏ cùng nhau (chưa trừ tồn thực tế).
 - **Use Case liên quan:** `UC-14`, `UC-16`.
@@ -233,16 +260,17 @@ Mọi đặc tả chức năng (`DOC-02`), tiêu chí nghiệm thu (`AC`) và ca
 - **Quyền hạn & Điều kiện áp dụng:** Áp dụng đối với mọi đơn hàng đã chuyển sang trạng thái `CONFIRMED`.
 - **Hành vi được phép và không được phép:**
   - Nghiêm cấm sửa danh sách sản phẩm, số lượng và đơn giá sau khi đã xác nhận để bảo toàn nguyên vẹn snapshot đã chốt.
-  - Chỉ cho phép `COORDINATOR` sửa số điện thoại và địa chỉ nhận hàng trong phạm vi chưa cam kết vận chuyển; không sửa trực tiếp sau mốc cam kết và không mở thêm quy trình đổi địa chỉ với đối tác vận chuyển. *(Ghi chú làm rõ: Mốc giới hạn đang được đề xuất là **trước khi vận đơn đầu tiên của đơn hàng được tạo thành công tại `UC-20`** — cần Trưởng nhóm xác nhận chốt chính thức trước khi khóa kiểm thử nghiệm thu mốc này).*
-- **Kết quả bắt buộc:** Mọi chỉnh sửa thông tin nhận hàng hợp lệ sau xác nhận đều giữ nguyên snapshot mặt hàng/giá trị đơn và được ghi nhận vào nhật ký thay đổi.
+  - **QD-01 còn chờ duyệt.** Bản hiện hành khóa sửa cả số điện thoại và địa chỉ khi xác nhận đơn. Phương án cho điều phối viên sửa hai trường này đến trước khi lập vận đơn đầu tiên mới là đề xuất.
+- **Kết quả bắt buộc:** Nếu QD-01 được duyệt, mọi chỉnh sửa thông tin nhận hàng hợp lệ sau xác nhận đều giữ nguyên snapshot mặt hàng/giá trị đơn và được ghi nhận vào nhật ký thay đổi.
 - **Use Case liên quan:** `UC-14`.
 
 #### `BR-15` — Phân bổ đơn hàng, phân bổ lại trước bàn giao và tái sử dụng cho giao bổ sung
 - **Quyền hạn & Điều kiện áp dụng:** Chỉ `COORDINATOR` thực hiện phân bổ và giữ tồn kho theo ba tình huống: phân bổ ban đầu (theo `BR-13`), phân bổ lại trước bàn giao, và phân bổ giao bổ sung (do `UC-24` tái sử dụng theo `BR-23`).
 - **Hành vi được phép và không được phép:**
-  - Được phép phân bổ lại sang phương án kho mới trước khi lô hàng được bàn giao thành công (`HANDED_OVER`); nghiêm cấm thay đổi dữ liệu hàng đã bàn giao thành công.
+  - Được phép đổi kho cho lô ban đầu trước khi lô hàng được bàn giao thành công (`HANDED_OVER`); nghiêm cấm thay đổi dữ liệu hàng đã bàn giao thành công.
   - Khi phương án mới có sử dụng lại phần tồn đang giữ của chính đơn hàng đó, phải tính đúng lượng giữ hiện có để không giữ trùng và không từ chối nhầm phương án hợp lệ.
   - Nếu lô cũ đã lập vận đơn nhưng chưa bàn giao và kho thay đổi, vận đơn cũ không còn phù hợp phải được hủy/xử lý qua nghiệp vụ vận đơn (`UC-20`).
+  - Nếu khách dừng nhận một lô giao bổ sung chưa bàn giao, cho phép hủy riêng lô đó kèm lý do; hủy nhiệm vụ và vận đơn nháp liên quan, đồng thời giải phóng đúng lượng tồn giữ một lần. Không hủy đơn gốc và không thay đổi phần đã giao.
 - **Kết quả bắt buộc:** Khi phân bổ lại, việc giữ hàng ở kho mới, giải phóng tồn giữ cũ (`RELEASE`), cập nhật phân bổ/nhiệm vụ và lưu lý do + lịch sử phải thành công cùng nhau; nếu kho mới không đủ hàng hoặc gặp lỗi thì phải **bảo toàn nguyên vẹn phương án và lượng tồn giữ cũ**.
 - **Use Case liên quan:** `UC-16`, `UC-24`.
 
@@ -301,7 +329,7 @@ Mọi đặc tả chức năng (`DOC-02`), tiêu chí nghiệm thu (`AC`) và ca
 #### `BR-22` — Thực nhận hàng hoàn vật lý tại kho gốc (`RETURN`)
 - **Quyền hạn & Điều kiện áp dụng:** Chỉ `WAREHOUSE_STAFF` thuộc đúng kho gốc đã xuất lô hàng đó thực hiện kiểm đếm và xác nhận phiếu thực nhận hàng hoàn (có thể thực hiện theo một hoặc nhiều đợt).
 - **Hành vi được phép và không được phép:**
-  - Không cho phép cộng vượt tổng số lượng hàng chưa giao còn đang ở ngoài kho; không cộng tồn hai lần; không tự động tạo phiếu hoàn từ kết quả `Simulator`; không khóa việc nhận hoàn và đối soát hợp lệ của lô lỗi trước đó ngay cả khi khách hàng đã nhận đủ đơn qua đợt giao bổ sung.
+  - Không cho phép cộng vượt tổng số lượng hàng chưa giao còn đang ở ngoài kho; không cộng tồn hai lần; không tự động tạo phiếu hoàn từ kết quả `Simulator`; không khóa việc nhận hoàn và đối soát hợp lệ của lô lỗi trong dữ liệu cũ ngay cả khi khách hàng đã nhận đủ đơn qua đợt giao bổ sung.
 - **Kết quả bắt buộc:** Chỉ cộng tăng tồn thực tế (`quantity`) kèm biến động `RETURN` khi hàng đã thực sự về kho và thuộc loại **đủ điều kiện sử dụng**; hàng hư hỏng phải ghi rõ lý do và không được cộng vào tồn sử dụng được; không làm thay đổi `reserved_quantity` hay số lượng khách đã nhận.
 - **Use Case liên quan:** `UC-23`, `UC-25`.
 
@@ -309,16 +337,16 @@ Mọi đặc tả chức năng (`DOC-02`), tiêu chí nghiệm thu (`AC`) và ca
 - **Quyền hạn & Điều kiện áp dụng:** `COORDINATOR` thực hiện đối soát với khách hàng khi khách chưa nhận đủ hàng và quyết định phân bổ giao bổ sung phần thiếu hợp lệ.
 - **Hành vi được phép và không được phép:**
   - Không tự động tạo lô giao bổ sung khi chưa thống nhất với khách hàng; không xây dựng luồng giao hàng riêng biệt (phải tái sử dụng chuỗi phân bổ giữ tồn `UC-16` → soạn hàng `UC-19` → vận đơn `UC-20` → bàn giao `UC-21`); không áp dụng lại quy tắc đủ 100% toàn đơn ban đầu cho lô bổ sung và không giới hạn cứng số lượt giao bổ sung.
-  - Tuyệt đối không cho phép phân bổ giao bổ sung vượt số lượng khách đặt, kể cả khi nhiều `COORDINATOR` thao tác đồng thời. *(Ghi chú làm rõ: Giữ nguyên các quy tắc an toàn hiện hành về nguồn hàng bổ sung và đối soát, chờ Trưởng nhóm chốt rõ việc lô bổ sung có được lấy từ kho khác kho gốc hoặc tạo trước khi hoàn tất nhận hoàn lô lỗi hay không).*
+  - Chỉ tạo lô giao bổ sung từ kho gốc sau khi kho đã thực nhận và đối soát đủ toàn bộ phần chưa giao của lần giao trước. Tuyệt đối không cho phép phân bổ giao bổ sung vượt số lượng khách đặt, kể cả khi nhiều `COORDINATOR` thao tác đồng thời.
 - **Kết quả bắt buộc:** Kiểm soát trần theo từng sản phẩm bằng công thức `Số còn thiếu = Số đặt - Số đã giao thành công` và `Số có thể phân bổ bổ sung = Số còn thiếu - Số đang được xử lý bổ sung` (trong đó số đang xử lý tính mọi lượng hàng đã cam kết từ giữ tồn, đang soạn, chờ bàn giao đến đang giao chưa có kết quả cuối, mỗi lô chỉ tính đúng một lần).
 - **Use Case liên quan:** `UC-13`, `UC-16`, `UC-24`.
 
 #### `BR-24` — Điều kiện đóng đơn giao thiếu (`CLOSED_SHORT`)
 - **Quyền hạn & Điều kiện áp dụng:** `COORDINATOR` thực hiện khi khách hàng chưa nhận đủ số lượng đặt nhưng đã thống nhất không tiếp tục giao bổ sung.
 - **Hành vi được phép và không được phép:**
-  - Không được đóng giao thiếu đối với đơn đã giao đủ (`DELIVERED`), khi đơn vẫn còn nhiệm vụ kho, phân bổ, cam kết tồn giữ hoặc vận đơn đang xử lý chưa được giải quyết, hoặc khi còn hàng ngoài kho chưa được đối soát hoàn hay chưa có lý do và chứng cứ hợp lệ về phần không thể thu hồi.
+  - Không được đóng giao thiếu đối với đơn đã giao đủ (`DELIVERED`), khi đơn vẫn còn nhiệm vụ kho, phân bổ, cam kết tồn giữ hoặc vận đơn đang xử lý chưa được giải quyết, hoặc khi mỗi phần hàng ngoài kho chưa được đối soát bằng hàng thực nhận hay khai báo mất đúng lô, dòng hàng và số lượng, kèm lý do cùng mã hoặc liên kết chứng cứ.
   - Không tiếp tục phân bổ hoặc giao bổ sung trên đơn đã đóng.
-- **Kết quả bắt buộc:** Chuyển kết quả thực hiện đơn sang `CLOSED_SHORT` (phân biệt rõ với `CANCELLED` và `DELIVERED`), lưu đầy đủ số lượng còn thiếu, lý do kết thúc và chứng cứ không thể thu hồi vào nhật ký kiểm toán mà không tự động sửa số lượng khách đã nhận hay thay đổi tồn kho thực tế.
+- **Kết quả bắt buộc:** Chuyển kết quả thực hiện đơn sang `CLOSED_SHORT` (phân biệt rõ với `CANCELLED` và `DELIVERED`), lưu đầy đủ số lượng còn thiếu, lý do kết thúc và từng khai báo hàng mất vào `AuditLog` mà không tự động sửa số lượng khách đã nhận hay cộng hàng mất vào tồn kho.
 - **Use Case liên quan:** `UC-13`, `UC-25`.
 
 ---
@@ -331,7 +359,7 @@ Mọi đặc tả chức năng (`DOC-02`), tiêu chí nghiệm thu (`AC`) và ca
 | :--- | ---: | ---: | ---: | :--- |
 | Ban đầu (sau khởi tạo tồn) | 100 | 0 | 100 | `INIT` |
 | Tạo đơn `DRAFT` / Nhập CSV | 100 | 0 | 100 | *(Không phát sinh)* |
-| Đánh giá & đề xuất kho đáp ứng | 100 | 0 | 100 | *(Không phát sinh)* |
+| Kiểm tra kho đủ hàng | 100 | 0 | 100 | *(Không phát sinh)* |
 | Xác nhận đơn & giữ tồn 1 kho | 100 | 10 | 90 | `RESERVE` (+10 tồn giữ) |
 | Phân công, đang soạn, xác nhận `READY` | 100 | 10 | 90 | *(Không phát sinh)* |
 | Lập / sửa / hủy vận đơn (đổi đối tác) | 100 | 10 | 90 | *(Không phát sinh)* |

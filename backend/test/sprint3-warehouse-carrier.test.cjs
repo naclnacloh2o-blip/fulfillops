@@ -24,6 +24,29 @@ test("UC-19 keeps READY and discrepancy actions in the warehouse contract", () =
   );
 });
 
+test("UC-18 transfer requires a replacement assignee and a reason", () => {
+  assert.throws(
+    () =>
+      fulfillment.validateTaskAction({
+        action: "transfer",
+        assignee_id: "00000000-0000-4000-8000-000000000001",
+      }),
+    (error) => error.getResponse().code === "VALIDATION_FAILED",
+  );
+  assert.deepEqual(
+    fulfillment.validateTaskAction({
+      action: "transfer",
+      assignee_id: "00000000-0000-4000-8000-000000000001",
+      reason: "Nhân viên không thể tiếp tục",
+    }),
+    {
+      action: "transfer",
+      assignee_id: "00000000-0000-4000-8000-000000000001",
+      reason: "Nhân viên không thể tiếp tục",
+    },
+  );
+});
+
 test("UC-21 requires an exact per-line handover", () => {
   const expected = [
     { id: "00000000-0000-4000-8000-000000000001", quantity: 1 },

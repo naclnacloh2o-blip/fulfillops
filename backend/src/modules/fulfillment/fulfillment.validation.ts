@@ -142,7 +142,13 @@ export function validateApproval(raw: unknown): { lines: ApprovalLineInput[] } {
   return { lines };
 }
 
-export type TaskAction = "assign" | "start" | "ready" | "report" | "resume";
+export type TaskAction =
+  | "assign"
+  | "transfer"
+  | "start"
+  | "ready"
+  | "report"
+  | "resume";
 
 export function validateTaskAction(raw: unknown): {
   action: TaskAction;
@@ -153,6 +159,7 @@ export function validateTaskAction(raw: unknown): {
   rejectUnknown(body, ["action", "assignee_id", "reason"]);
   const actions: TaskAction[] = [
     "assign",
+    "transfer",
     "start",
     "ready",
     "report",
@@ -189,12 +196,15 @@ export function validateTaskAction(raw: unknown): {
     }
     reason = body.reason.trim();
   }
-  if (action === "assign" && !assignee_id) {
+  if ((action === "assign" || action === "transfer") && !assignee_id) {
     throw apiError(400, "VALIDATION_FAILED", "Thiếu nhân viên nhận task.", [
       { field: "assignee_id", reason: "required" },
     ]);
   }
-  if ((action === "report" || action === "resume") && !reason) {
+  if (
+    (action === "transfer" || action === "report" || action === "resume") &&
+    !reason
+  ) {
     throw apiError(400, "VALIDATION_FAILED", "Thao tác này cần lý do.", [
       { field: "reason", reason: "required" },
     ]);

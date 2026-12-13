@@ -267,6 +267,101 @@ test("TC-044 nhân viên kho soạn hàng đến READY", async () => {
   assert.equal(screen.queryByRole("button", { name: /xuất hàng/i }), null);
 });
 
+test("TC-042 điều phối viên chuyển giao nhiệm vụ với lý do", async () => {
+  const updates: unknown[] = [];
+  const allocation = {
+    id: "allocation-1",
+    order_id: "order-1",
+    order_code: "DH-001",
+    warehouse_id: "warehouse-1",
+    warehouse_code: "HN",
+    warehouse_name: "Kho Hà Nội",
+    status: "HELD",
+    items: [
+      {
+        id: "allocation-item-1",
+        order_item_id: "item-1",
+        product_code: "nuoc-001",
+        product_name: "Nước lọc",
+        quantity: 6,
+        unit: "chai",
+      },
+    ],
+    task: {
+      id: "task-1",
+      status: "IN_PROGRESS",
+      assignee_id: "staff-1",
+      assignee_name: "Nhân viên Hà",
+      reason: null,
+    },
+  };
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url === "/api/orders?page=1&page_size=100&status=CONFIRMED")
+      return json({
+        items: [{ id: "order-1", order_code: "DH-001", status: "CONFIRMED" }],
+        pagination: { page: 1, page_size: 100, total_items: 1, total_pages: 1 },
+      });
+    if (url === "/api/warehouses?page=1&page_size=100")
+      return json({ items: warehouses });
+    if (url === "/api/fulfillment/staff")
+      return json({
+        items: [
+          {
+            id: "staff-1",
+            full_name: "Nhân viên Hà",
+            email: "ha@example.test",
+            warehouse_id: "warehouse-1",
+          },
+          {
+            id: "staff-2",
+            full_name: "Nhân viên Lan",
+            email: "lan@example.test",
+            warehouse_id: "warehouse-1",
+          },
+        ],
+      });
+    if (url === "/api/orders/order-1") return json(order);
+    if (url === "/api/orders/order-1/availability")
+      return json({ order_id: "order-1", warehouses: [] });
+    if (url === "/api/fulfillment?order_id=order-1")
+      return json({ items: [allocation] });
+    if (url === "/api/fulfillment/tasks/task-1") {
+      updates.push(JSON.parse(String(init?.body)));
+      return json({
+        ...allocation,
+        task: {
+          ...allocation.task,
+          assignee_id: "staff-2",
+          assignee_name: "Nhân viên Lan",
+        },
+      });
+    }
+    throw new Error(`Unexpected fetch ${url}`);
+  };
+
+  render(<FulfillmentPage role="COORDINATOR" userId="coordinator-1" />);
+  fireEvent.change(
+    await screen.findByLabelText("Người nhận chuyển giao HN"),
+    { target: { value: "staff-2" } },
+  );
+  fireEvent.change(screen.getByLabelText("Lý do chuyển giao HN"), {
+    target: { value: "Nhân viên hiện tại không thể tiếp tục" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Chuyển giao nhiệm vụ" }),
+  );
+  await waitFor(() =>
+    assert.deepEqual(updates, [
+      {
+        action: "transfer",
+        assignee_id: "staff-2",
+        reason: "Nhân viên hiện tại không thể tiếp tục",
+      },
+    ]),
+  );
+});
+
 test("TC-046 warehouse staff không thể thao tác task được giao cho người khác", async () => {
   globalThis.fetch = async (input) => {
     const url = String(input);

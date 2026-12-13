@@ -280,13 +280,16 @@ export function FulfillmentPage({
       assignee_id?: string;
       reason?: string;
     } = { action };
-    if (action === "assign")
+    if (action === "assign" || action === "transfer")
       payload.assignee_id = taskAssignee[allocation.task.id];
-    if (action === "report" || action === "resume")
+    if (action === "report" || action === "resume" || action === "transfer")
       payload.reason = taskReason[allocation.task.id]?.trim();
     if (
       (action === "assign" && !payload.assignee_id) ||
-      ((action === "report" || action === "resume") && !payload.reason)
+      ((action === "report" ||
+        action === "resume" ||
+        action === "transfer") &&
+        !payload.reason)
     ) {
       setError(
         action === "assign"
@@ -509,7 +512,9 @@ export function FulfillmentPage({
               <AllocationSummary allocation={allocation} />
               {coordinator ? (
                 <div className="management-form">
-                  {allocation.status === "HELD" && (
+                  {allocation.status === "HELD" &&
+                    allocation.task.status === "PENDING" &&
+                    !allocation.task.assignee_id && (
                     <>
                       <label>
                         Người phụ trách
@@ -546,6 +551,62 @@ export function FulfillmentPage({
                       </button>
                     </>
                   )}
+                  {allocation.status === "HELD" &&
+                    ["ASSIGNED", "IN_PROGRESS", "READY", "BLOCKED"].includes(
+                      allocation.task.status,
+                    ) &&
+                    allocation.task.assignee_id && (
+                      <>
+                        <label>
+                          Người nhận chuyển giao
+                          <select
+                            aria-label={`Người nhận chuyển giao ${allocation.warehouse_code}`}
+                            value={taskAssignee[allocation.task.id] ?? ""}
+                            onChange={(event) =>
+                              setTaskAssignee((values) => ({
+                                ...values,
+                                [allocation.task.id]: event.target.value,
+                              }))
+                            }
+                          >
+                            <option value="">Chọn nhân viên</option>
+                            {staff
+                              .filter(
+                                (person) =>
+                                  person.warehouse_id ===
+                                    allocation.warehouse_id &&
+                                  person.id !== allocation.task.assignee_id,
+                              )
+                              .map((person) => (
+                                <option key={person.id} value={person.id}>
+                                  {person.full_name}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <label>
+                          Lý do chuyển giao
+                          <input
+                            aria-label={`Lý do chuyển giao ${allocation.warehouse_code}`}
+                            value={taskReason[allocation.task.id] ?? ""}
+                            onChange={(event) =>
+                              setTaskReason((values) => ({
+                                ...values,
+                                [allocation.task.id]: event.target.value,
+                              }))
+                            }
+                          />
+                        </label>
+                        <button
+                          className="primary-button compact"
+                          disabled={busy}
+                          type="button"
+                          onClick={() => void act(allocation, "transfer")}
+                        >
+                          Chuyển giao nhiệm vụ
+                        </button>
+                      </>
+                    )}
                   {allocation.task.status === "BLOCKED" && (
                     <>
                       <label>

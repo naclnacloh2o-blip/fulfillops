@@ -45,6 +45,12 @@ CSV 5.000 dòng hoàn tất trong **6,608 giây** so với ngưỡng 30 giây. �
 
 Đối chiếu chi tiết 60 TC và giới hạn bằng chứng nằm tại [`Ho_so_nop_Nhom_14/04_Kiem_thu/02-ket-qua-thuc-thi-60-tc.md`](../../Ho_so_nop_Nhom_14/04_Kiem_thu/02-ket-qua-thuc-thi-60-tc.md). Kết luận theo TC là 39 PASS và 21 PASS một phần. Không có TC FAIL, chưa chạy hoặc bị chặn trong lượt cuối. Các con số bài tự động không được dùng để quy đổi thành số TC.
 
+## Kiểm tra bổ sung TV7 · chuyển giao tác vụ · 14/12/2026
+
+Đã bổ sung hành động API `transfer` có lý do bắt buộc cho tác vụ đang mở, cùng UI điều phối và ghi nhận người giao/người nhận trong `AuditLog`. Kiểm tra `npm run check`, `npm run lint`, `npm run build`, `git diff --check`, Backend unit đạt **71/71** và Frontend đạt **4/4 API, 34/34 TypeScript/React (1 ca bị skip theo cấu hình hiện có)**.
+
+Đã chạy API integration case `TC-042` trên PostgreSQL 17 tạm thời, riêng biệt và không dùng volume lưu trữ; database `fulfillops_test_tv7` được migrate từ đầu và seed demo. `node --test --test-concurrency=1 backend/test/sprint3-fulfillment.integration.test.cjs` đạt **1/1**. Ca xác nhận chuyển giao từ nhân viên bị khóa, giữ nguyên trạng thái và tồn giữ, ghi đúng audit, từ chối thiếu lý do và chặn chuyển giao task đã kết thúc. Cổng API và PostgreSQL được dành riêng cho lượt test; không dùng DB demo/development.
+
 ## Chạy lại
 
 Môi trường thử là Node.js 26.0.0, npm 11.12.1, PostgreSQL 16.14 và Google Chrome 159 trên macOS. Dùng cấu hình local theo [README](../../README.md), với `DATABASE_URL` trỏ đến cơ sở dữ liệu PostgreSQL riêng có tên bắt đầu bằng `fulfillops_test`. Cấp cấu hình phiên cho API và khai báo origin của Vite trong `AUTH_ALLOWED_ORIGINS`.

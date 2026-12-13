@@ -22,6 +22,7 @@ Tài liệu này ghi các quyết định dùng để đồng bộ SRS, Use Case
 | `DEC-011` | `COORDINATOR` detail nhận thêm `version`, `source`, `import_batch_id`, các actor và `cancel_reason`; projection hạn chế của kho/tài xế không đổi. PATCH nhận `expected_version` tùy chọn ở API cho tương thích, và UI luôn gửi version vừa đọc. | Sprint 1 | `BR-008`, `BR-012`, `UC-008`, `UC-009`, `TC-025`, `TC-035`, `TC-037` |
 | `DEC-012` | NFR Sprint 1 dùng ngưỡng đo trên môi trường local test đã ghi phiên bản. Các ngưỡng là tiêu chí nghiệm thu cho dataset demo, không phải tuyên bố năng lực production. | Sprint 1 | `NFR-001`..`NFR-010`, `TC-038` |
 | `DEC-013` | Mỗi kết nối ứng dụng đặt PostgreSQL session timezone thành `UTC`; API bảo toàn cùng instant. Không tự viết lại timestamp lịch sử khi không có bằng chứng về timezone nguồn. | Sprint 1 và dữ liệu nâng cấp | `NFR-013`, Auth/DB bootstrap, `TC-039` |
+| `DEC-014` · QD-01 | Thay thế riêng quyền sửa đơn `CONFIRMED` của `DEC-001`: chỉ điện thoại người nhận và địa chỉ giao được sửa trước lần đầu tạo thành công vận đơn DRAFT đầu tiên (hoặc Trip nội bộ) chứa lô của đơn. Mốc không đảo ngược khi hủy vận đơn/Trip hoặc gỡ lô. Mã đơn, tên người nhận, hẹn giao, dòng, số lượng và giá snapshot giữ khóa. Lệnh sửa liên hệ và lập vận đơn/chuyến khóa cùng Order để xác định thứ tự; mỗi sửa thành công tăng version và audit. | Bản tích hợp Sprint 1–3 | `BR-007`, `AC-QD01-01`, `TC-103`, hồi quy `TC-035/040/058` |
 
 ## Tiêu chí thay thế quyết định
 

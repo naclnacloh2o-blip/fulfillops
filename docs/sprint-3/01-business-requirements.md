@@ -233,7 +233,7 @@ Mọi đặc tả chức năng (`DOC-02`), tiêu chí nghiệm thu (`AC`) và ca
 - **Quyền hạn & Điều kiện áp dụng:** Áp dụng đối với mọi đơn hàng đã chuyển sang trạng thái `CONFIRMED`.
 - **Hành vi được phép và không được phép:**
   - Nghiêm cấm sửa danh sách sản phẩm, số lượng và đơn giá sau khi đã xác nhận để bảo toàn nguyên vẹn snapshot đã chốt.
-  - Chỉ cho phép `COORDINATOR` sửa số điện thoại và địa chỉ nhận hàng trong phạm vi chưa cam kết vận chuyển; không sửa trực tiếp sau mốc cam kết và không mở thêm quy trình đổi địa chỉ với đối tác vận chuyển. *(Ghi chú làm rõ: Mốc giới hạn đang được đề xuất là **trước khi vận đơn đầu tiên của đơn hàng được tạo thành công tại `UC-20`** — cần Trưởng nhóm xác nhận chốt chính thức trước khi khóa kiểm thử nghiệm thu mốc này).*
+  - Chỉ cho phép `COORDINATOR` sửa số điện thoại và địa chỉ nhận hàng trước khi vận đơn đầu tiên của đơn hàng được tạo thành công tại `UC-20`; mốc khóa giữ nguyên kể cả vận đơn bị hủy. Chuyến nội bộ cũ cũng khóa liên hệ từ lần đầu gắn lô. Không sửa trực tiếp sau mốc cam kết và không mở thêm quy trình đổi địa chỉ với đối tác vận chuyển. *(QD-01 đã chốt.)*
 - **Kết quả bắt buộc:** Mọi chỉnh sửa thông tin nhận hàng hợp lệ sau xác nhận đều giữ nguyên snapshot mặt hàng/giá trị đơn và được ghi nhận vào nhật ký thay đổi.
 - **Use Case liên quan:** `UC-14`.
 

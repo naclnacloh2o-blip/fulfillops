@@ -21,7 +21,7 @@ Mỗi yêu cầu dưới đây có một ID duy nhất. Các trường hoặc ch
 | `FR-010` | Tạo đơn thủ công `DRAFT`, snapshot dữ liệu dòng hàng và tổng tiền dẫn xuất | Coordinator | `BP-002`, `BP-006` | `UC-006` | `SPEC-003` |
 | `FR-011` | Nhập CSV 5 cột nguyên tử, kiểm tra toàn file, trả lỗi có giới hạn và gắn `import_batch_id` | Coordinator | `BP-003` | `UC-007` | `SPEC-003` |
 | `FR-012` | Liệt kê/xem đơn theo role projection; Coordinator lọc theo `import_batch_id` và xem trường truy vết | Tất cả vai trò theo projection | `BP-003`, `BP-005`, `BP-006` | `UC-008` | `SPEC-003` |
-| `FR-013` | Sửa đơn `DRAFT` hoặc `CONFIRMED` bằng optimistic lock, giữ snapshot cũ/PK dòng hàng; `CANCELLED` chỉ đọc | Coordinator | `BP-002`, `BP-006` | `UC-009` | `SPEC-003` |
+| `FR-013` | Sửa nội dung `DRAFT` bằng optimistic lock, giữ snapshot cũ/PK dòng hàng; sau xác nhận chỉ sửa điện thoại/địa chỉ trước vận đơn đầu tiên (hoặc Trip nội bộ); `CANCELLED` chỉ đọc | Coordinator | `BP-002`, `BP-006` | `UC-009` | `SPEC-003` |
 | `FR-014` | Xác nhận `DRAFT` thành `CONFIRMED` một lần, có khóa giao dịch và audit | Coordinator | `BP-002`, `BP-006` | `UC-010` | `SPEC-003` |
 | `FR-015` | Hủy đơn chưa hủy, lý do tùy chọn; sau hủy mọi mutation bị chặn | Coordinator | `BP-002`, `BP-006` | `UC-011` | `SPEC-003` |
 | `FR-016` | Xem audit đơn có phân trang, gồm actor và before/after có ý nghĩa | Coordinator | `BP-006` | `UC-008`, `UC-009`, `UC-010`, `UC-011` | `SPEC-003` |

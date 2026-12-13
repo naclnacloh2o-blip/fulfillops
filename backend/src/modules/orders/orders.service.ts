@@ -6,6 +6,8 @@ import { apiError } from "../auth/api-error";
 import { UserRole } from "../auth/auth.types";
 import { importCsvOrderBatch } from "./csv-order-import";
 import {
+  assertOrderContactEditable,
+  assertOrderNotAllocated,
   releaseOrderFulfillmentForCancellation,
 } from "../fulfillment/fulfillment-order-hooks";
 import { computeTotalVndString, isUniqueConstraintError, snapshotOrderItem, writeAuditLog } from "./order-write";
@@ -544,8 +546,22 @@ export class OrdersService {
           );
         }
 
-        if (existing.status !== "DRAFT") {
-          throw apiError(409, "ORDER_FULFILLMENT_LOCKED", "Đơn đã xác nhận đang khóa chỉnh sửa.");
+        if (existing.status === "CONFIRMED") {
+          if (
+            input.order_code !== undefined ||
+            input.recipient_name !== undefined ||
+            input.expected_delivery_at !== undefined ||
+            input.items !== undefined
+          ) {
+            throw apiError(
+              409,
+              "ORDER_FULFILLMENT_LOCKED",
+              "Sau xác nhận chỉ có thể sửa điện thoại và địa chỉ giao.",
+            );
+          }
+          await assertOrderContactEditable(tx, existing.id);
+        } else {
+          await assertOrderNotAllocated(tx, existing.id);
         }
 
         if (

@@ -283,6 +283,7 @@ export const ordersApi = {
       order_code?: string;
       recipient_name?: string;
       delivery_address?: string;
+      recipient_phone?: string | null;
       items?: { product_id: string; quantity: number; unit_price_vnd?: string }[];
       expected_version?: number;
     },

@@ -91,6 +91,7 @@ export function OrdersPage({
   ]);
   const [formError, setFormError] = useState("");
   const [formBusy, setFormBusy] = useState(false);
+  const contactOnlyEdit = formMode === "edit" && selectedOrder?.status === "CONFIRMED";
   const [catalogProducts, setCatalogProducts] = useState<
     CatalogProductOption[]
   >([]);
@@ -312,23 +313,30 @@ export function OrdersPage({
         setActionNotice("Đã tạo đơn hàng nháp (DRAFT) thành công.");
         await fetchOrders();
       } else if (formMode === "edit" && selectedOrder) {
-        const updated = await ordersApi.updateOrder(selectedOrder.id, {
-          order_code: formOrderCode,
-          recipient_name: formRecipient,
-          delivery_address: formAddress,
-          ...deliveryMetadata,
-          items: parsedItems,
-          ...(isCoordinatorOrder(selectedOrder, role) && selectedOrder.version !== undefined
-            ? { expected_version: selectedOrder.version }
-            : {}),
-        });
+        const updated = await ordersApi.updateOrder(
+          selectedOrder.id,
+          {
+            ...(contactOnlyEdit
+              ? { delivery_address: formAddress, recipient_phone: formPhone.trim() || null }
+              : {
+                  order_code: formOrderCode,
+                  recipient_name: formRecipient,
+                  delivery_address: formAddress,
+                  ...deliveryMetadata,
+                  items: parsedItems,
+                }),
+            ...(isCoordinatorOrder(selectedOrder, role) && selectedOrder.version !== undefined
+              ? { expected_version: selectedOrder.version }
+              : {}),
+          },
+        );
         setSelectedOrder(updated);
         setProgress(null);
         setAvailability(null);
         setFormMode("closed");
-        setActionNotice(
-          "Đã lưu thay đổi đơn hàng. Kết quả kiểm tra khả năng đáp ứng cũ đã được xóa để tính lại.",
-        );
+        setActionNotice(contactOnlyEdit
+          ? "Đã cập nhật liên hệ giao hàng."
+          : "Đã lưu thay đổi đơn hàng. Kết quả kiểm tra khả năng đáp ứng cũ đã được xóa để tính lại.");
         await fetchOrders();
       }
     } catch (err) {
@@ -416,7 +424,7 @@ export function OrdersPage({
             <h2 style={{ margin: 0, fontSize: "20px" }}>
               {formMode === "create"
                 ? "Tạo đơn hàng nháp mới (DRAFT)"
-                : `Chỉnh sửa đơn hàng ${selectedOrder?.order_code ?? ""}`}
+                : `${contactOnlyEdit ? "Sửa liên hệ giao hàng" : "Chỉnh sửa đơn hàng"} ${selectedOrder?.order_code ?? ""}`}
             </h2>
             <button
               type="button"
@@ -434,6 +442,7 @@ export function OrdersPage({
           )}
 
           <form onSubmit={(e) => void handleSubmitOrderForm(e)}>
+            {contactOnlyEdit && <p>Chỉ điện thoại và địa chỉ được sửa sau xác nhận, trước khi tạo vận đơn đầu tiên.</p>}
             <div
               style={{
                 display: "grid",
@@ -457,6 +466,7 @@ export function OrdersPage({
                 <div style={{ display: "flex", gap: "8px" }}>
                   <input
                     id="order-code-input"
+                    disabled={contactOnlyEdit}
                     value={formOrderCode}
                     onChange={(e) => setFormOrderCode(e.target.value)}
                     placeholder="Ví dụ: dh-20261102-001"
@@ -473,6 +483,7 @@ export function OrdersPage({
                   <button
                     type="button"
                     className="logout-button"
+                    disabled={contactOnlyEdit}
                     onClick={() => void handleSuggestCode()}
                   >
                     Gợi ý mã
@@ -494,6 +505,7 @@ export function OrdersPage({
                 </label>
                 <input
                   id="recipient-name-input"
+                  disabled={contactOnlyEdit}
                   value={formRecipient}
                   onChange={(e) => setFormRecipient(e.target.value)}
                   placeholder="Nhập tên người nhận"
@@ -544,7 +556,7 @@ export function OrdersPage({
             </label>
             <label>
               Hẹn giao (giờ Việt Nam)
-              <input type="datetime-local" step="0.001" value={formDeliveryTime} onChange={(event) => setFormDeliveryTime(event.target.value)} />
+              <input type="datetime-local" step="0.001" value={formDeliveryTime} disabled={contactOnlyEdit} onChange={(event) => setFormDeliveryTime(event.target.value)} />
             </label>
 
 
@@ -563,6 +575,7 @@ export function OrdersPage({
                 <button
                   type="button"
                   className="logout-button"
+                  disabled={contactOnlyEdit}
                   onClick={() =>
                     setFormItems([
                       ...formItems,
@@ -593,6 +606,7 @@ export function OrdersPage({
                   {catalogProducts.length > 0 ? (
                     <select
                       aria-label={`Sản phẩm dòng ${idx + 1}`}
+                      disabled={contactOnlyEdit}
                       value={row.product_id}
                       onChange={(e) => {
                         const copy = [...formItems];
@@ -620,6 +634,7 @@ export function OrdersPage({
                   ) : (
                     <input
                       aria-label={`Product UUID dòng ${idx + 1}`}
+                      disabled={contactOnlyEdit}
                       value={row.product_id}
                       onChange={(e) => {
                         const copy = [...formItems];
@@ -639,6 +654,7 @@ export function OrdersPage({
 
                   <input
                     aria-label={`Số lượng dòng ${idx + 1}`}
+                    disabled={contactOnlyEdit}
                     type="number"
                     min={1}
                     max={2147483647}
@@ -660,6 +676,7 @@ export function OrdersPage({
 
                   <input
                     aria-label={`Đơn giá dòng ${idx + 1}`}
+                    disabled={contactOnlyEdit}
                     inputMode="numeric"
                     pattern="[0-9]{1,19}"
                     maxLength={19}
@@ -673,7 +690,7 @@ export function OrdersPage({
                   <button
                     type="button"
                     className="logout-button"
-                    disabled={formItems.length <= 1}
+                    disabled={contactOnlyEdit || formItems.length <= 1}
                     onClick={() =>
                       setFormItems(formItems.filter((_, i) => i !== idx))
                     }
@@ -980,14 +997,14 @@ export function OrdersPage({
 
               {isCoordinator && selectedOrder.status !== "CANCELLED" && (
                 <>
-                  {selectedOrder.status === "DRAFT" && (
+                  {(selectedOrder.status === "DRAFT" || selectedOrder.status === "CONFIRMED") && (
                   <button
                     type="button"
                     className="logout-button"
                     disabled={actionBusy}
                     onClick={() => openEditForm(selectedOrder)}
                   >
-                    ✎ Sửa đơn
+                    {selectedOrder.status === "CONFIRMED" ? "✎ Sửa liên hệ" : "✎ Sửa đơn"}
                   </button>
                   )}
                   <button

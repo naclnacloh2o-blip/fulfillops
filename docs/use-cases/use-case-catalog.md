@@ -125,14 +125,14 @@ Ba vai trò nội bộ là `COORDINATOR`, `WAREHOUSE_STAFF`, `DRIVER`. Mọi req
 ### `UC-009` — Cập nhật đơn
 
 - **Actor:** `COORDINATOR`.
-- **Goal:** Sửa dữ liệu đơn trước phân bổ mà không làm mất snapshot hoặc ghi đè thay đổi mới.
+- **Goal:** Sửa nội dung đơn nháp và cập nhật liên hệ giao sau xác nhận trước vận đơn đầu tiên (hoặc Trip nội bộ), không làm mất snapshot hoặc ghi đè thay đổi mới.
 - **Trigger:** `PATCH /api/orders/:id`.
-- **Preconditions:** Đơn `DRAFT` hoặc `CONFIRMED`; UI đã đọc version hiện tại.
-- **Main Flow:** Validate body và expected version; khóa Order; kiểm tra version/state; diff item theo Product; giữ ID/snapshot của dòng cũ, chụp snapshot cho dòng mới; áp dụng rule inactive; tính/lưu derived fields, actor/version; ghi AuditLog before/after gồm trường đầu đơn và items thay đổi; commit.
+- **Preconditions:** Đơn `DRAFT` hoặc `CONFIRMED`; UI đã đọc version hiện tại. Đơn xác nhận chưa từng có vận đơn/Trip nếu sửa liên hệ.
+- **Main Flow:** Validate body và expected version; khóa Order; kiểm tra version/state. Với DRAFT, diff item theo Product, giữ ID/snapshot của dòng cũ, chụp snapshot cho dòng mới, áp dụng rule inactive, tính/lưu derived fields. Với CONFIRMED, chỉ nhận phone/address và kiểm tra lịch sử vận đơn/Trip. Ghi actor/version và AuditLog before/after; commit.
 - **Alternative Flow:** API cho phép bỏ `expected_version` để tương thích client cũ; UI Sprint 1 luôn gửi version. Giảm/giữ/bỏ dòng inactive được phép.
-- **Exception Flow:** Cancelled hoặc version lệch `409`; thêm/tăng Product inactive `422`; product không thấy `404`; audit lỗi rollback.
+- **Exception Flow:** Cancelled hoặc version lệch `409`; trường ngoài phone/address sau xác nhận hoặc đã có vận đơn/Trip trả `409 ORDER_FULFILLMENT_LOCKED`; thêm/tăng Product inactive trong DRAFT trả `422`; product không thấy `404`; audit lỗi rollback.
 - **Postconditions:** Trạng thái giữ nguyên; version tăng; list/detail/audit phản ánh bản mới; availability lần trước không phải reservation và UI phải tính lại.
-- **Related:** `BR-004`, `BR-007`, `BR-009`, `BR-012`..`BR-014`, `DEC-001`, `DEC-011`, `FEAT-004-US-02`.
+- **Related:** `BR-004`, `BR-007`, `BR-009`, `BR-012`..`BR-014`, `DEC-001`, `DEC-011`, `DEC-014`, `FEAT-004-US-02`, `AC-QD01-01`.
 
 ### `UC-010` — Xác nhận đơn
 

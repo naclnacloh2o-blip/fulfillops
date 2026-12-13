@@ -14,7 +14,7 @@
 - **Business Objectives:** `BO-01`, `BO-02`, `BO-03`, `BO-04`.
 
 ## 3. Scope & Out of Scope
-- **In Scope:** Tạo đơn thủ công (`DRAFT`), gợi ý mã đơn an toàn số học, xem danh sách/chi tiết theo Role Projection, sửa đơn `DRAFT`/`CONFIRMED` (bảo toàn `order_items.id` & snapshot cũ), xác nhận (`CONFIRMED`), hủy (`CANCELLED` kèm `cancel_reason`), nhập 1 file CSV nguyên tử gắn `import_batch_id`, ghi `audit_logs`, kiểm tra đáp ứng từng kho (`ENOUGH`/`SHORTAGE`/`UNKNOWN`).
+- **In Scope:** Tạo đơn thủ công (`DRAFT`), gợi ý mã đơn an toàn số học, xem danh sách/chi tiết theo Role Projection, sửa nội dung `DRAFT` (bảo toàn `order_items.id` & snapshot cũ), chỉ sửa điện thoại/địa chỉ của `CONFIRMED` trước vận đơn `DRAFT` đầu tiên (hoặc chuyến nội bộ cũ), xác nhận (`CONFIRMED`), hủy (`CANCELLED` kèm `cancel_reason`), nhập 1 file CSV nguyên tử gắn `import_batch_id`, ghi `audit_logs`, kiểm tra đáp ứng từng kho (`ENOUGH`/`SHORTAGE`/`UNKNOWN`).
 - **Out of Scope:** Phân bổ nhiều kho, giữ/trừ tồn thực tế (`Sprint 2`), lập chuyến/giao vận (`Sprint 3`), thuế/thanh toán/hóa đơn.
 
 ## 4. Actors & Related Use Cases
@@ -48,12 +48,12 @@
 > **I want** cập nhật, xác nhận hoặc hủy đơn có khóa giao dịch và lưu rõ người thực hiện cùng lý do,\
 > **So that** không có xung đột trạng thái, giữ nguyên lịch sử giá và truy vết được mọi biến động đơn.
 
-- **`FEAT-004-US-02-AC-01` (Sửa đơn `CONFIRMED` giữ trạng thái, giữ snapshot và giữ PK `order_items.id`):**
-  - **Given:** Đơn `CONFIRMED` có dòng P1 (`id = OI-1`, giá snapshot `6000`), catalog hiện đổi giá P1 thành `99000`.
-  - **When:** `COORDINATOR` gửi `PATCH /api/orders/:id` đổi số lượng P1 từ `10` thành `20` và thêm P2 (`45000`).
-  - **Then:** Đơn vẫn giữ `CONFIRMED`, `updated_by` được ghi nhận, `version` tăng +1, dòng P1 **giữ nguyên `id = OI-1`** và `unit_price_vnd_snapshot = "6000"`, dòng P2 nhận snapshot `"45000"`, tổng đơn `"210000"`, và sinh 1 dòng `audit_logs` (`ORDER_UPDATED`).
+- **`FEAT-004-US-02-AC-01` (Sửa DRAFT giữ snapshot; khóa dòng sau xác nhận theo QD-01):**
+  - **Given:** Đơn `DRAFT` có dòng P1 (`id = OI-1`, giá snapshot `6000`), catalog hiện đổi giá P1 thành `99000`.
+  - **When:** `COORDINATOR` đổi số lượng P1 từ `10` thành `20` và thêm P2 (`45000`), rồi xác nhận đơn.
+  - **Then:** Trước xác nhận, dòng P1 giữ `id = OI-1` và giá `6000`, dòng P2 nhận giá `45000`, tổng là `210000`, version/audit tăng. Sau xác nhận, PATCH chứa `items`, mã đơn, tên người nhận hoặc hẹn giao bị từ chối `409 ORDER_FULFILLMENT_LOCKED`, không đổi snapshot, tổng, version hay audit.
 - **`FEAT-004-US-02-AC-02` (Quy tắc Product `inactive` khi `PATCH` đã chốt SSOT):**
-  - **Given:** Đơn chưa hủy có dòng P1 (đã chuyển `active = false`), sản phẩm P3 cũng `active = false`.
+  - **Given:** Đơn `DRAFT` có dòng P1 (đã chuyển `active = false`), sản phẩm P3 cũng `active = false`.
   - **When:** `PATCH` tăng số lượng P1 hoặc thêm dòng P3 mới -> bị từ chối `422 PRODUCT_INACTIVE`. Khi giữ nguyên hoặc giảm số lượng P1 -> được phép.
 - **`FEAT-004-US-02-AC-03` (Xác nhận & Hủy đơn có khóa chống tranh chấp và ghi truy vết):**
   - **Given:** Đơn đang `DRAFT`.
@@ -63,6 +63,10 @@
   - **Given:** UI đã đọc đơn `version = 3` nhưng một người khác đã cập nhật thành version 4.
   - **When:** UI gửi PATCH với `expected_version = 3`.
   - **Then:** Trả `409 CONCURRENT_UPDATE`, không đổi order/items/audit. API vẫn nhận request legacy không có `expected_version` để tương thích, nhưng UI Sprint 1 luôn gửi version vừa đọc.
+- **`AC-QD01-01` (Chỉnh liên hệ sau xác nhận trước vận đơn đầu tiên):**
+  - **Given:** Đơn `CONFIRMED`, có thể đã giữ hoặc xuất hàng, chưa từng có vận đơn hay chuyến nội bộ chứa lô của đơn.
+  - **When:** Coordinator PATCH chỉ `recipient_phone` và/hoặc `delivery_address` với version hiện tại.
+  - **Then:** Trả 200, tăng version một lần, audit before/after; dòng hàng, giá và tổng giữ nguyên. PATCH sau lần đầu tạo thành công `CarrierShipment DRAFT` chứa lô của đơn trả `409 ORDER_FULFILLMENT_LOCKED`, kể cả vận đơn đã hủy. Chuyến nội bộ `Trip DRAFT` cũng khóa liên hệ từ lần đầu gắn lô, kể cả sau khi gỡ/hủy chuyến. PATCH và tạo vận đơn/chuyến cạnh tranh phải tuyến tính hóa qua khóa Order; đúng một thứ tự trước/sau, không có dữ liệu liên hệ đổi sau mốc khóa.
 
 #### User Story `FEAT-004-US-03` — Xem đơn hàng theo Projection bảo mật vai trò
 > **As a** nhân viên kho hoặc tài xế,\

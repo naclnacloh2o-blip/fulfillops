@@ -573,7 +573,7 @@ Coordinator nhận projection đầy đủ; Warehouse staff/Driver nhận projec
 
 `items` có 1–1000 dòng, product không trùng và phải active. `201` trả Coordinator projection, status DRAFT. Lỗi `404 PRODUCT_NOT_FOUND`, `409 ORDER_CODE_DUPLICATE`, `422 VALIDATION_FAILED`/`PRODUCT_INACTIVE`/`DUPLICATE_ORDER_PRODUCT`; cộng lỗi dùng chung.
 
-- `PATCH /api/orders/:id`: nhận tập con không rỗng của `order_code`, `recipient_name`, `delivery_address`, `items`, `expected_version`; không sửa status. API chấp nhận thiếu `expected_version` cho client legacy, nhưng UI Sprint 1 luôn gửi version vừa đọc. Stale version trả `409 CONCURRENT_UPDATE`; `items` nếu có thay toàn bộ list:
+- `PATCH /api/orders/:id`: nhận tập con không rỗng của `order_code`, `recipient_name`, `delivery_address`, `recipient_phone`, `expected_delivery_at`, `items`, `expected_version`; không sửa status. API chấp nhận thiếu `expected_version` cho client legacy, nhưng UI luôn gửi version vừa đọc. Stale version trả `409 CONCURRENT_UPDATE`; `items` nếu có thay toàn bộ list khi đơn DRAFT:
 
 ```json
 {
@@ -583,7 +583,7 @@ Coordinator nhận projection đầy đủ; Warehouse staff/Driver nhận projec
 }
 ```
 
-Product đã có trước PATCH giữ snapshot/PK; product mới nhận snapshot hiện tại; product bỏ khỏi request bị xóa. `items: []` sai. Sửa `CONFIRMED` giữ trạng thái; `CANCELLED` trả `409`. Product inactive cũ được giữ nguyên/giảm/xóa nhưng không được tăng; không được thêm Product inactive mới. Audit before/after phải phản ánh trường giao và quantity đã đổi.
+Product đã có trước PATCH giữ snapshot/PK; product mới nhận snapshot hiện tại; product bỏ khỏi request bị xóa. `items: []` sai. Quy tắc sửa dòng này chỉ áp dụng cho `DRAFT`. Theo QD-01 của bản tích hợp, `CONFIRMED` chỉ sửa `recipient_phone` và `delivery_address` trước CarrierShipment DRAFT đầu tiên (hoặc Trip nội bộ) chứa lô của đơn, kể cả khi đã phân bổ/xuất; các trường khác trả `409 ORDER_FULFILLMENT_LOCKED`. Sau vận đơn/Trip đầu tiên, cả liên hệ cũng khóa dù bản ghi bị hủy. `CANCELLED` trả `409`. Product inactive cũ trong DRAFT được giữ nguyên/giảm/xóa nhưng không được tăng; không được thêm Product inactive mới. Audit before/after phải phản ánh trường giao và quantity đã đổi.
 
 - `POST /api/orders/:id/confirm`: không body. Chỉ DRAFT chuyển CONFIRMED, đặt `confirmed_at`, trả `200` projection. CONFIRMED/CANCELLED trả `409 ORDER_STATE_CONFLICT`; đơn không hợp lệ trả `422 ORDER_NOT_CONFIRMABLE`.
 - `POST /api/orders/:id/cancel`: body bỏ trống hoặc `{ "reason": "..." }`. DRAFT/CONFIRMED chuyển CANCELLED, ghi actor/time/reason/audit; không trừ/hoàn tồn. CANCELLED trả `409 ORDER_STATE_CONFLICT`.

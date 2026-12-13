@@ -43,6 +43,8 @@ Dùng [Business Problems](../business/business-problems.md), [Use Cases](../use-
 
 ## 2. Đối chiếu ID cũ → v3
 
+QD-01 trong bảng quyết định đầu vào nêu `UC-14 · AC-14.3 · TC-035`. Trong repo này `UC-014` và `TC-035` đã có nghĩa khác. Bản tích hợp giữ nguyên các ID đó và truy QD-01 bằng `UC-009/021`, `AC-QD01-01`, `TC-103`; `TC-035` vẫn là ca hồi quy optimistic lock/audit.
+
 Các ID cũ dưới đây dùng để đọc hồ sơ trước audit. Một ID cũ có thể dẫn đến nhiều mục mới vì phạm vi được phân rã hoặc quyết định đã thay đổi.
 
 | ID cũ | ID hiện hành | Quyết định hoặc lưu ý |
@@ -59,7 +61,7 @@ Các ID cũ dưới đây dùng để đọc hồ sơ trước audit. Một ID c
 | US-S1-03 | FEAT-006-US-01 | Kiểm tra khả năng đáp ứng chỉ đọc. |
 | FR-S1-01/02 | FR-001/003, theo thứ tự | Quyền phiên tách riêng FR-002. |
 | FR-S1-03 | FR-004/005/006/007/008/009 | Catalog và tồn, gồm UI và ledger. |
-| FR-S1-04/05/06 | FR-010/012/013, theo thứ tự | Quyết định v3 cho phép sửa đơn CONFIRMED. |
+| FR-S1-04/05/06 | FR-010/012/013, theo thứ tự | Quyết định v3 từng cho sửa nội dung CONFIRMED; `DEC-014`/QD-01 giới hạn còn phone/address trước vận đơn đầu tiên (hoặc Trip nội bộ). |
 | FR-S1-07 | FR-014 | Xác nhận độc lập với availability. |
 | FR-S1-08/09 | FR-011 | Contract CSV và phản hồi lỗi. |
 | FR-S1-10/11 | FR-017 | Tính theo dòng và kết luận theo kho. |
@@ -124,6 +126,7 @@ Các ID cũ dưới đây dùng để đọc hồ sơ trước audit. Một ID c
 | BP-010 | UC-023 | US-026 | FEAT-012 / FR-037 | AC-FR037-01 | TC-071 | [Phân quyền chuyến](../../backend/test/transport.integration.test.cjs) |
 | BP-010 | UC-023 | US-026 | FEAT-012 / FR-037 | AC-FR037-02, AC-FR037-03 | TC-072 | [Khởi hành và chống trùng tài nguyên](../../backend/test/transport.integration.test.cjs) |
 | BP-010 | UC-023 | US-026 | FEAT-012 / FR-037 | AC-FR037-04 | TC-058 | [OrdersService](../../backend/src/modules/orders/orders.service.ts), [metadata](../../backend/test/transport.integration.test.cjs) |
+| BP-002/009 | UC-009/021 | FEAT-004-US-02 / US-024 | FR-013/032 | AC-QD01-01 | TC-103; TC-035/040/058 hồi quy | [OrdersService](../../backend/src/modules/orders/orders.service.ts), [CarrierShipmentService](../../backend/src/modules/transport/carrier-shipment.service.ts), [PostgreSQL test](../../backend/test/sprint3-orders.integration.test.cjs) |
 | BP-010 | UC-023/024/025 | US-026/027/028 | FEAT-012 / FR-037 | AC-FR037-05 | TC-059 | [Chromium vận chuyển](../../scripts/test-sprint3-browser.py) |
 | BP-010 | UC-024/025 | US-027 | FEAT-012 / FR-038 | AC-FR038-01 | TC-073 | [Kết quả từng dòng](../../backend/test/transport.integration.test.cjs) |
 | BP-010 | UC-024/025 | US-027 | FEAT-012 / FR-038 | AC-FR038-02 | TC-074/075 | [Retry, tranh chấp và rollback](../../backend/test/transport.integration.test.cjs) |

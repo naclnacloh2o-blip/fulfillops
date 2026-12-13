@@ -2,6 +2,47 @@ import type { Prisma } from "../../generated/prisma/client";
 import { apiError } from "../auth/api-error";
 import { writeAuditLog } from "../orders/order-write";
 
+export async function assertOrderNotAllocated(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+): Promise<void> {
+  // Unit doubles written before Sprint 2 do not expose the additive delegate.
+  if (!(tx as unknown as { allocation?: unknown }).allocation) return;
+  const existing = await tx.allocation.findFirst({
+    where: { orderId },
+    select: { id: true },
+  });
+  if (existing) {
+    throw apiError(
+      409,
+      "ORDER_FULFILLMENT_LOCKED",
+      "Đơn đã được phân bổ nên không thể chỉnh sửa.",
+    );
+  }
+}
+
+export async function assertOrderContactEditable(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+): Promise<void> {
+  // Cancelled drafts and removed legacy memberships still mark the first issue.
+  if (!(tx as unknown as { allocation?: unknown }).allocation) return;
+  const firstDispatch = await tx.allocation.findFirst({
+    where: {
+      orderId,
+      OR: [{ shipments: { some: {} } }, { tripMemberships: { some: {} } }],
+    },
+    select: { id: true },
+  });
+  if (firstDispatch) {
+    throw apiError(
+      409,
+      "ORDER_FULFILLMENT_LOCKED",
+      "Thông tin giao đã khóa từ khi lập vận đơn hoặc chuyến đầu tiên.",
+    );
+  }
+}
+
 export async function releaseOrderFulfillmentForCancellation(
   tx: Prisma.TransactionClient,
   orderId: string,

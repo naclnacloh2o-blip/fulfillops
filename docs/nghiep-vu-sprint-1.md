@@ -75,7 +75,7 @@ DRAFT --xác nhận--> CONFIRMED
 
 - Đơn mới, kể cả đơn nhập CSV, ở `DRAFT`.
 - Đơn thiếu hàng vẫn có thể được người điều phối xác nhận; xác nhận không giữ hoặc trừ tồn.
-- Đơn `CONFIRMED` được sửa hợp lệ và vẫn giữ `CONFIRMED`; sau sửa phải tính lại availability khi xem.
+- Ở bản tích hợp QD-01, đơn `CONFIRMED` chỉ được sửa điện thoại/địa chỉ trước vận đơn đầu tiên (hoặc Trip nội bộ) và vẫn giữ `CONFIRMED`; dòng hàng đã khóa nên availability không đổi bởi lần sửa này.
 - Đơn `CANCELLED` chỉ được xem; không sửa, phục hồi hoặc xóa cứng.
 - Đơn `CANCELLED` vẫn được kiểm tra availability từ snapshot của đơn và tồn hiện tại để tham khảo. Thao tác này không khôi phục đơn, không giữ/trừ tồn và không làm thay đổi trạng thái.
 - **Quy tắc Product `inactive` đã chốt SSOT (`BR-004`):** Cấm dùng Product `inactive` khi tạo đơn mới (thủ công/CSV), cấm thêm dòng Product `inactive` mới khi `PATCH` đơn đã tồn tại và cấm tăng số lượng dòng đang tham chiếu Product `inactive`. Cho phép giữ nguyên, giảm số lượng hoặc bỏ dòng Product `inactive` đã có sẵn từ trước và vẫn cho xác nhận đơn `DRAFT` chứa dòng đó nếu hợp lệ. Xem nguồn quy tắc đầy đủ tại [business-rules.md](business/business-rules.md) và ma trận truy vết tại [ma trận truy vết](specs/traceability-matrix.md).

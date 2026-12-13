@@ -30,7 +30,7 @@
 
 - Điều phối viên dùng lệnh hủy đơn hiện có. Hủy đơn chưa xuất khóa đơn và các dòng tồn, giảm lượng giữ, ghi RELEASE, đóng các allocation/task và cập nhật trạng thái đơn trong một giao dịch.
 - Nếu một lô đã xuất, trả 409. Xử lý sau xuất thuộc quy trình giao nhận và ngoại lệ Sprint 3–4.
-- Chỉnh sửa đơn có phân bổ hiệu lực trả 409 để bảo toàn dữ liệu snapshot và lượng giữ.
+- Sau xác nhận, dòng hàng và các trường ngoài điện thoại/địa chỉ bị khóa. Chỉnh điện thoại/địa chỉ vẫn được phép sau phân bổ hoặc xuất kho cho đến trước vận đơn DRAFT đầu tiên (hoặc Trip nội bộ) chứa lô của đơn; xem `AC-QD01-01` ở SPEC-003.
 
 ## Quy tắc và phân rã
 

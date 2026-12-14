@@ -23,7 +23,7 @@ after(async () => {
   await db.end();
 });
 
-test("migration tạo đủ bảy bảng nghiệp vụ và ba tài khoản demo", async () => {
+test("migration tạo đủ chín bảng nghiệp vụ, index production và ba tài khoản demo", async () => {
   await connected;
   const result = await db.query(
     "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename = ANY($1)",
@@ -36,10 +36,24 @@ test("migration tạo đủ bảy bảng nghiệp vụ và ba tài khoản demo"
         "inventories",
         "orders",
         "order_items",
+        "inventory_movements",
+        "audit_logs",
       ],
     ],
   );
-  assert.equal(result.rowCount, 7);
+  assert.equal(result.rowCount, 9);
+  const indexes = await db.query(
+    "SELECT indexname FROM pg_indexes WHERE schemaname='public' AND indexname = ANY($1)",
+    [
+      [
+        "orders_created_at_desc_id_asc_idx",
+        "orders_import_batch_id_idx",
+        "inv_movements_wh_prod_created_idx",
+        "audit_logs_entity_created_idx",
+      ],
+    ],
+  );
+  assert.equal(indexes.rowCount, 4);
   const users = await db.query(
     "SELECT username,role FROM users WHERE username=ANY($1) ORDER BY username",
     [["coordinator01", "warehouse01", "driver01"]],
@@ -77,6 +91,11 @@ test("constraint chặn giá âm, mã trùng và khóa ngoại sai trong transac
         "INSERT INTO inventories (id,warehouse_id,product_id,quantity,updated_at) VALUES ($1,$2,$3,1,now())",
         [randomUUID(), randomUUID(), id],
         "23503",
+      ],
+      [
+        "INSERT INTO audit_logs (id,action,entity_type,entity_id) VALUES ($1,'   ','ORDER',$2)",
+        [randomUUID(), randomUUID()],
+        "23514",
       ],
     ]) {
       await db.query("SAVEPOINT check_case");

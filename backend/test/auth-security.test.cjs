@@ -9,6 +9,38 @@ const {
 } = require("../dist/src/modules/auth/auth.guards.js");
 const { AuthService } = require("../dist/src/modules/auth/auth.service.js");
 
+test("TC-038: production cookies use secure host scope and protect only the session cookie from JavaScript", () => {
+  const environment = {
+    NODE_ENV: "production",
+    AUTH_COOKIE_SECURE: "true",
+    AUTH_CSRF_SECRET: Buffer.alloc(32, 9).toString("base64url"),
+  };
+  const original = Object.fromEntries(Object.keys(environment).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, environment);
+  try {
+    const cookies = [];
+    new security.AuthSecurityService().issueSessionCookies(
+      { append: (_name, value) => cookies.push(value) }, "local-token", "local-session",
+    );
+    assert.equal(cookies.length, 2);
+    assert.match(cookies[0], /^__Host-fulfillops_session=/);
+    assert.match(cookies[1], /^__Host-fulfillops_csrf=/);
+    for (const cookie of cookies) {
+      assert.match(cookie, /; Secure/);
+      assert.match(cookie, /; SameSite=Lax/);
+      assert.match(cookie, /; Path=\//);
+      assert.doesNotMatch(cookie, /; Domain=/i);
+    }
+    assert.match(cookies[0], /; HttpOnly/);
+    assert.doesNotMatch(cookies[1], /; HttpOnly/);
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
 test("password hash round-trip and wrong password", async () => {
   const encoded = await password.hashPassword("demo-password");
   assert.match(encoded, /^scrypt\$v=1\$N=32768\$r=8\$p=3\$maxmem=67108864\$/);
@@ -23,7 +55,7 @@ test("password hash round-trip and wrong password", async () => {
   );
 });
 
-test("me recovers a missing or obsolete CSRF cookie bound to the session", () => {
+test("TC-006: me recovers a missing or obsolete CSRF cookie bound to the session", () => {
   const previous = process.env.AUTH_CSRF_SECRET;
   process.env.AUTH_CSRF_SECRET = Buffer.alloc(32, 9).toString("base64url");
   try {
@@ -42,6 +74,18 @@ test("me recovers a missing or obsolete CSRF cookie bound to the session", () =>
       security.verifyCsrfToken(token, "session-one", Buffer.alloc(32, 9)),
       true,
     );
+    const obsoleteToken = security.createCsrfToken("session-one", Buffer.alloc(32, 8));
+    cookies.length = 0;
+    service.refreshCsrfIfInvalid(
+      { headers: { cookie: "fulfillops_csrf=" + obsoleteToken }, method: "GET" },
+      response,
+      "session-one",
+      new Date(Date.now() + 60000),
+    );
+    assert.equal(cookies.length, 1);
+    const replacement = cookies[0].split(";", 1)[0].split("=")[1];
+    assert.notEqual(replacement, obsoleteToken);
+    assert.equal(security.verifyCsrfToken(replacement, "session-one", Buffer.alloc(32, 9)), true);
   } finally {
     if (previous === undefined) delete process.env.AUTH_CSRF_SECRET;
     else process.env.AUTH_CSRF_SECRET = previous;

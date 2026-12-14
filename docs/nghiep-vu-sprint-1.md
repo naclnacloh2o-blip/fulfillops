@@ -1,10 +1,10 @@
-# Nghiệp vụ FulfillOps — Sprint 1
+# Nghiệp vụ thực hiện đơn hàng — Sprint 1
 
 Đây là nguồn nghiệp vụ chính thức của Sprint 1: mô tả hệ thống phải hoạt động như thế nào. Thiết kế dữ liệu và API nằm tại [thiết kế dữ liệu/API](thiet-ke-du-lieu-api.md); acceptance scenarios nằm trong `openspec/changes/`. Tài liệu không chứng minh chức năng, bảng, migration, seed hoặc bảo mật đã được triển khai.
 
 ## 1. Bối cảnh và phạm vi
 
-FulfillOps phục vụ một doanh nghiệp phân phối có nhiều kho. Ba vai trò trong Sprint 1:
+Hệ thống phục vụ một doanh nghiệp phân phối có nhiều kho. Ba vai trò trong Sprint 1:
 
 - **Người điều phối:** quản lý dữ liệu nền, tạo/xác nhận/sửa/hủy đơn, nhập CSV, cập nhật tồn và xem khả năng đáp ứng.
 - **Nhân viên kho:** đọc sản phẩm, kho, tồn, thông tin đơn tối thiểu và kết quả khả năng đáp ứng để kiểm chứng; không cập nhật tồn.
@@ -78,7 +78,7 @@ DRAFT --xác nhận--> CONFIRMED
 - Đơn `CONFIRMED` được sửa hợp lệ và vẫn giữ `CONFIRMED`; sau sửa phải tính lại availability khi xem.
 - Đơn `CANCELLED` chỉ được xem; không sửa, phục hồi hoặc xóa cứng.
 - Đơn `CANCELLED` vẫn được kiểm tra availability từ snapshot của đơn và tồn hiện tại để tham khảo. Thao tác này không khôi phục đơn, không giữ/trừ tồn và không làm thay đổi trạng thái.
-- Cách xử lý đơn `DRAFT` đã chứa sản phẩm vừa chuyển inactive vẫn cần TV1 xác nhận: giữ/buộc bỏ dòng, giảm quantity, sửa thông tin khác hoặc xác nhận đơn. Việc thêm Product inactive vào một đơn đã tồn tại cũng chưa được chốt. Implementation không được tự chọn các hành vi này; quy tắc đã chốt chỉ cấm dùng Product inactive khi tạo đơn mới và cấm tăng quantity của dòng đã có.
+- **Quy tắc Product `inactive` đã chốt SSOT (`BR-004`):** Cấm dùng Product `inactive` khi tạo đơn mới (thủ công/CSV), cấm thêm dòng Product `inactive` mới khi `PATCH` đơn đã tồn tại và cấm tăng số lượng dòng đang tham chiếu Product `inactive`. Cho phép giữ nguyên, giảm số lượng hoặc bỏ dòng Product `inactive` đã có sẵn từ trước và vẫn cho xác nhận đơn `DRAFT` chứa dòng đó nếu hợp lệ. Xem nguồn quy tắc đầy đủ tại [business-rules.md](business/business-rules.md) và ma trận truy vết tại [ma trận truy vết](specs/traceability-matrix.md).
 
 ## 6. Kiểm tra khả năng đáp ứng
 
@@ -125,12 +125,11 @@ Chi tiết kỹ thuật nằm tại [contract CSV trong tài liệu thiết kế
 
 Đây là trình bày Sprint 1, không phải triển khai production.
 
-## 9. Quy tắc dùng AI và quản lý thay đổi
+## 9. Quy tắc quản lý thay đổi và dữ liệu thử
 
-- AI phải đọc OpenSpec, thiết kế và code hiện có; không tự tạo app, server, package, database hoặc nguồn dữ liệu riêng.
-- Không tự đổi schema, migration, API contract, quyền hoặc phạm vi. Khi phát hiện thiếu hoặc mâu thuẫn, ghi rõ trong Pull Request/issue, trao đổi với TV1 và cập nhật tài liệu chính thức cùng OpenSpec liên quan.
-- Người tạo PR chịu trách nhiệm hiểu và kiểm tra code AI hỗ trợ; PR liên kết WBS/OpenSpec, ghi cách kiểm tra và phần còn thiếu.
-- Không dùng dữ liệu cá nhân thật trong seed, CSV mẫu, test hoặc prompt.
+- Không tự ý thay đổi schema, migration, API contract, phân quyền hoặc phạm vi; mọi điều chỉnh đều phải cập nhật đồng bộ tài liệu đặc tả và OpenSpec trước khi tích hợp.
+- Mọi Pull Request cần gắn với phạm vi công việc rõ ràng, mô tả cách kiểm tra và được thành viên khác rà soát trước khi ghép.
+- Không sử dụng dữ liệu cá nhân thật trong seed, tệp CSV mẫu hoặc kiểm thử.
 
 ## 10. Điều kiện sẵn sàng triển khai
 

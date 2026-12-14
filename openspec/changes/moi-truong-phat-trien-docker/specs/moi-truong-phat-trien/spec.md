@@ -2,7 +2,7 @@
 
 ## ADDED Requirements
 
-### Requirement: Chạy khung FulfillOps bằng Docker
+### Requirement: Chạy hệ thống bằng Docker
 Nhóm SHALL có thể chạy frontend, backend và PostgreSQL trong môi trường phát triển dùng chung cấu hình.
 
 #### Scenario: Khởi động và kiểm tra kết nối

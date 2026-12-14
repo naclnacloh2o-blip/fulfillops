@@ -50,12 +50,22 @@ export interface CoordinatorOrderDetail {
   order_code: string;
   recipient_name: string;
   delivery_address: string;
+  recipient_phone: string | null;
+  expected_delivery_at: string | null;
   status: OrderStatus;
   created_by: string;
   confirmed_at: string | null;
   cancelled_at: string | null;
   created_at: string;
   updated_at: string;
+  source?: string;
+  import_batch_id?: string | null;
+  version?: number;
+  updated_by?: string | null;
+  confirmed_by?: string | null;
+  cancelled_by?: string | null;
+  cancel_reason?: string | null;
+  can_edit_contact?: boolean;
   item_type_count: number;
   order_total_vnd: string;
   items: CoordinatorOrderItem[];
@@ -78,12 +88,22 @@ export interface OrderListItem {
   item_type_count: number;
   recipient_name?: string;
   delivery_address?: string;
+  recipient_phone?: string | null;
+  expected_delivery_at?: string | null;
   created_by?: string;
   confirmed_at?: string | null;
   cancelled_at?: string | null;
   created_at?: string;
   updated_at?: string;
   order_total_vnd?: string;
+}
+
+export interface OrderFulfillmentProgress {
+  order_id: string;
+  status: OrderStatus;
+  fulfillment_status: "CANCELLED" | "CLOSED_SHORT" | "DELIVERED" | "IN_TRANSIT" | "PARTIALLY_DELIVERED" |
+    "EXCEPTION" | "READY_FOR_TRANSPORT" | "PREPARING" | "UNALLOCATED";
+  items: Array<{ order_item_id: string; product_code: string; ordered_quantity: number; delivered_quantity: number }>;
 }
 
 export interface PaginatedList<T> {
@@ -119,6 +139,8 @@ export interface OrderAvailability {
   order_code: string;
   calculated_at: string;
   reservation_created: false;
+  can_confirm: boolean;
+  distance_ranking: "UNAVAILABLE";
   warehouses: OrderAvailabilityWarehouse[];
 }
 
@@ -136,6 +158,17 @@ export interface CsvImportSuccess {
   created_order_count: number;
   created_item_count: number;
   status: "DRAFT";
+  import_batch_id?: string;
+}
+
+export interface OrderAuditItem {
+  id: string;
+  action: string;
+  actor_id: string;
+  before_state: unknown;
+  after_state: unknown;
+  reason: string | null;
+  created_at: string;
 }
 
 export interface CsvErrorDetailItem {
@@ -213,6 +246,7 @@ export const ordersApi = {
     page_size?: number;
     status?: string;
     q?: string;
+    import_batch_id?: string;
   }) => {
     const search = new URLSearchParams();
     if (params.page !== undefined) search.set("page", String(params.page));
@@ -221,6 +255,7 @@ export const ordersApi = {
     }
     if (params.status) search.set("status", params.status);
     if (params.q && params.q.trim()) search.set("q", params.q.trim());
+    if (params.import_batch_id?.trim()) search.set("import_batch_id", params.import_batch_id.trim());
     const qs = search.toString();
     return request<PaginatedList<OrderListItem>>(
       `/api/orders${qs ? `?${qs}` : ""}`,
@@ -234,7 +269,9 @@ export const ordersApi = {
     order_code: string;
     recipient_name: string;
     delivery_address: string;
-    items: { product_id: string; quantity: number }[];
+    recipient_phone?: string | null;
+    expected_delivery_at?: string | null;
+    items: { product_id: string; quantity: number; unit_price_vnd?: string }[];
   }) =>
     request<CoordinatorOrderDetail>("/api/orders", {
       method: "POST",
@@ -247,7 +284,10 @@ export const ordersApi = {
       order_code?: string;
       recipient_name?: string;
       delivery_address?: string;
-      items?: { product_id: string; quantity: number }[];
+      recipient_phone?: string | null;
+      expected_delivery_at?: string | null;
+      items?: { product_id: string; quantity: number; unit_price_vnd?: string }[];
+      expected_version?: number;
     },
   ) =>
     request<CoordinatorOrderDetail>(`/api/orders/${encodeURIComponent(id)}`, {
@@ -255,21 +295,34 @@ export const ordersApi = {
       body: JSON.stringify(payload),
     }),
 
-  confirmOrder: (id: string) =>
+  confirmOrder: (id: string, warehouseId: string) =>
     request<CoordinatorOrderDetail>(
       `/api/orders/${encodeURIComponent(id)}/confirm`,
       {
         method: "POST",
+        body: JSON.stringify({ warehouse_id: warehouseId }),
       },
     ),
 
-  cancelOrder: (id: string) =>
+  reallocate: (id: string, allocationId: string, warehouseId: string, reason: string) =>
+    request<{ allocation_id: string }>(`/api/orders/${encodeURIComponent(id)}/reallocate`, {
+      method: "POST",
+      body: JSON.stringify({ allocation_id: allocationId, warehouse_id: warehouseId, reason }),
+    }),
+
+  cancelOrder: (id: string, reason?: string) =>
     request<CoordinatorOrderDetail>(
       `/api/orders/${encodeURIComponent(id)}/cancel`,
-      {
-        method: "POST",
-      },
+      reason?.trim()
+        ? { method: "POST", body: JSON.stringify({ reason: reason.trim() }) }
+        : { method: "POST" },
     ),
+
+  getAudit: (id: string, page = 1) =>
+    request<PaginatedList<OrderAuditItem>>(`/api/orders/${encodeURIComponent(id)}/audit?page=${page}&page_size=20`),
+
+  getFulfillmentProgress: (id: string) =>
+    request<OrderFulfillmentProgress>(`/api/transport/orders/${encodeURIComponent(id)}/progress`),
 
   getAvailability: (id: string) =>
     request<OrderAvailability>(
@@ -277,14 +330,17 @@ export const ordersApi = {
     ),
 
   listCatalogProducts: async (): Promise<CatalogProductOption[]> => {
-    try {
-      const res = await request<PaginatedList<CatalogProductOption>>(
-        "/api/products?page=1&page_size=100",
+    const firstPage = await request<PaginatedList<CatalogProductOption>>(
+      "/api/products?page=1&page_size=100",
+    );
+    const products = [...firstPage.items];
+    for (let page = 2; page <= firstPage.pagination.total_pages; page += 1) {
+      const nextPage = await request<PaginatedList<CatalogProductOption>>(
+        `/api/products?page=${page}&page_size=100`,
       );
-      return res.items;
-    } catch {
-      return [];
+      products.push(...nextPage.items);
     }
+    return products;
   },
 
   importCsv: async (file: File): Promise<CsvImportSuccess> => {

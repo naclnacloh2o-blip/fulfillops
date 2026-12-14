@@ -4,8 +4,8 @@ Mục tiêu: có phiên bản tích hợp cho luồng đăng nhập → sản ph
 
 ## Trạng thái hiện tại
 
-- Đã có frontend đăng nhập/workspace, backend auth, bảy model, migration đầu và seed ba tài khoản demo. Các API sản phẩm, kho, tồn, đơn, CSV và availability của TV3/TV4 chưa triển khai.
-- Thiết kế và ba OpenSpec nghiệp vụ đã được chuẩn bị; API contract chi tiết ở [thiết kế dữ liệu/API](thiet-ke-du-lieu-api.md). Auth đã có code và test; các API nghiệp vụ TV3/TV4 chưa triển khai. Cách xử lý DRAFT chứa sản phẩm chuyển inactive còn chờ TV1 xác nhận.
+- Baseline tích hợp đã có auth, catalog, tồn, đơn, CSV và availability; trạng thái hoàn thành chỉ lấy từ báo cáo kiểm thử mới nhất, không từ dòng mô tả này.
+- Contract v3 và quyết định nghiệp vụ đã khóa tại [decision log](business/decision-log-sprint-1.md), [Specification](specs/) và [thiết kế dữ liệu/API](thiet-ke-du-lieu-api.md). Không còn điểm mở về Product inactive, vòng đời đơn, availability hay CSV.
 - Cấu hình Docker đã được merge vào `main`. TV1 cho biết hệ thống đã chạy trên Windows và macOS; repository chưa ghi chi tiết cấu hình và kết quả lần chạy Windows để kiểm chứng độc lập.
 - Trạng thái thực hiện từng task và thời hạn theo bảng theo dõi của nhóm; repository không tự chứng minh tiến độ của các thành viên.
 

@@ -107,3 +107,12 @@ API thông tin bản thân SHALL chỉ trả ID, username, role và thời đi�
 #### Scenario: Đọc thông tin phiên
 - **WHEN** người dùng có session hợp lệ gọi API thông tin bản thân
 - **THEN** response body không chứa password hash, token, cookie hoặc secret
+
+### Requirement: Dấu thời gian và metadata phiên
+
+Theo `DEC-009` và `DEC-013`, hệ thống MUST tạo phiên và cập nhật `last_login_at` trong một transaction. Backend SHALL lưu direct peer IP và User-Agent giới hạn nếu có. Kết nối PostgreSQL MUST dùng UTC. API chỉ trả thông tin phiên đã công bố.
+
+#### Scenario: Database ở múi giờ Việt Nam
+
+- **WHEN** đăng nhập và sau đó khôi phục phiên
+- **THEN** thời điểm hết hạn ở hai response cùng instant với DB và đúng 8 giờ kể từ lúc tạo phiên

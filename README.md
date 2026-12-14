@@ -1,117 +1,84 @@
-# FulfillOps
+# FulfillOps — Hệ thống điều phối thực hiện đơn hàng
 
-FulfillOps là hệ thống hỗ trợ doanh nghiệp phân phối quản lý đơn hàng và theo dõi khả năng đáp ứng hàng hóa tại nhiều kho. Người điều phối tạo và xác nhận đơn; nhân viên kho và tài xế xem thông tin cần thiết theo vai trò. Hệ thống có thể kiểm tra tồn để hỗ trợ ra quyết định, còn việc xác nhận vẫn do con người thực hiện.
+Hệ thống hỗ trợ doanh nghiệp bán hàng đa kho tiếp nhận đơn hàng, kiểm tra khả năng đáp ứng theo tồn khả dụng, giữ hàng nguyên tử tại một kho, điều phối soạn hàng, bàn giao cho đối tác vận chuyển và đối soát các trường hợp giao thiếu hoặc hoàn hàng.
 
-Dự án do Nhóm 14 thực hiện trong môn Công nghệ phần mềm. Các thành viên phát triển feature trong cùng repository, sử dụng một frontend React, một backend NestJS và một thiết kế database PostgreSQL chung.
+Dự án đồ án môn **Công nghệ phần mềm (IT3180)** của **Nhóm 14**, phát triển qua đúng **3 Sprint**:
 
-## Chức năng Sprint 1
+| Sprint | Trọng tâm nghiệp vụ & kỹ thuật | Trạng thái |
+| --- | --- | --- |
+| **Sprint 1** | Xác thực phiên & phân quyền cơ bản; danh mục sản phẩm, kho và tồn kho; tạo đơn thủ công, nhập CSV và kiểm tra khả năng đáp ứng. | Đã hoàn thành · [Báo cáo Sprint 1](docs/testing/acceptance-report-sprint-1.md) |
+| **Sprint 2** | Phân bổ tồn kho, quản lý nhân sự & nhiệm vụ kho, lập vận đơn nháp và bàn giao đối tác (lưu mốc tại tag [`sprint-2`](https://github.com/naclnacloh2o-blip/fulfillops/tree/sprint-2)). | Đã hoàn thành · [Báo cáo Sprint 2](docs/testing/acceptance-report-sprint-2.md) |
+| **Sprint 3** | Chuẩn hóa mô hình 3 vai trò; gộp xác nhận đơn và giữ đủ hàng tại một kho trong một giao dịch; cho phép sửa liên hệ trước bàn giao và chuyển giao nhiệm vụ kho có lý do; chỉ trừ tồn thực tế khi bàn giao đủ cho đối tác; giả lập kết quả giao hàng, phân loại hàng hoàn tốt/hỏng và đối soát giao bù hoặc đóng đơn thiếu có chứng cứ. | Đã hoàn thành & nghiệm thu (**161/161** bài kiểm thử tự động đạt; **59/59** ca kiểm thử nghiệp vụ đạt) · [Hồ sơ Sprint 3](docs/sprint-3/README.md) |
 
-Sprint 1 tập trung vào đăng nhập, quản lý sản phẩm, kho và tồn kho, tạo đơn thủ công hoặc nhập đơn bằng CSV, và kiểm tra khả năng đáp ứng tại từng kho. Chi tiết nghiệp vụ và quyền của từng vai trò nằm trong [tài liệu nghiệp vụ](docs/nghiep-vu-sprint-1.md).
+**Tài liệu chính:** [Hồ sơ đặc tả Sprint 3 (DOC-01..06)](docs/sprint-3/README.md) · [Báo cáo nghiệm thu tích hợp](docs/sprint-3/ket-qua-kiem-thu-tich-hop.md) · [Đối chiếu phân công & lịch sử Git](docs/sprint-3/phan-cong-va-doi-chieu-commit.md) · [Mục lục tài liệu toàn dự án](docs/README.md)
 
-Hiện repository đã có đăng nhập, phân quyền cơ bản, giao diện chung, Prisma schema, migration và tài khoản demo. Các chức năng sản phẩm, kho, tồn, đơn hàng, CSV và kiểm tra khả năng đáp ứng đang được phát triển; menu của những chức năng này hiện là điểm nối cho các feature tiếp theo.
+---
 
-## Cấu trúc dự án
+## Khởi chạy trên môi trường Local (Docker Compose)
 
-```text
-fulfillops/
-├── frontend/          Ứng dụng React và giao diện các feature
-├── backend/           API NestJS, Prisma schema, migration và seed
-├── docs/              Nghiệp vụ, thiết kế API, phân công và kiểm thử
-├── openspec/          Đặc tả và các kịch bản của từng thay đổi
-├── compose.yaml       Cấu hình chạy frontend, backend và PostgreSQL
-└── .env.example       Mẫu cấu hình cho môi trường local
-```
+1. Tạo tệp `.env` từ `.env.example` và sinh khóa `AUTH_CSRF_SECRET`:
 
-Frontend bắt đầu từ [`frontend/src/main.tsx`](frontend/src/main.tsx), backend bắt đầu từ [`backend/src/main.ts`](backend/src/main.ts). Schema và lịch sử migration được quản lý trong [`backend/prisma/`](backend/prisma/). Mỗi thành viên có thể dùng database local riêng, nhưng phải dùng chung thiết kế và migration của dự án.
-
-## Bắt đầu
-
-### 1. Chuẩn bị
-
-Cài [Git](https://git-scm.com/downloads) và Docker Desktop ([Windows](https://docs.docker.com/desktop/setup/install/windows-install/), [macOS](https://docs.docker.com/desktop/setup/install/mac-install/)). Trên Windows, bật WSL 2 và dùng Linux containers. Khởi động Docker Desktop trước khi chạy các lệnh bên dưới. Nếu dùng chế độ `--watch`, cần Docker Compose từ phiên bản 2.22 trở lên.
-
-Clone repository và mở thư mục dự án trong terminal:
-
-```bash
-git clone https://github.com/naclnacloh2o-blip/fulfillops.git
-cd fulfillops
-```
-
-### 2. Tạo cấu hình local
-
-Tạo file `.env` từ `.env.example` nếu máy chưa có file này:
-
-```bash
-# macOS
-cp -n .env.example .env
-```
-
-```powershell
-# Windows PowerShell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-```
-
-Tạo một secret ngẫu nhiên bằng lệnh sau, rồi mở `.env` và điền kết quả vào `AUTH_CSRF_SECRET`:
-
-```bash
+```sh
+cp .env.example .env
 docker run --rm node:24.22.2-bookworm-slim node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 ```
 
-Giữ các giá trị mặc định còn lại cho lần chạy đầu. File `.env` chỉ dùng trên máy của bạn và không đưa lên Git. Nếu chỉnh sửa file bằng Windows PowerShell, hãy lưu dưới dạng UTF-8; Windows PowerShell 5.1 có thể ghi UTF-16 khi dùng `Out-File` mặc định.
+2. Khởi chạy PostgreSQL, áp dụng đủ 9 migration, nạp dữ liệu mẫu và bật ứng dụng:
 
-### 3. Khởi tạo database và chạy ứng dụng
-
-Chạy các lệnh sau từ thư mục gốc của repository. Các lệnh dùng được trong terminal macOS và PowerShell:
-
-```bash
+```sh
 docker compose up -d postgres
 docker compose run --rm backend npm run prisma:migrate:deploy --workspace=@fulfillops/backend
 docker compose run --rm backend npm run prisma:seed --workspace=@fulfillops/backend
-docker compose up --build --watch
+docker compose run --rm backend npm run prisma:seed:catalog --workspace=@fulfillops/backend
+docker compose up --build -d
 ```
 
-Mở **http://localhost:5173**. Hãy dùng đúng `localhost` để địa chỉ khớp với cấu hình đăng nhập mặc định. Ba tài khoản demo là `coordinator01`, `warehouse01` và `driver01`; mật khẩu là giá trị `FULFILLOPS_DEMO_PASSWORD` trong `.env`.
+3. Khởi tạo tài khoản Quản trị viên (`ADMIN`) đầu tiên (đặt trước `ADMIN_BOOTSTRAP_USERNAME` và `ADMIN_BOOTSTRAP_PASSWORD` trong biến môi trường shell):
 
-Seed không ghi đè tài khoản đã có. Nếu thay đổi mật khẩu demo sau lần seed đầu, tài khoản cũ vẫn giữ mật khẩu ban đầu. Khi kết thúc, nhấn `Ctrl+C` và chạy `docker compose down` để dừng container; dữ liệu local vẫn được giữ lại. Không thêm `-v` nếu bạn chưa muốn xóa volume database.
+```sh
+docker compose run --rm -e ADMIN_BOOTSTRAP_USERNAME -e ADMIN_BOOTSTRAP_PASSWORD backend npm run admin:bootstrap --workspace=@fulfillops/backend
+```
 
-Nếu Compose của bạn không hỗ trợ `--watch`, dùng `docker compose up --build` và chạy lại khi cần cập nhật image. Các cổng mặc định là `5173` cho frontend, `3000` cho backend và `5432` cho PostgreSQL; kiểm tra ứng dụng khác nếu gặp lỗi cổng đã được sử dụng.
+4. Mở giao diện tại `http://localhost:5173`:
+   - Tài khoản mẫu của Điều phối viên (`coordinator01`) và Nhân viên kho (`warehouse01`) sử dụng mật khẩu `FULFILLOPS_DEMO_PASSWORD` cấu hình trong `.env`.
+   - Vai trò `DRIVER` từ giai đoạn trước đã được khóa đăng nhập trong mô hình 3 vai trò của Sprint 3 (`ADMIN`, `COORDINATOR`, `WAREHOUSE_STAFF`).
 
-### Chạy Node trên máy
+---
 
-Nếu không dùng container cho frontend/backend, cài Node.js 24 hoặc 26 và PostgreSQL local, hoặc dùng PostgreSQL từ Docker. Tạo `.env` như trên, đặt `DATABASE_URL` trỏ tới database local, sau đó chạy:
+## Luồng demo Sprint 3
 
-```bash
+1. **Quản trị tài khoản & đối tác (`ADMIN`):** Mở **Tài khoản nội bộ** để tạo thêm nhân viên kho (ví dụ `warehouse02`) hoặc kiểm soát trạng thái hoạt động/vai trò; mở **Đối tác vận chuyển** để tạo hoặc kích hoạt đối tác giao nhận.
+2. **Chuẩn bị tồn kho & tiếp nhận đơn (`COORDINATOR`):** Kiểm tra hoặc cập nhật tổng tồn thực tế kèm lý do kiểm kê (ví dụ kho có **100 chiếc áo**, đang giữ `0`, khả dụng `100`). Tạo đơn thủ công hoặc nhập tệp [CSV mẫu](docs/mau/order_import.csv); đơn mới ở trạng thái `DRAFT` và chưa giữ tồn kho.
+3. **Kiểm tra đáp ứng, xác nhận & giữ hàng (`COORDINATOR`):** Bấm **Kiểm tra khả năng đáp ứng**, chọn một kho đang hoạt động đủ toàn bộ dòng hàng rồi bấm **Xác nhận và giữ hàng**. Hệ thống chuyển đơn sang `CONFIRMED`, tăng lượng **đang giữ** và tạo nhiệm vụ kho trong cùng một giao dịch. Trước lần bàn giao thành công đầu tiên, điều phối viên vẫn được cập nhật số điện thoại hoặc địa chỉ nhận hàng (`QD-01`).
+4. **Phân công, chuyển giao & soạn hàng tại kho (`COORDINATOR` & `WAREHOUSE_STAFF`):** Điều phối viên gán nhân sự vào kho và phân công nhiệm vụ (khi đổi ca hoặc nhân viên bận/bị khóa, dùng **Chuyển giao nhiệm vụ** kèm lý do bắt buộc sang nhân viên khác cùng kho — `UC-18`). Nhân viên kho bắt đầu soạn và đánh dấu **Sẵn sàng bàn giao (`READY`)**; lúc này hàng vẫn nằm tại kho nên tồn thực tế chưa giảm.
+5. **Lập vận đơn & bàn giao trừ tồn (`COORDINATOR`):** Tìm lô hàng, lập vận đơn nháp với đối tác đang hoạt động, kiểm đếm khớp 100% từng mặt hàng và bấm **Xác nhận bàn giao nguyên lô**. Hệ thống trừ đồng thời **tồn thực tế** và **lượng đang giữ** đúng một lần (`DEDUCT`), đồng thời khóa chỉnh sửa thông tin liên hệ của đơn.
+6. **Giả lập kết quả giao & nhận hàng hoàn (`COORDINATOR` & `WAREHOUSE_STAFF`):** Điều phối viên ghi nhận số lượng khách thực nhận trên vận đơn đã bàn giao. Nếu giao thiếu, hệ thống chưa tự động cộng lại tồn kho; nhân viên tại kho xuất gốc thực hiện **Nhận hàng trả**, phân loại rõ số lượng **hàng tốt** và **hàng hỏng** kèm lý do. Chỉ phần hàng tốt mới được cộng lại vào tồn thực tế để bán tiếp; hàng hỏng được tính là đã thu hồi về kho nên không bị coi là thất lạc.
+7. **Giao bổ sung hoặc đóng đơn giao thiếu (`COORDINATOR`):**
+   - **Giao bù (`QD-03, QD-04`):** Sau khi kho gốc đã thu hồi và phân loại hết lượng hàng chưa giao của đợt trước (`Ngoài kho = 0`), điều phối viên có thể giữ hàng tại kho gốc để tạo lô giao bổ sung, hoặc **Hủy lần giao bù** kèm lý do nếu khách đổi ý trước khi bàn giao lô bù.
+   - **Đóng đơn giao thiếu (`QD-05`):** Khi khách đồng ý dừng nhận ở số lượng đã giao và không còn công việc mở, điều phối viên đóng đơn giao thiếu; nếu còn hàng thất lạc ngoài kho, bắt buộc khai báo khớp số lượng mất theo từng dòng kèm lý do và mã biên bản chứng cứ (không cộng hàng mất vào tồn kho).
+
+---
+
+## Kiểm tra chất lượng & Kiểm thử tự động
+
+Kiểm tra nhanh kiểu dữ liệu, lint, bản dựng và kiểm thử đơn vị trước khi tạo Pull Request:
+
+```sh
 npm ci
 npm run setup
-npm run prisma:migrate:deploy --workspace=@fulfillops/backend
-npm run prisma:seed --workspace=@fulfillops/backend
-```
-
-Mở hai terminal tại thư mục gốc và chạy riêng `npm run dev:backend` và `npm run dev:frontend`. Xem thêm [hướng dẫn frontend](frontend/README.md) và [hướng dẫn backend](backend/README.md).
-
-## Làm việc trong dự án
-
-Trước khi bắt đầu một feature, hãy đọc:
-
-1. [Phân công](docs/phan-cong.md) để biết phạm vi và người phối hợp.
-2. [Nghiệp vụ Sprint 1](docs/nghiep-vu-sprint-1.md) và [thiết kế dữ liệu/API](docs/thiet-ke-du-lieu-api.md) để hiểu quy tắc, dữ liệu và hợp đồng dùng chung.
-3. OpenSpec tương ứng trong [`openspec/changes/`](openspec/changes/) để xem yêu cầu, các kịch bản và task của feature.
-4. [Hướng dẫn làm việc nhóm](docs/huong-dan-nhom.md) để nắm quy trình Git, Pull Request, OpenSpec và sử dụng AI.
-
-Hướng dẫn cụ thể cho [TV3](docs/giao-viec-tv3-sprint-1.md), [TV4](docs/giao-viec-tv4-sprint-1.md) và [TV5](docs/giao-viec-tv5-sprint-1.md) có thứ tự công việc, đầu vào, đầu ra và cách phối hợp. [Kế hoạch Sprint 1](docs/sprint-1.md) và [kịch bản kiểm thử](docs/kiem-thu-sprint-1.md) giúp cả nhóm theo dõi khi tích hợp.
-
-Mỗi feature được phát triển trên branch và đề xuất qua Pull Request để thành viên khác review. Dùng frontend, backend, API client và schema chung; trao đổi với TV1 trước khi thay đổi API contract, Prisma schema, migration hoặc cấu trúc dùng chung.
-
-## Kiểm tra trước khi tạo Pull Request
-
-Cài Node.js 24 hoặc 26 và chạy `npm ci` trước nếu bạn chưa cài dependency trên máy. Sau đó chạy từ thư mục gốc:
-
-```bash
-npm run lint
 npm run check
+npm run lint
 npm run build
 npm run test --workspace=@fulfillops/frontend
-npm run test:auth --workspace=@fulfillops/backend
+npm run test:unit --workspace=@fulfillops/backend
 ```
 
-Chạy thêm test của feature đang làm và ghi kết quả trong Pull Request. Các lệnh test tích hợp cần backend hoặc database test riêng; cách cấu hình được mô tả trong [README backend](backend/README.md) và [README frontend](frontend/README.md).
+Chạy bộ kiểm thử phát hành tích hợp trên cơ sở dữ liệu PostgreSQL thử nghiệm độc lập (đã migrate và seed):
+
+```sh
+npm run test:admin:integration --workspace=@fulfillops/backend
+npm run test:sprint3
+npm run test:release
+```
+
+Chi tiết cấu hình môi trường, kết quả kiểm thử tự động (**161/161** bài đạt: `6` Admin HTTP, `71` Backend Unit, `4` Frontend API, `38` Frontend TS/React, `42` Sprint 3 HTTP/PostgreSQL; **59/59** ca kiểm thử nghiệp vụ đặc tả đạt) và kiểm thử trình duyệt xem tại [Báo cáo nghiệm thu tích hợp Sprint 3](docs/sprint-3/ket-qua-kiem-thu-tich-hop.md). Lịch sử nghiệm thu các giai đoạn trước được lưu tại [Báo cáo Sprint 1](docs/testing/acceptance-report-sprint-1.md) và [Báo cáo Sprint 2](docs/testing/acceptance-report-sprint-2.md).

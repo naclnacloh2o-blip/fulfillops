@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  Viết artifact bằng tiếng Việt. FulfillOps là một monorepo với đúng một
+  Viết artifact bằng tiếng Việt. Hệ thống Điều phối thực hiện đơn hàng là một monorepo với đúng một
   frontend, một backend modular monolith và một PostgreSQL cho mỗi môi trường.
   Feature phải mở rộng khung chung, không tự tạo ứng dụng hay database riêng.
   Nội dung do AI tạo phải được con người đọc, hiểu, review và kiểm thử. AI không

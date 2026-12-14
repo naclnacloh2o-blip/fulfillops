@@ -1,4 +1,5 @@
 import { apiError } from "../auth/api-error";
+import { parseIsoInstant } from "../shared/iso-instant";
 import {
   CreateOrderInput,
   ListOrdersQuery,
@@ -21,6 +22,11 @@ const ORDER_STATUSES: ReadonlySet<string> = new Set([
 export interface FieldErrorDetail {
   field: string;
   reason: string;
+}
+
+export interface PaginationQuery {
+  page: number;
+  page_size: number;
 }
 
 export function assertUuid(value: string): string {
@@ -75,7 +81,13 @@ function parsePositiveIntStrict(
 export function validateListOrdersQuery(
   query: Record<string, unknown>,
 ): ListOrdersQuery {
-  const allowedKeys = new Set(["page", "page_size", "status", "q"]);
+  const allowedKeys = new Set([
+    "page",
+    "page_size",
+    "status",
+    "q",
+    "import_batch_id",
+  ]);
   for (const key of Object.keys(query)) {
     if (!allowedKeys.has(key)) {
       throw apiError(
@@ -152,7 +164,38 @@ export function validateListOrdersQuery(
     }
   }
 
-  return { page, page_size: pageSize, status, q };
+  let importBatchId: string | undefined;
+  if (query.import_batch_id !== undefined) {
+    if (
+      typeof query.import_batch_id !== "string" ||
+      !UUID_PATTERN.test(query.import_batch_id)
+    ) {
+      throw apiError(400, "INVALID_QUERY", "Mã lô import không hợp lệ.", [
+        { field: "import_batch_id", reason: "invalid_uuid" },
+      ]);
+    }
+    importBatchId = query.import_batch_id.toLowerCase();
+  }
+
+  return {
+    page,
+    page_size: pageSize,
+    ...(status !== undefined ? { status } : {}),
+    ...(q !== undefined ? { q } : {}),
+    ...(importBatchId !== undefined
+      ? { import_batch_id: importBatchId }
+      : {}),
+  };
+}
+
+export function validateAuditQuery(
+  query: Record<string, unknown>,
+): PaginationQuery {
+  const listQuery = validateListOrdersQuery(query);
+  if (listQuery.status !== undefined || listQuery.q !== undefined || listQuery.import_batch_id !== undefined) {
+    throw apiError(400, "INVALID_QUERY", "Audit chỉ hỗ trợ phân trang.");
+  }
+  return { page: listQuery.page, page_size: listQuery.page_size };
 }
 
 function validateOrderItemsField(
@@ -178,8 +221,7 @@ function validateOrderItemsField(
     const itemRecord = entry as Record<string, unknown>;
     const itemKeys = Object.keys(itemRecord);
     if (
-      itemKeys.some((key) => key !== "product_id" && key !== "quantity") ||
-      itemKeys.length !== 2
+      itemKeys.some((key) => !["product_id", "quantity", "unit_price_vnd"].includes(key))
     ) {
       details.push({ field: `items[${i}]`, reason: "invalid_fields" });
       continue;
@@ -209,10 +251,22 @@ function validateOrderItemsField(
       itemValid = false;
     }
 
+    const rawPrice = itemRecord.unit_price_vnd;
+    let unitPrice: bigint | undefined;
+    if (rawPrice !== undefined) {
+      if (typeof rawPrice === "string" && /^[0-9]{1,19}$/.test(rawPrice) &&
+          BigInt(rawPrice) <= 9_223_372_036_854_775_807n) {
+        unitPrice = BigInt(rawPrice);
+      } else {
+        details.push({ field: `items[${i}].unit_price_vnd`, reason: "invalid_price" });
+        itemValid = false;
+      }
+    }
     if (itemValid) {
       normalizedItems.push({
         product_id: (rawProductId as string).toLowerCase(),
         quantity: rawQuantity as number,
+        ...(unitPrice !== undefined ? { unit_price_vnd: unitPrice } : {}),
       });
     }
   }
@@ -237,6 +291,31 @@ function validateOrderItemsField(
   return normalizedItems;
 }
 
+function validateDeliveryMetadata(
+  record: Record<string, unknown>,
+  details: FieldErrorDetail[],
+): Pick<UpdateOrderInput, "recipient_phone" | "expected_delivery_at"> {
+  const result: Pick<UpdateOrderInput, "recipient_phone" | "expected_delivery_at"> = {};
+  if ("recipient_phone" in record) {
+    const raw = record.recipient_phone;
+    const phone = typeof raw === "string" ? raw.trim() : "";
+    if (raw === null) result.recipient_phone = null;
+    else if (phone.length <= 25 && /^\+?[0-9 ()-]+$/.test(phone) && phone.replace(/\D/g, "").length >= 7) {
+      result.recipient_phone = phone;
+    } else details.push({ field: "recipient_phone", reason: "invalid_recipient_phone" });
+  }
+  if ("expected_delivery_at" in record) {
+    const raw = record.expected_delivery_at;
+    if (raw === null) result.expected_delivery_at = null;
+    else {
+      const instant = parseIsoInstant(raw);
+      if (instant) result.expected_delivery_at = instant;
+      else details.push({ field: "expected_delivery_at", reason: "invalid_timestamp_with_timezone" });
+    }
+  }
+  return result;
+}
+
 export function validateCreateOrderBody(body: unknown): CreateOrderInput {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw apiError(
@@ -252,6 +331,8 @@ export function validateCreateOrderBody(body: unknown): CreateOrderInput {
     "order_code",
     "recipient_name",
     "delivery_address",
+    "recipient_phone",
+    "expected_delivery_at",
     "items",
   ]);
   const details: FieldErrorDetail[] = [];
@@ -297,6 +378,10 @@ export function validateCreateOrderBody(body: unknown): CreateOrderInput {
     });
   }
 
+  const deliveryMetadata = validateDeliveryMetadata(record, details);
+  if (record.recipient_phone === undefined || record.recipient_phone === null) {
+    details.push({ field: "recipient_phone", reason: "required" });
+  }
   const items = validateOrderItemsField(record.items, details);
   if (details.length > 0 || !items) {
     throw apiError(
@@ -311,6 +396,7 @@ export function validateCreateOrderBody(body: unknown): CreateOrderInput {
     order_code: orderCode,
     recipient_name: recipientName,
     delivery_address: deliveryAddress,
+    ...deliveryMetadata,
     items,
   };
 }
@@ -337,9 +423,12 @@ export function validateUpdateOrderBody(body: unknown): UpdateOrderInput {
   }
 
   const allowedKeys = new Set([
+    "expected_version",
     "order_code",
     "recipient_name",
     "delivery_address",
+    "recipient_phone",
+    "expected_delivery_at",
     "items",
   ]);
   const details: FieldErrorDetail[] = [];
@@ -350,7 +439,20 @@ export function validateUpdateOrderBody(body: unknown): UpdateOrderInput {
     }
   }
 
-  const result: UpdateOrderInput = {};
+  const result: UpdateOrderInput = validateDeliveryMetadata(record, details);
+
+  if ("expected_version" in record) {
+    const expectedVersion = parsePositiveIntStrict(
+      record.expected_version,
+      1,
+      MAX_INT32,
+    );
+    if (expectedVersion === null) {
+      details.push({ field: "expected_version", reason: "invalid_version" });
+    } else {
+      result.expected_version = expectedVersion;
+    }
+  }
 
   if ("order_code" in record) {
     const rawCode = record.order_code;
@@ -412,6 +514,15 @@ export function validateUpdateOrderBody(body: unknown): UpdateOrderInput {
       "VALIDATION_FAILED",
       "Dữ liệu cập nhật đơn hàng không hợp lệ.",
       details,
+    );
+  }
+
+  if (Object.keys(result).every((key) => key === "expected_version")) {
+    throw apiError(
+      422,
+      "VALIDATION_FAILED",
+      "Nội dung cập nhật phải có ít nhất một trường thay đổi.",
+      [{ field: "body", reason: "empty_changes" }],
     );
   }
 

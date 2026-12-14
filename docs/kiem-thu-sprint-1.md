@@ -1,5 +1,6 @@
 # Kiểm thử và trình bày Sprint 1
 
+> Tài liệu phân công/kịch bản theo thời điểm lập kế hoạch. Đối chiếu hành vi hiện hành với [baseline v3](README.md), quyết định [BR/DEC](business/decision-log-sprint-1.md) và [danh mục kiểm thử](testing/test-cases-sprint-1.md).
 Phụ trách chính: TV5; TV1 điều phối tích hợp, TV2–TV4 phối hợp xử lý và kiểm tra lại. Đây là kịch bản cần thực hiện khi feature tồn tại, không phải báo cáo kết quả đã chạy. Đọc [nghiệp vụ](nghiep-vu-sprint-1.md), [thiết kế/API](thiet-ke-du-lieu-api.md), [phân công](phan-cong.md) và acceptance scenarios trong ba OpenSpec.
 
 ## Kịch bản kiểm thử
@@ -15,7 +16,7 @@ Ghi commit, hệ điều hành, dữ liệu và kết quả cho mỗi lần ch�
 | T04 | Tồn 0, tồn âm, thiếu bản ghi, trùng cặp | 0 là dữ liệu đã biết; số âm/trùng cặp bị từ chối; thiếu bản ghi là chưa có dữ liệu, không mặc định bằng 0. |
 | T05 | Đơn có nhiều dòng, mã trùng, sản phẩm trùng, số lượng sai | Một đơn liên kết nhiều dòng; báo lỗi mã trùng, sản phẩm lặp trong cùng đơn và số lượng không hợp lệ; không tự gộp. |
 | T06 | Đơn nháp → xác nhận → sửa hoặc hủy | Sửa `CONFIRMED` vẫn giữ trạng thái; `CANCELLED` chỉ đọc và có thể kiểm tra availability tham khảo, không sửa/phục hồi/xóa, không trừ/giữ hàng. |
-| T07 | Snapshot và dữ liệu sản phẩm | Giữ mã/tên/đơn vị/giá/khối lượng; inactive không thêm vào đơn mới hoặc tăng quantity; đơn đã CONFIRMED vẫn giữ thông tin để tiếp tục xử lý. DRAFT chứa sản phẩm vừa inactive chờ TV1 chốt chi tiết. |
+| T07 | Snapshot và dữ liệu sản phẩm | Giữ mã/tên/đơn vị/giá/khối lượng; inactive không thêm vào đơn mới hoặc tăng quantity; đơn đã CONFIRMED vẫn giữ thông tin để tiếp tục xử lý. DRAFT hợp lệ vẫn có thể xác nhận nếu chứa dòng inactive đã có. Khi sửa, được giữ, giảm hoặc bỏ dòng này theo BR-004. |
 | T08 | CSV một file hợp lệ | Năm cột đúng/đủ, thứ tự linh hoạt; nhóm dòng cùng mã thành đơn nháp; transaction tạo đúng số đơn/dòng; không có preview riêng. |
 | T09 | CSV sai | Thử cột thừa/thiếu/trùng, thông tin cùng đơn lệch, trùng cặp order-product, mã đơn DB trùng, product sai, quantity sai, UTF-8/BOM, vượt 5 MiB/5.000 bản ghi CSV logic; không lưu gì; trả tối đa 100 lỗi đầu theo dòng/cột/lý do. |
 | T10 | Kho đủ, thiếu và chưa có bản ghi | Thiếu đã biết ưu tiên kết luận `SHORTAGE`, vẫn nêu dòng `UNKNOWN`; nếu không có thiếu nhưng có missing thì `UNKNOWN`; availability chỉ coordinator/warehouse xem. |
@@ -25,7 +26,7 @@ Ghi commit, hệ điều hành, dữ liệu và kết quả cho mỗi lần ch�
 | T14 | Tồn của một cặp chưa khai báo | Lọc sản phẩm tồn tại tại kho chưa khai báo trả `inventory_status=UNKNOWN`, không tự tạo quantity 0; product hoặc warehouse inactive không được ghi tồn. |
 | T15 | Origin, CSRF và phiên | Login thiếu/sai Origin bị chặn; request ghi thiếu/sai token hoặc token thuộc phiên khác bị chặn; logout chỉ thu hồi phiên hiện tại. |
 
-**Tự động hóa đề xuất:** kiểm tra validation, tính đáp ứng và CSV; công cụ test/việc bổ sung dependency phải được TV1 quyết định khi triển khai. `npm run check` và `npm run build` đã có, nhưng chúng không thay thế kiểm thử nghiệp vụ. Hiện có các script test auth/frontend; chưa có test runner nghiệp vụ product/order hoặc CI được xác nhận.
+**Nghiệm thu v3:** `npm run test:sprint1` chạy unit, HTTP, PostgreSQL và React. Chrome chạy riêng theo hướng dẫn ở [README](../README.md). Xem [báo cáo](testing/acceptance-report-sprint-1.md) để biết lệnh và kết quả thực.
 
 ## Kịch bản trình bày — 8 bước
 

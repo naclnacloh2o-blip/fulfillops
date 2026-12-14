@@ -25,7 +25,7 @@ const { render, screen, fireEvent, cleanup, waitFor } =
   await import("@testing-library/react");
 const { App } = await import("../src/app/App");
 const session = {
-  user: { id: "demo", username: "driver01", role: "DRIVER" },
+  user: { id: "demo", username: "warehouse01", role: "WAREHOUSE_STAFF" },
   session_expires_at: "2099-01-01T00:00:00.000Z",
 };
 const json = (value: unknown, status = 200) =>
@@ -48,7 +48,7 @@ test("giao diện login → workspace đúng role → logout với CSRF", async 
       return json({ code: "AUTHENTICATION_REQUIRED" }, 401);
     if (path === "/api/auth/login") {
       assert.deepEqual(JSON.parse(String(init?.body)), {
-        username: "driver01",
+        username: "warehouse01",
         password: "demo",
       });
       document.cookie = "fulfillops_csrf=test-csrf; path=/";
@@ -58,29 +58,54 @@ test("giao diện login → workspace đúng role → logout với CSRF", async 
       logoutCsrf = new Headers(init?.headers).get("X-CSRF-Token");
       return new Response(null, { status: 204 });
     }
+    if (path.startsWith("/api/orders?")) {
+      return json({
+        items: [{ id: "o1", order_code: "dh-ui-001", status: "DRAFT", item_type_count: 1 }],
+        pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1 },
+      });
+    }
     throw new Error(`unexpected request ${path}`);
   };
   render(<App />);
   const user = await screen.findByLabelText("Tên đăng nhập");
-  fireEvent.change(user, { target: { value: "driver01" } });
+  fireEvent.change(user, { target: { value: "warehouse01" } });
   fireEvent.change(screen.getByLabelText("Mật khẩu"), {
     target: { value: "demo" },
   });
   fireEvent.click(screen.getByRole("button", { name: /đăng nhập/i }));
-  assert.ok(await screen.findByText(/Xin chào, driver01/));
-  assert.ok(screen.getAllByText("Tài xế").length);
-  assert.equal(screen.queryByRole("link", { name: /kho & tồn kho/i }), null);
-  fireEvent.click(screen.getByRole("link", { name: /đơn hàng/i }));
-  assert.ok(await screen.findByText(/chức năng này đang được phát triển/i));
+  assert.ok(await screen.findByText(/Xin chào, warehouse01/));
+  assert.ok(screen.getAllByText("Nhân viên kho").length);
+  assert.ok(screen.getAllByRole("link", { name: /kho & tồn kho/i }).length);
+  fireEvent.click(screen.getByRole("link", { name: /^đơn hàng$/i }));
+  assert.ok(await screen.findByText("dh-ui-001"));
+  assert.equal(screen.queryByRole("button", { name: /tạo đơn/i }), null);
   fireEvent.click(screen.getByRole("button", { name: /đăng xuất/i }));
   assert.ok(await screen.findByLabelText("Tên đăng nhập"));
   assert.equal(logoutCsrf, "test-csrf");
 });
 
+test("TC-038: workspace reports the API and database states independently", async () => {
+  globalThis.fetch = async (input) => {
+    const path = String(input);
+    if (path === "/api/auth/me") {
+      return json({ ...session, user: { id: "co", username: "coordinator01", role: "COORDINATOR" } });
+    }
+    if (path === "/api/health") return json({ status: "ok" });
+    if (path === "/api/health/database") return json({ code: "DATABASE_UNAVAILABLE" }, 503);
+    throw new Error("unexpected request " + path);
+  };
+  render(<App />);
+  await waitFor(() => {
+    const state = screen.getByRole("status");
+    assert.match(state.textContent ?? "", /Backend: Sẵn sàng/);
+    assert.match(state.textContent ?? "", /PostgreSQL: Chưa sẵn sàng/);
+  });
+});
+
 test("khôi phục phiên qua me khi tải lại và hiển thị lỗi kết nối", async () => {
   globalThis.fetch = async () => json(session);
   render(<App />);
-  assert.ok(await screen.findByText(/Xin chào, driver01/));
+  assert.ok(await screen.findByText(/Xin chào, warehouse01/));
   cleanup();
   globalThis.fetch = async () => {
     throw new Error("offline");
@@ -88,6 +113,68 @@ test("khôi phục phiên qua me khi tải lại và hiển thị lỗi kết n�
   render(<App />);
   await waitFor(() => assert.ok(screen.getByText("Chưa thể kết nối")));
   assert.ok(screen.getByRole("button", { name: /thử lại/i }));
+});
+
+test("Admin xem cảnh báo nhiệm vụ và cập nhật tài khoản theo version", async () => {
+  const adminSession = {
+    user: { id: "admin-1", username: "admin01", role: "ADMIN" },
+    session_expires_at: "2099-01-01T00:00:00.000Z",
+  };
+  let user = {
+    id: "user-1",
+    username: "warehouse01",
+    full_name: "Nhân viên kho",
+    role: "WAREHOUSE_STAFF",
+    warehouse_id: "warehouse-1",
+    warehouse_code: "HCM-01",
+    active: true,
+    last_login_at: null,
+    active_nonterminal_task_count: 2,
+    version: 4,
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+  };
+  let patchBody: Record<string, unknown> | null = null;
+  globalThis.fetch = async (input, init) => {
+    const path = String(input);
+    if (path === "/api/auth/me") return json(adminSession);
+    if (path.startsWith("/api/admin/users?") && !init?.method) {
+      return json({
+        items: [user],
+        pagination: {
+          page: 1,
+          page_size: 20,
+          total_items: 1,
+          total_pages: 1,
+        },
+      });
+    }
+    if (path === "/api/admin/users/user-1" && init?.method === "PATCH") {
+      patchBody = JSON.parse(String(init.body));
+      user = { ...user, full_name: "Nguyễn Văn Kho", version: 5 };
+      return json(user);
+    }
+    throw new Error(`unexpected request ${path}`);
+  };
+
+  render(<App />);
+  assert.ok(await screen.findByText(/Xin chào, admin01/));
+  fireEvent.click(screen.getByRole("link", { name: /^tài khoản nội bộ$/i }));
+  assert.ok(await screen.findByText("warehouse01"));
+  fireEvent.click(screen.getByRole("button", { name: "Xem / sửa" }));
+  assert.ok(await screen.findByText(/Còn 2 nhiệm vụ kho đang mở/));
+  const fullNameInputs = screen.getAllByLabelText("Họ tên");
+  fireEvent.change(fullNameInputs.at(-1)!, {
+    target: { value: "Nguyễn Văn Kho" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+  await waitFor(() =>
+    assert.deepEqual(patchBody, {
+      expected_version: 4,
+      full_name: "Nguyễn Văn Kho",
+    }),
+  );
+  assert.ok(await screen.findByText(/Đã cập nhật tài khoản/));
 });
 
 test(
@@ -114,7 +201,6 @@ test(
     for (const [username, roleLabel] of [
       ["coordinator01", "Điều phối viên"],
       ["warehouse01", "Nhân viên kho"],
-      ["driver01", "Tài xế"],
     ]) {
       render(<App />);
       fireEvent.change(await screen.findByLabelText("Tên đăng nhập"), {

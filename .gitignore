@@ -1,5 +1,11 @@
-# Credentials and local configuration
+# Local notes, reports and exports
 /private-reports/
+/Bao_cao/
+/outputs/
+/.artifact_fulfillops/
+.omx/
+
+# Credentials and local configuration
 .env
 .env.*
 !.env.example

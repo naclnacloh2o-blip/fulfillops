@@ -66,3 +66,12 @@ Coordinator và Warehouse SHALL đọc catalog; chỉ Coordinator SHALL ghi. Dri
 #### Scenario: Driver gọi danh sách sản phẩm
 - **WHEN** Driver gọi API catalog
 - **THEN** hệ thống trả `403`
+
+### Requirement: Giao diện tra cứu và duy trì catalog
+
+Giao diện SHALL có tra cứu sản phẩm, kho và trạng thái hoạt động theo `FR-004`.. `FR-006`. Coordinator SHALL được tạo, sửa, ngừng hoạt động; Warehouse Staff SHALL chỉ đọc; Driver MUST không truy cập.
+
+#### Scenario: Điều phối cập nhật catalog
+
+- **WHEN** Coordinator lưu form sản phẩm hoặc kho
+- **THEN** giao diện hiển thị dữ liệu backend đã lưu hoặc thông báo có trường lỗi

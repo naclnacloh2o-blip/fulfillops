@@ -1,6 +1,8 @@
 # Thiết kế dữ liệu và API — Sprint 1
 
-Đây là nguồn thiết kế chung cho database, API, CSV, xác thực, migration và seed của Sprint 1. Nghiệp vụ nền nằm tại [nghiệp vụ Sprint 1](nghiep-vu-sprint-1.md); acceptance scenarios nằm trong `openspec/changes/`. Repository đã có bảy model, migration nền, seed tài khoản demo và ba API auth. Các API catalog, tồn, đơn, CSV và availability vẫn chưa được triển khai.
+> Hợp đồng gốc Sprint 1. Xem [kiến trúc hợp nhất](architecture-fulfillment.md) và [API Sprint 2](specs/SPEC-004-warehouse-fulfillment.md#api-và-dữ-liệu) cho phần giữ, xuất, trả hàng và tác vụ kho.
+
+Đây là contract **v3.0** cho database, API, CSV, xác thực, migration và seed của Sprint 1. Nghiệp vụ nền nằm tại [nghiệp vụ Sprint 1](nghiep-vu-sprint-1.md), quyết định tại [BIZ-DEC-001](business/decision-log-sprint-1.md), acceptance scenarios tại `openspec/changes/`. Trạng thái triển khai và kết quả chạy chỉ được kết luận từ mã nguồn/test report hiện tại, không từ mô tả lịch sử trong tài liệu.
 
 Các giới hạn còn lại tại mục 12 phân biệt điểm nghiệp vụ chưa chốt với những phương án kỹ thuật chưa được kiểm chứng trong môi trường thực tế.
 
@@ -32,7 +34,7 @@ Order ----< OrderItem >---- Product
 
 ## 3. ERD đã duyệt
 
-Sprint 1 có đúng bảy bảng logic. Tất cả khóa chính dùng UUID.
+Sprint 1 có các bảng nền và các bảng truy vết `audit_logs`, `inventory_movements`. Tất cả khóa chính dùng UUID.
 
 ```mermaid
 erDiagram
@@ -42,6 +44,10 @@ erDiagram
     PRODUCT ||--o{ INVENTORY : stocked_as
     ORDER ||--|{ ORDER_ITEM : has
     PRODUCT ||--o{ ORDER_ITEM : snapshotted_in
+    WAREHOUSE ||--o{ INVENTORY_MOVEMENT : records
+    PRODUCT ||--o{ INVENTORY_MOVEMENT : records
+    USER o|--o{ INVENTORY_MOVEMENT : adjusts
+    USER o|--o{ AUDIT_LOG : acts
 
     USER {
       uuid id PK
@@ -56,6 +62,9 @@ erDiagram
       uuid id PK
       uuid user_id FK
       string token_hash UK
+      string ip_address nullable
+      string user_agent nullable
+      timestamptz last_used_at nullable
       timestamptz expires_at
       timestamptz revoked_at nullable
       timestamptz created_at
@@ -85,6 +94,9 @@ erDiagram
       uuid warehouse_id FK
       uuid product_id FK
       int quantity
+      int reserved_quantity
+      int version
+      uuid updated_by FK
       timestamptz updated_at
     }
     ORDER {
@@ -93,6 +105,11 @@ erDiagram
       string recipient_name
       string delivery_address
       enum status
+      enum source nullable
+      uuid import_batch_id nullable
+      int item_type_count
+      decimal_38_0 order_total_vnd
+      int version
       uuid created_by FK
       timestamptz confirmed_at nullable
       timestamptz cancelled_at nullable
@@ -109,6 +126,29 @@ erDiagram
       enum unit_snapshot
       bigint unit_price_vnd_snapshot
       decimal_9_3 unit_weight_kg_snapshot nullable
+    }
+    INVENTORY_MOVEMENT {
+      uuid id PK
+      uuid warehouse_id FK
+      uuid product_id FK
+      uuid actor_id FK
+      enum movement_type
+      int before_on_hand
+      int delta_on_hand
+      int after_on_hand
+      string reference_type nullable
+      timestamptz created_at
+    }
+    AUDIT_LOG {
+      uuid id PK
+      uuid actor_id FK
+      string entity_type
+      uuid entity_id
+      string action
+      json before_state nullable
+      json after_state nullable
+      string reason nullable
+      timestamptz created_at
     }
 ```
 
@@ -136,7 +176,7 @@ erDiagram
 | `Session.expires_at` | Tám giờ cố định từ lúc login, không tự gia hạn |
 | `Session.revoked_at` | Đặt khi logout; session revoked bị từ chối ngay |
 
-Mỗi login tạo một session riêng. Logout ở trình duyệt A chỉ revoke session A; session B vẫn hoạt động. Sprint 1 chưa có màn hình quản lý mọi session.
+Mỗi login tạo session và cập nhật `last_login_at` nguyên tử. `ip_address` là peer trực tiếp, User-Agent tối đa 500 ký tự, và `last_used_at` được dự trữ. Mỗi login tạo một session riêng. Logout ở trình duyệt A chỉ revoke session A; session B vẫn hoạt động. Sprint 1 chưa có màn hình quản lý mọi session.
 
 ### 3.3. `Product`
 
@@ -174,7 +214,7 @@ Thiếu record `Inventory` nghĩa là chưa có dữ liệu, khác record có `q
 | `OrderItem.quantity` | Số nguyên trong `[1, 2147483647]` |
 | Snapshot | Mã, tên, đơn vị, giá và khối lượng tại lúc thêm dòng |
 
-Không lưu số loại sản phẩm hoặc tổng tiền thành cột; API tính từ `OrderItem`. Snapshot giữ nguyên khi sửa quantity/catalog đổi; thêm sản phẩm nhận snapshot mới; đổi sản phẩm là bỏ dòng cũ rồi thêm dòng mới. Sprint 1 không làm thuế, giảm giá, thanh toán hoặc hóa đơn.
+Snapshot `OrderItem` là nguồn nghiệp vụ. `item_type_count` và `order_total_vnd` lưu để phục vụ danh sách và được cập nhật cùng transaction với dòng hàng. Snapshot giữ nguyên khi sửa quantity/catalog đổi; thêm sản phẩm nhận snapshot mới; đổi sản phẩm là bỏ dòng cũ rồi thêm dòng mới. Sprint 1 không làm thuế, giảm giá, thanh toán hoặc hóa đơn.
 
 ### 3.6. Vòng đời đơn
 
@@ -191,7 +231,7 @@ Không lưu số loại sản phẩm hoặc tổng tiền thành cột; API tín
 - Sửa `CONFIRMED` hợp lệ vẫn giữ `CONFIRMED`; availability cũ không còn hiệu lực.
 - `CANCELLED` là terminal: chỉ xem, không sửa, xác nhận lại, phục hồi hoặc xóa cứng.
 - Availability của `CANCELLED` vẫn được tính từ snapshot dòng đơn và Inventory hiện tại để tham khảo; không khôi phục đơn, không reserve/decrement tồn và không đổi trạng thái.
-- Product inactive không được dùng khi tạo đơn mới hoặc dùng để tăng quantity của dòng hiện hữu. Đơn đã `CONFIRMED` trước khi Product chuyển inactive vẫn giữ snapshot và tiếp tục được chuẩn bị/giao. Việc thêm Product inactive vào đơn đã tồn tại, giảm quantity và các thao tác với `DRAFT` chứa Product vừa inactive còn chờ TV1 xác nhận tại mục 12.
+- Product inactive không được dùng khi tạo đơn mới hoặc dùng để tăng quantity của dòng hiện hữu. Đơn đã `CONFIRMED` trước khi Product chuyển inactive vẫn giữ snapshot và tiếp tục được chuẩn bị/giao. Nhánh giữ, giảm, bỏ và xác nhận đơn DRAFT chứa Product inactive áp dụng [BR-004](business/business-rules.md).
 - Sprint 1 không xóa cứng Product/Warehouse; dùng `active = false`, kể cả bản ghi chưa phát sinh liên kết.
 
 ### 3.7. Availability
@@ -213,7 +253,7 @@ Với mỗi kho active và dòng đơn: `ENOUGH` nếu record tồn đủ; `SHOR
 | Nhập CSV | Có | Không | Không |
 | Xem availability | Có | Có, chỉ đọc | Không |
 
-Projection tối thiểu cho Warehouse/Driver gồm `id`, `order_code`, `status`, `item_type_count` và items có `product_code_snapshot`, `product_name_snapshot`, `quantity`, `unit_snapshot`. `item_type_count` được tính từ số `OrderItem`, không lưu thành cột. Không trả người nhận, địa chỉ, giá hoặc tổng tiền. Driver chỉ thấy hàng qua đơn, không tra catalog/tồn độc lập. Backend quyết định quyền; ẩn nút frontend không thay kiểm tra API.
+Projection tối thiểu cho Warehouse/Driver gồm `id`, `order_code`, `status`, `item_type_count` và items có `product_code_snapshot`, `product_name_snapshot`, `quantity`, `unit_snapshot`. `item_type_count` và `order_total_vnd` là dữ liệu dẫn xuất **được lưu và cập nhật trong cùng transaction**; list đọc giá trị lưu, detail đọc snapshot để đối soát. Không trả người nhận, địa chỉ, giá hoặc tổng tiền cho Warehouse/Driver. Driver chỉ thấy hàng qua đơn, không tra catalog/tồn độc lập. Backend quyết định quyền; ẩn nút frontend không thay kiểm tra API.
 
 ## 5. Nguyên tắc API chung
 
@@ -222,7 +262,7 @@ Projection tối thiểu cho Warehouse/Driver gồm `id`, `order_code`, `status`
 - Timestamp ISO-8601 có timezone.
 - `Content-Type` của body JSON phải là `application/json`; body sai kiểu trả `415 UNSUPPORTED_MEDIA_TYPE`.
 - Giá VND lưu `bigint` và luôn serialize thành chuỗi chữ số thập phân, ví dụ `"125000"`. Không nhận dấu, phần thập phân, ký hiệu tiền hoặc dấu phân cách hàng nghìn. Khối lượng cũng dùng chuỗi thập phân để giữ đúng scale, ví dụ `"12.500"`; có thể là `null`.
-- Tổng tiền là dữ liệu suy ra, không lưu thành cột. Backend nhân/cộng bằng số nguyên tùy ý (`BigInt`), không qua JavaScript `number`, rồi trả chuỗi thập phân. Với giới hạn đã quy định, tổng có thể lớn hơn `BIGINT`; việc tính không được tràn hoặc làm tròn.
+- Tổng tiền là dữ liệu suy ra từ snapshot nhưng được lưu ở `orders.order_total_vnd` cùng `item_type_count` trong transaction tạo/sửa. Backend nhân/cộng bằng `BigInt`, không qua JavaScript `number`; list đọc cột lưu, detail có thể đối soát từ snapshot.
 - List dùng `page` (mặc định 1, tối thiểu 1) và `page_size` (mặc định 20, từ 1 đến 100). Giá trị không phải số nguyên hoặc ngoài miền trả `400 INVALID_PAGINATION`.
 - List trả cùng envelope:
 
@@ -264,9 +304,10 @@ Các mã lỗi dùng chung:
 | 401 | `AUTHENTICATION_REQUIRED` | Không có session hợp lệ hoặc user inactive |
 | 403 | `FORBIDDEN`, `ORIGIN_FORBIDDEN`, `CSRF_INVALID` | Sai role hoặc bảo vệ request ghi đã xác thực thất bại. Riêng login sai Origin trả `400 ORIGIN_FORBIDDEN` |
 | 404 | `PRODUCT_NOT_FOUND`, `WAREHOUSE_NOT_FOUND`, `ORDER_NOT_FOUND` | Tài nguyên không tồn tại |
-| 409 | `*_CODE_DUPLICATE`, `ORDER_STATE_CONFLICT` | Unique/state conflict |
+| 409 | `*_CODE_DUPLICATE`, `ORDER_STATE_CONFLICT`, `CONCURRENT_UPDATE` | Trùng mã, chuyển trạng thái sai hoặc phiên bản đã thay đổi |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Sai kiểu body hoặc encoding |
 | 422 | `VALIDATION_FAILED` | Field/rule không hợp lệ |
+| 503 | `DATABASE_UNAVAILABLE` | `GET /api/health/database` phát hiện không kết nối được PostgreSQL |
 
 ## 6. Xác thực và session
 
@@ -333,7 +374,7 @@ Không có body. `200 OK` trả đúng cùng shape `user` và `session_expires_a
 
 Không có body; cần Origin và CSRF. `204 No Content`, revoke session và xóa cả hai cookie bằng `Max-Age=0`. Lỗi `401 AUTHENTICATION_REQUIRED`, `403 ORIGIN_FORBIDDEN` hoặc `CSRF_INVALID`. Logout lặp lại sau khi session đã bị revoke trả `401`, không giả `204`.
 
-## 7. API nghiệp vụ — đã thiết kế, chưa triển khai
+## 7. API nghiệp vụ
 
 Tất cả endpoint dưới đây cần session. Endpoint ghi cần thêm Origin và CSRF. Response thành công không bọc trong `data`; list dùng envelope mục 5. Ví dụ là contract JSON, không phải bằng chứng code đã tồn tại.
 
@@ -437,7 +478,8 @@ Warehouse response:
 
 Chỉ trả Inventory tồn tại; missing không sinh quantity 0. Khi lọc `product_code`, nếu product tồn tại nhưng kho chưa có Inventory thì trả `items: []`, pagination tổng 0 và thêm `inventory_status: "UNKNOWN"`; nếu có bản ghi thì `inventory_status: "KNOWN"`. Khi không lọc product, không thêm `inventory_status`. Product code không tồn tại trả `404 PRODUCT_NOT_FOUND`; kho không tồn tại trả `404 WAREHOUSE_NOT_FOUND`; cộng lỗi dùng chung.
 
-- `PUT /api/warehouses/:warehouse_id/inventory/:product_id` — Coordinator. Request `{ "quantity": 120 }`, quantity là JSON integer. Upsert và `200` trả inventory item như trên. Lỗi `400 INVALID_ID`, `404 WAREHOUSE_NOT_FOUND`/`PRODUCT_NOT_FOUND`, `422 VALIDATION_FAILED`/`PRODUCT_INACTIVE`/`WAREHOUSE_INACTIVE`; cộng lỗi dùng chung. Không ghi tồn khi product hoặc warehouse inactive. Sprint 1 dùng last-write-wins, chưa có version field.
+- `PUT /api/warehouses/:warehouse_id/inventory/:product_id` — Coordinator. Request `{ "quantity": 120, "expected_version": 3, "reason": "Kiểm kê" }`. Bản ghi hiện hữu bắt buộc `expected_version` khớp; bản ghi mới cho phép bỏ trống hoặc `0`. Sai version trả `409 CONCURRENT_UPDATE`. Transaction cập nhật `version`, `updated_by` và append `inventory_movements`; product/kho inactive bị từ chối.
+- `GET /api/warehouses/:warehouse_id/inventory/:product_id/movements?page=&page_size=` — Coordinator-only. Trả list newest-first với pagination và before/delta/after, type, reason, actor nullable, timestamp; role khác `403`.
 
 ### 7.3. Order
 
@@ -455,6 +497,7 @@ Chỉ trả Inventory tồn tại; missing không sinh quantity 0. Khi lọc `pr
 | `GET` | `/api/orders/suggest-code` | Coordinator | Mã gợi ý, chưa giữ chỗ | `200` |
 | `GET` | `/api/orders` | Cả ba role | Projection theo role + tổng | `200` |
 | `GET` | `/api/orders/:id` | Cả ba role | Projection theo role | `200`, `404` |
+| `GET` | `/api/orders/:id/audit` | Coordinator | Audit paginated | `200`, `404`; role khác `403` |
 | `POST` | `/api/orders` | Coordinator | Đơn `DRAFT` | `201`, `409`, `422` |
 | `PATCH` | `/api/orders/:id` | Coordinator | Đơn sau sửa; confirmed giữ state | `200`, `404`, `409`, `422` |
 | `POST` | `/api/orders/:id/confirm` | Coordinator | `CONFIRMED` | `200`, `404`, `409`, `422` |
@@ -515,7 +558,7 @@ Coordinator nhận projection đầy đủ; Warehouse staff/Driver nhận projec
 ```
 
 - `GET /api/orders/suggest-code`: không body/query; `200 { "order_code": "dh-20261031-001" }`. Mã không giữ chỗ. Lỗi `401`, `403`.
-- `GET /api/orders`: query `page?`, `page_size?`, `status?`, `q?`. `status` thuộc `DRAFT|CONFIRMED|CANCELLED`. Coordinator tìm code/recipient; role khác chỉ tìm code. `200` trả list envelope. Item list dùng projection theo role nhưng bỏ mảng `items`; vẫn có `item_type_count`, Coordinator có `order_total_vnd`. Lỗi `400`, `401`, `403`.
+- `GET /api/orders`: query `page?`, `page_size?`, `status?`, `q?`; Coordinator có thêm `import_batch_id?`. `status` thuộc `DRAFT|CONFIRMED|CANCELLED`. Coordinator tìm code/recipient và lọc batch; role khác chỉ tìm code, không được dùng filter batch. List đọc `item_type_count`/`order_total_vnd` đã lưu.
 - `GET /api/orders/:id`: `200` trả projection theo role. Lỗi `400 INVALID_ID`, `401`, `403`, `404 ORDER_NOT_FOUND`.
 - `POST /api/orders`: request:
 
@@ -530,7 +573,7 @@ Coordinator nhận projection đầy đủ; Warehouse staff/Driver nhận projec
 
 `items` có 1–1000 dòng, product không trùng và phải active. `201` trả Coordinator projection, status DRAFT. Lỗi `404 PRODUCT_NOT_FOUND`, `409 ORDER_CODE_DUPLICATE`, `422 VALIDATION_FAILED`/`PRODUCT_INACTIVE`/`DUPLICATE_ORDER_PRODUCT`; cộng lỗi dùng chung.
 
-- `PATCH /api/orders/:id`: nhận tập con không rỗng của `order_code`, `recipient_name`, `delivery_address`, `items`; không sửa status. `items` nếu có thay toàn bộ list:
+- `PATCH /api/orders/:id`: nhận tập con không rỗng của `order_code`, `recipient_name`, `delivery_address`, `items`, `expected_version`; không sửa status. API chấp nhận thiếu `expected_version` cho client legacy, nhưng UI Sprint 1 luôn gửi version vừa đọc. Stale version trả `409 CONCURRENT_UPDATE`; `items` nếu có thay toàn bộ list:
 
 ```json
 {
@@ -540,10 +583,11 @@ Coordinator nhận projection đầy đủ; Warehouse staff/Driver nhận projec
 }
 ```
 
-Product đã có trước PATCH giữ snapshot, product mới nhận snapshot hiện tại, product bị bỏ bị xóa khỏi đơn. `items: []` sai. Sửa CONFIRMED giữ status/`confirmed_at`; CANCELLED trả `409 ORDER_STATE_CONFLICT`. Không được tăng quantity của dòng đang tham chiếu Product đã inactive. Đơn đã `CONFIRMED` trước lúc Product inactive vẫn giữ snapshot và tiếp tục được chuẩn bị/giao; API không được làm mất dòng lịch sử đó. Việc thêm Product inactive vào đơn đã tồn tại, giảm quantity hoặc sửa/xác nhận đơn `DRAFT` chứa Product vừa inactive vẫn là điểm cần TV1 quyết định tại mục 12; không suy rộng quy tắc tạo đơn mới sang PATCH. `200` trả Coordinator projection; lỗi trùng product và validation theo POST, thêm `404 ORDER_NOT_FOUND`. Mã lỗi cho các trường hợp inactive còn mở sẽ xác định sau khi TV1 chốt; không áp dụng máy móc lỗi của POST cho PATCH.
+Product đã có trước PATCH giữ snapshot/PK; product mới nhận snapshot hiện tại; product bỏ khỏi request bị xóa. `items: []` sai. Sửa `CONFIRMED` giữ trạng thái; `CANCELLED` trả `409`. Product inactive cũ được giữ nguyên/giảm/xóa nhưng không được tăng; không được thêm Product inactive mới. Audit before/after phải phản ánh trường giao và quantity đã đổi.
 
 - `POST /api/orders/:id/confirm`: không body. Chỉ DRAFT chuyển CONFIRMED, đặt `confirmed_at`, trả `200` projection. CONFIRMED/CANCELLED trả `409 ORDER_STATE_CONFLICT`; đơn không hợp lệ trả `422 ORDER_NOT_CONFIRMABLE`.
-- `POST /api/orders/:id/cancel`: không body. DRAFT/CONFIRMED chuyển CANCELLED, đặt `cancelled_at`, trả `200` projection; không trừ/hoàn tồn. CANCELLED trả `409 ORDER_STATE_CONFLICT`.
+- `POST /api/orders/:id/cancel`: body bỏ trống hoặc `{ "reason": "..." }`. DRAFT/CONFIRMED chuyển CANCELLED, ghi actor/time/reason/audit; không trừ/hoàn tồn. CANCELLED trả `409 ORDER_STATE_CONFLICT`.
+- `GET /api/orders/:id/audit`: Coordinator-only, query pagination chuẩn; trả newest-first gồm action, actor nullable, before/after có ý nghĩa và batch context nếu tạo qua CSV.
 - `GET /api/orders/:id/availability`: không body/query. Với đơn ở mọi trạng thái, kể cả `CANCELLED`, `200`:
 
 ```json
@@ -588,13 +632,14 @@ Chỉ kho active; sắp theo warehouse code, item theo product code snapshot. V�
 {
   "created_order_count": 2,
   "created_item_count": 3,
+  "import_batch_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   "status": "DRAFT"
 }
 ```
 
 Lỗi: `400 CSV_MULTIPLE_FILES`/`CSV_FILE_REQUIRED`/`CSV_MALFORMED`; `409 ORDER_CODE_DUPLICATE` hoặc unique conflict lúc commit; `413 CSV_FILE_TOO_LARGE`; `415 CSV_ENCODING_UNSUPPORTED`; `422 CSV_VALIDATION_FAILED`; cộng `401`, `403`. Mọi lỗi tạo 0 order và 0 item.
 
-Ánh xạ chi tiết: part lạ/nhiều file → `400 CSV_MULTIPLE_FILES`; thiếu file → `400 CSV_FILE_REQUIRED`; sai cú pháp CSV/độ rộng dòng → `400 CSV_MALFORMED`; vượt 5 MiB → `413 CSV_FILE_TOO_LARGE`; encoding sai → `415 CSV_ENCODING_UNSUPPORTED`; header thiếu/trùng/thừa, file không có data record, quá 5.000 record, thông tin cấp đơn không khớp, cặp đơn–sản phẩm trùng, product thiếu/inactive hoặc quantity sai → `422 CSV_VALIDATION_FAILED` kèm `details` và `reason` tương ứng. Mã đơn đã tồn tại hoặc xung đột unique khi ghi → `409 ORDER_CODE_DUPLICATE`; không trả dữ liệu nhạy cảm trong lỗi. Một request có nhiều loại lỗi validation trả tối đa 100 lỗi đầu; `has_more_errors` cho biết đã cắt.
+Ánh xạ chi tiết: part lạ/nhiều file → `400 CSV_MULTIPLE_FILES`; thiếu file → `400 CSV_FILE_REQUIRED`; sai cú pháp/độ rộng → `400 CSV_MALFORMED` có dòng; vượt 5 MiB → `413`; encoding sai → `415`; lỗi nội dung → `422 CSV_VALIDATION_FAILED`; mã đơn đã tồn tại → `409 ORDER_CODE_DUPLICATE`; lỗi DB bất ngờ → `500`. Validation/duplicate trả tối đa 100 details cùng `error_count_total`, `error_count_returned`, `has_more_errors`. Mọi lỗi rollback order, item và audit.
 
 ## 8. Contract một file CSV
 
@@ -650,6 +695,7 @@ Không có preview riêng Sprint 1. UI nói rõ file hợp lệ tạo đơn nhá
     "field": "product_code",
     "reason": "PRODUCT_NOT_FOUND"
   }],
+  "error_count_total": 1,
   "error_count_returned": 1,
   "has_more_errors": false
 }
@@ -659,7 +705,7 @@ Không có preview riêng Sprint 1. UI nói rõ file hợp lệ tạo đơn nhá
 
 ## 9. Migration và seed
 
-TV1 phụ trách một migration nghiệp vụ đầu dùng chung cho các change; TV3/TV4 góp ý và kiểm tra phần liên quan. Không tạo ba migration đầu song song theo ba OpenSpec. Chỉ sửa Prisma schema sau khi ERD/OpenSpec đồng bộ. Không sửa migration đã merge; thay đổi tạo migration mới. Branch merge sau phải cập nhật main, kiểm tra thứ tự và chạy database sạch. Integration chỉ apply migration đã review/merge.
+Migration hòa giải `20261130160000_sprint1_reconcile_history` là additive: không sửa migration cũ, không bịa `source`/actor. `orders.source` legacy chỉ giữ giá trị có bằng chứng, còn lại `NULL`. Tồn legacy chỉ nhận movement mở sổ `INIT` khi chưa có movement trước đó; actor `NULL`. Seed số dư mới cũng tạo `INIT`. DB trigger làm audit/ledger append-only. Kết nối ứng dụng đặt timezone `UTC`; không tự viết lại timestamp lịch sử.
 
 Database bảo vệ unique, FK và check quantity/price/weight; backend vẫn trả lỗi dễ hiểu. SQL tay trong migration phải được TV1 review.
 
@@ -685,27 +731,28 @@ Khi thay đổi hành vi quan sát được, cập nhật OpenSpec và tài li�
 
 Kịch bản xuyên feature, dữ liệu, môi trường và cách trình bày nằm tại [kiểm thử Sprint 1](kiem-thu-sprint-1.md). Kịch bản chấp nhận của từng behavior nằm trong OpenSpec change liên quan. Mock chỉ hỗ trợ làm song song; tích hợp cần frontend gọi API thật và PostgreSQL dùng migration chung.
 
-## 12. Điểm chưa chốt hoặc chưa có bằng chứng chạy
+## 12. Trạng thái quyết định và bằng chứng
 
 Contract đã khóa pagination, JSON VND, partial update, projection, giới hạn chuỗi/số, cookie name và DTO các endpoint. Các điểm dưới đây vẫn phải phân biệt:
 
-### 12.1. Cần quyết định nghiệp vụ
+### 12.1. Quyết định nghiệp vụ đã chốt (SSOT v3.0)
 
-- Product trong đơn `DRAFT` sau đó bị inactive: cần TV1 xác nhận có cho giữ hay phải bỏ/thay dòng, có được giảm quantity, sửa thông tin khác và xác nhận đơn hay không.
-- Thêm Product inactive vào một đơn đã tồn tại (khác với tạo đơn mới) chưa được chốt. Trong lúc chưa chốt, implementation không được tự chọn hành vi hoặc suy rộng quy tắc của `POST /api/orders` sang PATCH.
+Quyết định thay thế các điểm mở trước đây được ghi tại [business-rules.md](business/business-rules.md) và [overlap-analysis.md](business/overlap-analysis.md):
 
-Đã chốt: availability của `CANCELLED` vẫn tính để tham khảo; đơn `CONFIRMED` cũ giữ snapshot và tiếp tục xử lý khi Product chuyển inactive; Product inactive không được dùng để tạo đơn mới và không được tăng quantity của dòng tham chiếu Product inactive.
+- Cấm thêm mới dòng Product `inactive` khi `PATCH /api/orders/:id` (trả `422 PRODUCT_INACTIVE`) và cấm tăng quantity dòng `inactive`; cho phép giữ nguyên, giảm số lượng hoặc xóa dòng `inactive` đã tồn tại từ trước và vẫn cho xác nhận `DRAFT` chứa dòng đó nếu hợp lệ (`BR-004`).
+- Sổ cái tồn kho và audit append-only, khóa lạc quan, batch lineage, actor/reason và bảo toàn PK dòng hàng được hòa giải bởi chuỗi migration hiện tại, gồm migration additive `20261130160000_sprint1_reconcile_history`.
+- Giữ ổn định các quyết định đã duyệt: availability của `CANCELLED` vẫn tính để tham khảo; đơn `CONFIRMED` cũ giữ snapshot và tiếp tục xử lý khi Product chuyển inactive.
 
-### 12.2. Đã có phương án kỹ thuật nhưng chưa đủ bằng chứng môi trường
+### 12.2. Bằng chứng và giới hạn môi trường
 
-- Baseline scrypt đã đo đơn luồng trên macOS arm64/Node 26; chưa đo Windows hoặc concurrent load. Cần test trước khi khóa tham số production-like.
-- Cookie/Origin/CSRF đã có unit test và HTTP integration local; HTTPS/Secure cookie, trình duyệt thật và Windows chưa được kiểm thử. Origin integration/deploy cần cấu hình theo topology thực tế.
+- Baseline scrypt được kiểm thử trên macOS arm64/Node 26; chưa đo Windows hoặc concurrent load. Cần test trước khi khóa tham số production-like.
+- Cookie/Origin/CSRF được nghiệm thu theo [báo cáo chạy thực tế](testing/acceptance-report-sprint-1.md). Origin của mỗi môi trường phải được cấu hình theo địa chỉ frontend được phép.
 - Cách quản lý session/CSRF secret ngoài Git cần được cấu hình ở từng môi trường; không được seed/commit secret.
 - Prisma/PostgreSQL UUID, `DECIMAL(9,3)`, check constraint, BigInt serializer và transaction CSV phải được xác minh bằng migration/test; tài liệu không thay bằng chứng chạy.
-- Migration đầu đã chạy trên PostgreSQL test sạch (PostgreSQL 16/macOS); PostgreSQL trong Docker và Windows chưa được kiểm chứng trong lượt này.
+- Lượt chạy nghiệm thu kiểm migration sạch và fixture nâng cấp. Docker runtime và Windows cần kết quả riêng khi bàn giao trên các môi trường đó.
 
-Phần phụ thuộc quyết định nghiệp vụ còn mở không được triển khai bằng suy đoán. Phần kỹ thuật đã có contract có thể code, nhưng chỉ được coi hoàn thành sau kiểm thử tương ứng.
+Tài liệu không tự chứng minh implementation. Hạng mục chỉ hoàn thành khi test report ghi môi trường, lệnh và hậu điều kiện DB/UI tương ứng.
 
 ## 13. Ngoài Sprint 1
 
-Giữ/trừ/phân bổ tồn; chuyến giao; Driver cập nhật giao; quy đổi đơn vị/đóng gói; thuế/giảm giá/thanh toán/hóa đơn; audit mọi lần sửa; quản lý mọi session/quên mật khẩu; lưu CSV upload; production deployment.
+Giữ/trừ/phân bổ tồn; chuyến giao; Driver cập nhật giao; `recipient_phone`/`expected_delivery_at`; quy đổi đơn vị/đóng gói; thuế/giảm giá/thanh toán/hóa đơn; quản lý mọi session/quên mật khẩu; lưu CSV upload; production deployment.

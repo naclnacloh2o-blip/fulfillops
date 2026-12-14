@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 
 export interface ApiErrorBody {
   code: string;
@@ -19,8 +20,15 @@ export class ApiException extends HttpException {
   }
 }
 
+interface ErrorRequest {
+  method?: string;
+  url?: string;
+  headers?: Record<string, string | string[] | undefined>;
+}
+
 interface ErrorResponse {
   status(statusCode: number): ErrorResponse;
+  setHeader?(name: string, value: string): void;
   json(body: ApiErrorBody): void;
 }
 
@@ -28,7 +36,9 @@ interface ErrorResponse {
 export class ApiExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(ApiExceptionFilter.name);
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<ErrorResponse>();
+    const http = host.switchToHttp();
+    const request = http.getRequest<ErrorRequest>();
+    const response = http.getResponse<ErrorResponse>();
     if (exception instanceof ApiException) {
       response
         .status(exception.getStatus())
@@ -47,7 +57,26 @@ export class ApiExceptionFilter implements ExceptionFilter {
       });
       return;
     }
-    this.logger.error("Không xử lý được request do lỗi nội bộ; kiểm tra tình trạng dịch vụ.");
+    const headerRequestId = request?.headers?.["x-request-id"];
+    const requestId =
+      typeof headerRequestId === "string" && headerRequestId.trim().length > 0
+        ? headerRequestId.trim().slice(0, 100)
+        : randomUUID();
+    const errRecord =
+      exception && typeof exception === "object"
+        ? (exception as { name?: unknown; code?: unknown })
+        : {};
+    const logPayload = {
+      request_id: requestId,
+      method: request?.method ?? "UNKNOWN",
+      path: (request?.url ?? "").split("?", 1)[0],
+      error_name: typeof errRecord.name === "string" ? errRecord.name : "Error",
+      error_code: typeof errRecord.code === "string" ? errRecord.code : null,
+    };
+    this.logger.error(JSON.stringify(logPayload));
+    if (typeof response.setHeader === "function") {
+      response.setHeader("X-Request-Id", requestId);
+    }
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       code: "INTERNAL_ERROR",
       message: "Hệ thống gặp lỗi ngoài dự kiến.",

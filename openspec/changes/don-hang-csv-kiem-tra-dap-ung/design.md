@@ -23,7 +23,7 @@ Change phụ thuộc auth/permissions và catalog/inventory cùng database. Mộ
 9. Không preview riêng. Sau full validation, một transaction tạo mọi order `DRAFT`/items; lỗi parse/business/unique race rollback toàn bộ; không lưu file gốc.
 10. Availability chỉ xét warehouse active. Item: `ENOUGH`, `SHORTAGE`, `UNKNOWN`. Warehouse tổng: known shortage → `SHORTAGE`; nếu không shortage nhưng có unknown → `UNKNOWN`; còn lại `ENOUGH`. Kết quả có thời điểm tính và không tạo reservation.
 11. Coordinator xem đầy đủ và ghi; Warehouse/Driver nhận id kỹ thuật, order code/status, số loại sản phẩm và item code/name/quantity/unit. Warehouse được gọi availability; Driver bị từ chối. Hai role không nhận recipient/address/price.
-12. Product inactive không được dùng khi tạo đơn mới hoặc dùng để tăng quantity của dòng hiện hữu. Đơn đã `CONFIRMED` trước khi Product inactive giữ snapshot và tiếp tục được chuẩn bị/giao. Việc thêm Product inactive vào đơn đã tồn tại, giảm quantity và hành vi xác nhận/sửa đơn `DRAFT` đã chứa Product vừa inactive còn chờ TV1 quyết định; implementation không được tự suy.
+12. Áp dụng BR-004. Cấm thêm hoặc tăng lượng sản phẩm inactive; cho giữ, giảm, bỏ dòng cũ hoặc xác nhận DRAFT hợp lệ đang chứa dòng đó. Snapshot cũ được giữ.
 
 ## Risks / Trade-offs
 

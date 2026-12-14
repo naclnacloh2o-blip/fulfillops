@@ -14,7 +14,8 @@ Sprint 1 cần một luồng đơn dùng chung cho nhập thủ công và một 
 - CSV UTF-8 có thể có BOM, tối đa 5 MiB và 5.000 bản ghi dữ liệu; header đủ đúng năm tên, được đổi thứ tự, cột thừa là lỗi; tối đa 100 lỗi đầu được trả/hiển thị.
 - Có bất kỳ lỗi nào thì không ghi gì; file hợp lệ tạo toàn bộ đơn `DRAFT` trong một transaction; không lưu file gốc và chưa có bước preview riêng.
 - Availability theo kho có `ENOUGH`, `SHORTAGE`, `UNKNOWN`; known shortage ưu tiên kết luận tổng nhưng vẫn nêu dòng unknown.
-- Ngoài phạm vi: reserve/allocate/decrement, shipment/task/trip, thanh toán/thuế/giảm giá, audit lịch sử, preview import và lưu file upload.
+- Ghi audit khi đổi đơn và nhập lô. Cho điều phối viên tra lịch sử và tìm đơn theo mã lô.
+- Ngoài phạm vi: reserve/allocate/decrement, shipment/task/trip, thanh toán/thuế/giảm giá, preview import và lưu file upload.
 
 ## Capabilities
 
@@ -30,4 +31,4 @@ Không có.
 
 ## Impact
 
-Đặc tả đã đồng bộ theo quyết định TV1, chưa phải implementation. Thay đổi dự kiến tác động `Order`/`OrderItem` trong Prisma chung, module orders, UI đơn/CSV, service inventory nội bộ và tests. TV1 vẫn phải hoàn tất đồng bộ ERD/API tổng thể trước khi tạo migration hoặc code.
+Baseline v3 tác động `Order`/`OrderItem` trong Prisma chung, module orders, UI đơn/CSV, service inventory nội bộ và tests. Bằng chứng được lưu trong báo cáo nghiệm thu Sprint 1.

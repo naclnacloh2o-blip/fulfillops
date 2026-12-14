@@ -21,7 +21,7 @@ Tag [`sprint-2`](https://github.com/naclnacloh2o-blip/fulfillops/tree/sprint-2) 
 
 ## Sprint 3 — Chuẩn hóa và hoàn thiện
 
-| Thành viên | Phần việc cần hoàn thiện |
+| Thành viên | Phạm vi phụ trách trong Sprint 3 |
 | --- | --- |
 | **TV1** | Tài khoản, phân quyền ba vai trò và ghép hệ thống. |
 | **TV2** | Điều hướng theo vai trò, hiển thị đúng phạm vi kho và ghép giao diện. |
@@ -32,4 +32,4 @@ Tag [`sprint-2`](https://github.com/naclnacloh2o-blip/fulfillops/tree/sprint-2) 
 | **TV7** | Phân công và xử lý sai lệch kho, soạn tới mốc sẵn sàng, xác nhận thực nhận hàng hoàn. |
 | **TV8** | Chuẩn hóa vận đơn và bàn giao. Chuyển thời điểm trừ tồn thực tế sang xác nhận bàn giao đủ. |
 
-Khi bàn giao từng phần, ghi phiên bản Git, mã yêu cầu, ca đã chạy và kết quả. Cả nhóm dùng chung dữ liệu mẫu và kiểm tra luồng từ đơn hàng đến bàn giao trên môi trường thử.
+Đối chiếu chi tiết kết quả tích hợp theo lịch sử Git và kết quả chạy kiểm thử xem tại [Phân công & sổ đối chiếu commit Sprint 3](sprint-3/phan-cong-va-doi-chieu-commit.md) và [Báo cáo nghiệm thu tích hợp Sprint 3](sprint-3/ket-qua-kiem-thu-tich-hop.md).

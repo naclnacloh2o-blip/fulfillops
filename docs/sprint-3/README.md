@@ -4,7 +4,7 @@
 
 Sprint 3 đặt mục tiêu xác nhận và giữ đủ hàng tại một kho, bàn giao cho đối tác, ghi kết quả giao giả lập, thực nhận hàng hoàn và đối soát giao thiếu. Nhóm bàn giao đúng ba sprint. Bộ mã `UC-01–25`, `AC-xx.y` và `TC-xx` ở thư mục này thuộc SRS Sprint 3. Khi tra lịch sử, dùng bộ ID tại mốc tương ứng, ví dụ `S2:UC-034` là bàn giao theo quy tắc Sprint 2, còn `S3:UC-21` là bàn giao đủ tại mốc trừ tồn mới.
 
-**Mốc rà ngày 12/12/2026.** Tag `sprint-2` trỏ tới `535777a4f025a11504fa964493c78bdc0682bc45`. `main` tại `63879ba` chuẩn hóa tài liệu Sprint 2. Nền Sprint 3 có thể truy xuất từ commit `762c6ccb7f5c0b079354d86e82fa63c4458aab9e`, gồm mã `b45c61e` và `907ffe7`. Xem [các mốc tích hợp](phan-cong-va-doi-chieu-commit.md). Báo cáo kiểm thử đi theo commit và môi trường của lượt chạy.
+**Lịch sử mốc tích hợp.** Tag `sprint-2` trỏ tới `535777a4f025a11504fa964493c78bdc0682bc45` (chuẩn hóa bàn giao tại `63879ba`). Sprint 3 khởi đầu từ nền `762c6cc` (`b45c61e`, `907ffe7`) và hoàn tất tích hợp toàn bộ luồng nghiệp vụ cùng PR #6 (`667aa0b`) và PR #7 (`938e474`). Xem chi tiết tại [sổ đối chiếu phân công & commit](phan-cong-va-doi-chieu-commit.md) và [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md).
 
 ## Đọc và duyệt theo thứ tự
 
@@ -15,7 +15,7 @@ Sprint 3 đặt mục tiêu xác nhận và giữ đủ hàng tại một kho, b
 5. [Ca kiểm thử · DOC-04](04-test-cases.md). Chốt đầu vào, kết quả mong đợi và điều kiện nghiệm thu. Từng lượt chạy cần gắn với commit và môi trường.
 6. [Ma trận truy vết · DOC-05](05-traceability-matrix.md). Tra từ BP/BO, BR và PBI/User Story đến UC, AC/NFR, mã nguồn, ca thử và bằng chứng.
 
-[Phân công và phụ thuộc của tám thành viên](phan-cong-va-doi-chieu-commit.md) · [Nền tích hợp TV1](nen-tich-hop-tv1.md)
+[Phân công và phụ thuộc của tám thành viên](phan-cong-va-doi-chieu-commit.md) · [Nền tảng tích hợp Sprint 3](nen-tich-hop-tv1.md)
 
 ## Quy tắc xử lý đơn hàng
 

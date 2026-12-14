@@ -1,6 +1,8 @@
-# Sprint 3 — Nền tích hợp TV1
+# Sprint 3 — Nền tảng tích hợp hệ thống
 
-Nhánh `feature/tv1-sprint-3-foundation` bắt đầu từ `main` tại `63879ba`. Commit `b45c61e` triển khai `UC-03`, bổ sung `ADMIN` cho xác thực và ẩn giá sản phẩm đối với nhân viên kho theo `UC-02/05`. Commit `907ffe7` hoàn thiện quyền khôi phục phiên và đăng xuất của Admin. Các giới hạn truy cập bản ghi theo kho của `UC-02` còn cần hoàn thiện.
+> **Ghi chú mốc lịch sử:** Tài liệu này lưu lại thiết kế nền tảng đầu Sprint 3 tại mốc `907ffe7` / `762c6cc` trên nhánh `sprint-3`. Toàn bộ các phần ghép nối phân quyền bản ghi theo kho, xác nhận–giữ hàng, bàn giao trừ tồn và đối soát đã được tích hợp hoàn chỉnh ở bản cuối Sprint 3 — xem [Báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md).
+
+Nhánh `sprint-3` bắt đầu từ mốc bàn giao Sprint 2 (`63879ba`). Commit `b45c61e` triển khai `UC-03`, bổ sung `ADMIN` cho xác thực và ẩn giá sản phẩm đối với nhân viên kho theo `UC-02/05`. Commit `907ffe7` hoàn thiện quyền khôi phục phiên và đăng xuất của Admin.
 
 ## Tài khoản và quyền
 

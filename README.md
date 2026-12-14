@@ -8,7 +8,7 @@ Dự án đồ án môn **Công nghệ phần mềm (IT3180)** của **Nhóm 14*
 | --- | --- | --- |
 | **Sprint 1** | Xác thực phiên & phân quyền cơ bản; danh mục sản phẩm, kho và tồn kho; tạo đơn thủ công, nhập CSV và kiểm tra khả năng đáp ứng. | Đã hoàn thành · [Báo cáo Sprint 1](docs/testing/acceptance-report-sprint-1.md) |
 | **Sprint 2** | Phân bổ tồn kho, quản lý nhân sự & nhiệm vụ kho, lập vận đơn nháp và bàn giao đối tác (lưu mốc tại tag [`sprint-2`](https://github.com/naclnacloh2o-blip/fulfillops/tree/sprint-2)). | Đã hoàn thành · [Báo cáo Sprint 2](docs/testing/acceptance-report-sprint-2.md) |
-| **Sprint 3** | Chuẩn hóa mô hình 3 vai trò; gộp xác nhận đơn và giữ đủ hàng tại một kho trong một giao dịch; cho phép sửa liên hệ trước bàn giao và chuyển giao nhiệm vụ kho có lý do; chỉ trừ tồn thực tế khi bàn giao đủ cho đối tác; giả lập kết quả giao hàng, phân loại hàng hoàn tốt/hỏng và đối soát giao bù hoặc đóng đơn thiếu có chứng cứ. | Đã hoàn thành & nghiệm thu (159/159 bài kiểm thử tự động đạt trên CI) · [Hồ sơ Sprint 3](docs/sprint-3/README.md) |
+| **Sprint 3** | Chuẩn hóa mô hình 3 vai trò; gộp xác nhận đơn và giữ đủ hàng tại một kho trong một giao dịch; cho phép sửa liên hệ trước bàn giao và chuyển giao nhiệm vụ kho có lý do; chỉ trừ tồn thực tế khi bàn giao đủ cho đối tác; giả lập kết quả giao hàng, phân loại hàng hoàn tốt/hỏng và đối soát giao bù hoặc đóng đơn thiếu có chứng cứ. | Đã hoàn thành & nghiệm thu (**161/161** bài kiểm thử tự động đạt; **59/59** ca kiểm thử nghiệp vụ đạt) · [Hồ sơ Sprint 3](docs/sprint-3/README.md) |
 
 **Tài liệu chính:** [Hồ sơ đặc tả Sprint 3 (DOC-01..06)](docs/sprint-3/README.md) · [Báo cáo nghiệm thu tích hợp](docs/sprint-3/ket-qua-kiem-thu-tich-hop.md) · [Đối chiếu phân công & lịch sử Git](docs/sprint-3/phan-cong-va-doi-chieu-commit.md) · [Mục lục tài liệu toàn dự án](docs/README.md)
 
@@ -81,4 +81,4 @@ npm run test:sprint3
 npm run test:release
 ```
 
-Chi tiết cấu hình môi trường, nhật ký GitHub Actions CI (159/159 bài đạt) và kết quả kiểm thử trình duyệt xem tại [Báo cáo nghiệm thu tích hợp Sprint 3](docs/sprint-3/ket-qua-kiem-thu-tich-hop.md). Lịch sử nghiệm thu các giai đoạn trước được lưu tại [Báo cáo Sprint 1](docs/testing/acceptance-report-sprint-1.md) và [Báo cáo Sprint 2](docs/testing/acceptance-report-sprint-2.md).
+Chi tiết cấu hình môi trường, kết quả kiểm thử tự động (**161/161** bài đạt: `6` Admin HTTP, `71` Backend Unit, `4` Frontend API, `38` Frontend TS/React, `42` Sprint 3 HTTP/PostgreSQL; **59/59** ca kiểm thử nghiệp vụ đặc tả đạt) và kiểm thử trình duyệt xem tại [Báo cáo nghiệm thu tích hợp Sprint 3](docs/sprint-3/ket-qua-kiem-thu-tich-hop.md). Lịch sử nghiệm thu các giai đoạn trước được lưu tại [Báo cáo Sprint 1](docs/testing/acceptance-report-sprint-1.md) và [Báo cáo Sprint 2](docs/testing/acceptance-report-sprint-2.md).

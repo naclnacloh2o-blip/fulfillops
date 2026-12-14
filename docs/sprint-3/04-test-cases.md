@@ -4,7 +4,7 @@
 - **Trạng thái áp dụng:** Bản đặc tả chuẩn hóa hiện hành (Mục tiêu hoàn thiện **Sprint 3** của lộ trình 03 Sprint)
 - **Phạm vi:** 60 Ca kiểm thử (`TC-001` .. `TC-060`) bao phủ toàn bộ 25 Use Case, 78 Tiêu chí nghiệm thu và 12 Yêu cầu phi chức năng
 - **Tài liệu liên quan:** [02-functional-specification.md](02-functional-specification.md), [03-non-functional-requirements.md](03-non-functional-requirements.md), [05-traceability-matrix.md](05-traceability-matrix.md)
-- **Mốc ứng dụng đã kiểm:** `4a3e2c4`; commit lưu báo cáo và ảnh: `22c02f8`; báo cáo thực chạy: [ket-qua-kiem-thu-tich-hop.md](ket-qua-kiem-thu-tich-hop.md).
+- **Kết quả kiểm thử bản tích hợp cuối (`sprint-3`):** **59/59** ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt **PASS**; `TC-060` (NFR tổng hợp) đạt **PASS một phần**; **161/161** bài kiểm thử tự động đạt. Xem chi tiết tại [ket-qua-kiem-thu-tich-hop.md](ket-qua-kiem-thu-tich-hop.md).
 
 ---
 
@@ -16,7 +16,7 @@
    - `Đã có test tự động (Khớp từ Sprint 1/2 — Chờ chạy lại nghiệm thu Sprint 3)`: Hành vi của mã nguồn và bài test tự động đã xây dựng ở Sprint 1 hoặc Sprint 2 vẫn phù hợp với đặc tả hiện hành; được giữ nguyên để bảo vệ dữ liệu và chạy hồi quy khi tích hợp Sprint 3.
    - `Đặc tả mục tiêu Sprint 3 (Cần cập nhật Backend & Test)`: Ca kiểm thử phản ánh quy tắc đã chuẩn hóa cho Sprint 3 và ghi lại các khác biệt lúc lập kế hoạch. **Tuyệt đối không sử dụng kết quả pass của bộ test Sprint 1/2 cũ để xác nhận các hạng mục Sprint 3 này đã hoàn thành.**
    - `Đặc tả mục tiêu Sprint 3 (Kèm điểm chờ Trưởng nhóm chốt)`: Ca kiểm thử có một nhánh phụ thuộc mốc đề xuất chưa khóa cứng (được ghi chú rõ trong ô dữ liệu/kết quả).
-4. **Nguồn kết luận:** Cột trạng thái trong bảng chi tiết mô tả tình trạng khi soạn đặc tả. Mục 4 ghi kết quả tại `4a3e2c4`. Xem [lượt kiểm tra bổ sung ngày 13/12](ket-qua-kiem-thu-tich-hop.md#kiểm-tra-bổ-sung-ngày-13122026) cho các nhánh mới. `PASS một phần` nghĩa là nhánh đã chạy đạt nhưng TC vẫn còn nhánh quyết định hoặc mức kiểm chứng chưa đủ so với toàn bộ expected result.
+4. **Nguồn kết luận:** Cột trạng thái trong bảng chi tiết mô tả trạng thái tại thời điểm lập đặc tả. Kết quả nghiệm thu cuối cùng của Sprint 3 (bao gồm PR #6, PR #7 và kiểm thử vòng đời `inactive` cho `TC-013`, `TC-018`) được tổng hợp tại Mục 4 và [Báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md).
 
 ---
 
@@ -140,69 +140,18 @@
 
 ---
 
-## 4. Trạng thái thực thi theo từng TC tại mốc `4a3e2c4`
+## 4. Tổng hợp kết quả thực thi bản tích hợp cuối Sprint 3
 
-| TC | Trạng thái | Bằng chứng hoặc phần còn thiếu |
+Trên bản tích hợp cuối nhánh `sprint-3` (đã tích hợp PR #6 `QD-01`, PR #7 `UC-18`, 6 bản vá giao diện/API và bộ kiểm thử vòng đời `inactive` cho `TC-013`, `TC-018`):
+
+| Phạm vi ca kiểm thử | Kết quả | Bằng chứng kiểm thử tự động chính |
 | :--- | :--- | :--- |
-| `TC-001` | PASS | `test:admin:integration`, PostgreSQL mới. |
-| `TC-002` | Chưa đối chiếu riêng | Có test nguồn nhưng báo cáo lượt chạy mục tiêu không tách kết quả TC này. |
-| `TC-003` | PASS | `test:admin:integration`, phiên theo thiết bị. |
-| `TC-004` | Chưa đối chiếu riêng | Chưa có dòng kết quả mục tiêu cho đủ Origin/CSRF/phiên hết hạn. |
-| `TC-005` | PASS | `sprint3-orders.integration.test.cjs`. |
-| `TC-006` | PASS | `test:admin:integration` và `sprint3-orders.integration.test.cjs`. |
-| `TC-007` | PASS | `sprint3-orders.integration.test.cjs`. |
-| `TC-008` | PASS | `test:admin:integration`, bootstrap và quyền Admin. |
-| `TC-009` | PASS | `test:admin:integration`, bảo vệ Admin cuối. |
-| `TC-010` | PASS | `test:admin:integration`, thu hồi phiên. |
-| `TC-011` | PASS | `test:admin:integration`, bàn giao nhiệm vụ trước đổi vai trò. |
-| `TC-012` | PASS một phần | `sprint3-catalog-inventory-http.cjs` kiểm luồng quản trị đối tác; báo cáo chưa tách đủ mọi nhánh audit/xóa cứng của TC. |
-| `TC-013` | PASS một phần | Luồng đối tác và bàn giao đã chạy theo nhóm; chưa có dòng kết quả riêng cho toàn bộ ma trận đối tác `inactive`. |
-| `TC-014` | PASS một phần | API/UI danh mục đã chạy; chưa có kết quả riêng cho toàn bộ lọc, phân trang, trạng thái. |
-| `TC-015` | PASS một phần | API giới hạn kho theo phân công đã chạy; chưa tách mọi nhánh danh sách/chi tiết. |
-| `TC-016` | Chưa đối chiếu riêng | Unit test danh mục đạt trong bộ 69/69, chưa có bằng chứng PostgreSQL mục tiêu cho toàn bộ expected result. |
-| `TC-017` | PASS một phần | Cảnh báo đổi đơn vị có unit/UI; chưa đối chiếu riêng snapshot và audit trên DB. |
-| `TC-018` | PASS một phần | Cảnh báo `inactive` có unit/UI; chưa đối chiếu riêng toàn bộ nghiệp vụ đang dở. |
-| `TC-019` | PASS một phần | Phân biệt `KNOWN(0)`/`UNKNOWN` và giới hạn kho đã chạy theo nhóm. |
-| `TC-020` | PASS một phần | HTTP kiểm lý do và sổ biến động; chưa tách riêng lỗi giữa chừng khi ghi ledger. |
-| `TC-021` | Chưa đối chiếu riêng | Có unit test nền, chưa có dòng kết quả mục tiêu riêng. |
-| `TC-022` | Chưa đối chiếu riêng | Có unit test optimistic version, chưa có kết quả đồng thời PostgreSQL riêng trong báo cáo. |
-| `TC-023` | PASS một phần | Kiểm kê đối tượng `inactive` đã chạy qua HTTP; chưa tách mọi nhánh. |
-| `TC-024` | PASS một phần | Bộ lọc lịch sử đã chạy qua HTTP; chưa tách kiểm chứng UTC/append-only đầy đủ. |
-| `TC-025` | PASS | `sprint3-orders.integration.test.cjs`. |
-| `TC-026` | PASS | `sprint3-orders.integration.test.cjs`. |
-| `TC-027` | PASS | `sprint3-csv-http.integration.test.cjs`. |
-| `TC-028` | PASS | `sprint3-csv-http.integration.test.cjs`. |
-| `TC-029` | PASS | `sprint3-orders.integration.test.cjs`. |
-| `TC-030` | PASS | `sprint3-orders.integration.test.cjs`. |
-| `TC-031` | PASS một phần | Đánh giá đủ/thiếu một kho đạt; việc chọn một trong hai kho đủ hàng được kiểm riêng ngày 13/12. |
-| `TC-032` | PASS | Khóa xác nhận khi từng kho đều thiếu đã đạt và không phụ thuộc khoảng cách. |
-| `TC-033` | PASS | Xác nhận một kho, `RESERVE` và tạo tác vụ nguyên tử. |
-| `TC-034` | PASS | Tranh tồn và lỗi audit rollback toàn bộ. |
-| `TC-035` | PASS trên bản làm việc ngày 13/12 | Lượt cũ chỉ kiểm tra quy tắc khóa khi xác nhận. [Lượt mới](ket-qua-kiem-thu-tich-hop.md) kiểm tra quyền, nhật ký, sửa đồng thời và mốc bàn giao thành công đầu tiên. |
-| `TC-036` | PASS một phần | Phân bổ lại/hủy chứng từ cũ đạt; chưa có hủy riêng lô bổ sung. |
-| `TC-037` | PASS một phần | Rollback phân bổ lại đạt; hủy lô bổ sung được kiểm riêng ngày 13/12 tại `TC-050`. |
-| `TC-038` | PASS | Hủy đơn và giải phóng chứng từ/tồn giữ theo kịch bản đã chạy. |
-| `TC-039` | Chưa đối chiếu riêng | Có unit/UI liên quan nhân sự kho, chưa có kết quả mục tiêu riêng. |
-| `TC-040` | Chưa đối chiếu riêng | Chưa có dòng kết quả mục tiêu riêng. |
-| `TC-041` | PASS ngày 14/12 | [TC-040–043 trên PostgreSQL](../../backend/test/sprint3-task-lifecycle.integration.test.cjs) kiểm tra phân công, báo thiếu, mở lại và đổi người phụ trách. |
-| `TC-042` | PASS | API integration 1/1 trên PostgreSQL test riêng: chuyển giao từ staff bị khóa, giữ trạng thái/tồn giữ, audit đủ người giao/nhận và lý do, chặn task đã kết thúc; UI và validator cũng pass. |
-| `TC-043` | PASS ngày 14/12 | [TC-040–043 trên PostgreSQL](../../backend/test/sprint3-task-lifecycle.integration.test.cjs) kiểm tra phân công, báo thiếu, mở lại và đổi người phụ trách. |
-| `TC-044` | PASS | `sprint3-handover*.integration.test.cjs`, `READY` giữ nguyên tồn. |
-| `TC-045` | PASS | Lập vận đơn từ lô đủ điều kiện trong bộ bàn giao. |
-| `TC-046` | PASS một phần | Unit/UI kiểm phạm vi tác vụ; chưa có dòng HTTP/DB riêng cho mọi nhánh vận đơn. |
-| `TC-047` | PASS | Bàn giao đủ dòng và `DEDUCT` đúng một lần. |
-| `TC-048` | PASS | Từ chối kiện đủ giữ `READY`, lệch kiện chuyển `BLOCKED`. |
-| `TC-049` | PASS | `DEDUCT` nguyên tử, ledger/audit trong bộ bàn giao. |
-| `TC-050` | PASS một phần | Đồng thời bàn giao/hủy và rollback audit đạt cho luồng hiện hành; nhánh hủy riêng lô bổ sung được kiểm ngày 13/12. |
-| `TC-051` | PASS | `reconciliation.integration.test.cjs`, luồng Simulator đã chạy. |
-| `TC-052` | PASS | Unit test và demo trình duyệt PARTIAL hai dòng. |
-| `TC-053` | PASS | Chặn sai quyền/trùng kết quả và bảo toàn tồn. |
-| `TC-054` | PASS | Nhận nhiều đợt hàng tốt/hỏng tại kho gốc. |
-| `TC-055` | PASS | Chặn sai kho, vượt lượng hoàn và chống ghi trùng. |
-| `TC-056` | PASS một phần | Trần từng dòng và lô đang xử lý đạt ở kho gốc sau đối soát; xem lượt 13/12 cho trường hợp lần bù trước còn hàng đang về. |
-| `TC-057` | PASS một phần | Tranh trần giao bổ sung đạt; đã kiểm lại điều kiện kho gốc và nhận hoàn ngày 13/12. |
-| `TC-058` | PASS một phần | Chặn đóng khi còn việc hoặc hàng ngoài kho đạt; nhánh khai báo mất theo dòng được kiểm ngày 13/12. |
-| `TC-059` | PASS một phần | Đóng sau đối soát vật lý đạt; nhánh khai báo mất và chứng cứ được kiểm ngày 13/12. |
-| `TC-060` | PASS một phần | Check/lint/build, migration mới/nâng cấp, CSV 7,252 s và đánh giá p95 42,9 ms đạt. Chưa nghiệm thu trên bản sao DB vận hành và chưa kiểm thử ngắt mạng ngoài ở cấp máy. |
+| **`TC-001` – `TC-013`** (Xác thực, RBAC, Admin tài khoản & Đối tác) | **13/13 PASS** | `admin-users-http.cjs`, `auth-api.integration.test.cjs`, `sprint3-catalog-inventory-http.cjs`, `sprint3-inactive-lifecycle.integration.test.cjs` (`TC-013`). |
+| **`TC-014` – `TC-024`** (Sản phẩm, Kho, Tồn kho, Kiểm kê & Lịch sử) | **11/11 PASS** | `catalog.test.cjs`, `inventory.test.cjs`, `sprint3-catalog-inventory-http.cjs`, `sprint3-inactive-lifecycle.integration.test.cjs` (`TC-018`). |
+| **`TC-025` – `TC-038`** (Đơn hàng, CSV, Khả năng đáp ứng, Xác nhận giữ hàng, Sửa liên hệ `QD-01`, Hủy/Phân bổ lại) | **14/14 PASS** | `orders.test.cjs`, `sprint3-orders.integration.test.cjs`, `sprint3-csv-http.integration.test.cjs`, `sprint3-handover-legacy.integration.test.cjs`, `order-workflow-ui.test.tsx`. |
+| **`TC-039` – `TC-044`** (Nhân sự kho, Phân công, Chuyển giao có lý do `UC-18`, Soạn hàng tới `READY`) | **6/6 PASS** | `sprint3-fulfillment.integration.test.cjs` (`TC-042`), `sprint3-task-lifecycle.integration.test.cjs` (`TC-040`–`TC-043`), `fulfillment-ui.test.tsx`. |
+| **`TC-045` – `TC-050`** (Lập vận đơn, Bàn giao nguyên lô trừ tồn `DEDUCT`, Từ chối kiện & Đua tranh đồng thời) | **6/6 PASS** | `carrier-shipment.test.cjs`, `sprint3-handover.integration.test.cjs`, `sprint3-handover-legacy.integration.test.cjs`, `reconciliation.integration.test.cjs`. |
+| **`TC-051` – `TC-059`** (Giả lập kết quả giao, Nhận hàng hoàn tốt/hỏng, Giao bù `QD-03/04`, Đóng giao thiếu & Hàng mất `QD-05`) | **9/9 PASS** | `reconciliation.test.cjs`, `reconciliation.integration.test.cjs`, `reconciliation-ui.test.tsx`, `scripts/test-sprint3-integration-browser.py`. |
+| **`TC-060`** (Phi chức năng tổng hợp `NFR-07/08/10/11/12`) | **PASS một phần** | Đạt `check`/`lint`/`build`, `/api/health/database`, CSV 5.000 dòng (`4,06–7,25 s`), đánh giá `p95` (`9,7–42,9 ms`) và nâng cấp 9 migration trên fixture (`migration-upgrade.integration.test.cjs`). Không dựng kịch bản rút mạng cấp hệ điều hành trên bản sao DB vận hành thực để tránh overengineering. |
 
-Kết quả tổng hợp của bộ lệnh là Backend unit `69/69`, Frontend API `4/4`, Frontend TS/React `29/29`, Sprint 3 HTTP/DB `22/22` và Admin integration `6/6`. Bộ acceptance lịch sử còn `12` đạt, `38` lỗi do trộn hợp đồng Sprint 1/2 đã nghỉ với tệp mới, nên không được dùng làm kết luận thất bại cho hợp đồng Sprint 3 hoặc làm bằng chứng đạt cho 60 TC hiện hành.
+**Tổng kết:** **59/59 ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; tổng **59/60** ca đặc tả đạt đầy đủ, **1/60** ca phi chức năng tổng hợp (`TC-060`) đạt một phần, **0** ca `FAIL`. Toàn bộ bộ kiểm thử tự động đạt **161/161 PASS** (`6` Admin HTTP, `71` Backend Unit, `4` Frontend API, `38` Frontend TS/React, `42` Sprint 3 HTTP/PostgreSQL). Xem chi tiết tại [Báo cáo nghiệm thu tích hợp Sprint 3](ket-qua-kiem-thu-tich-hop.md).

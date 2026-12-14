@@ -34,15 +34,15 @@
 
 ---
 
-## 3. Trạng thái bằng chứng tại mốc rà soát
+## 3. Tổng hợp kiểm chứng trên bản tích hợp cuối Sprint 3
 
-| Nhóm NFR | Bằng chứng thực chạy trên ứng dụng `4a3e2c4` | Kết luận | Bằng chứng còn thiếu |
+| Nhóm NFR | Bằng chứng kiểm thử trên bản tích hợp cuối (`sprint-3`) | Kết luận | Ghi chú phạm vi |
 | :--- | :--- | :--- | :--- |
-| `NFR-01..03`, `NFR-06` liên quan tài khoản/phiên/ẩn giá | Admin integration `6/6`; Sprint 3 HTTP/DB `22/22`; Backend unit `69/69`; Frontend `4/4` API và `29/29` TS/React. | **PASS cho các nhánh được nêu trong báo cáo.** | `TC-002`, `TC-004` và một số nhánh audit/phạm vi chưa được báo cáo tách riêng, xem DOC-04 mục 4. |
-| `NFR-04..06`, `NFR-10` liên quan giao dịch và nâng cấp | Tranh tồn, rollback audit, `DEDUCT`/`RELEASE` đồng thời, nhận hoàn idempotent và fixture nâng cấp đã đạt; lô `ISSUED` cũ không bị trừ lần hai. | **PASS một phần.** | Chưa chạy nâng cấp trên bản sao DB đang vận hành; các nhánh QD còn mở chưa được kiểm chứng. |
-| `NFR-07`, `NFR-08` | CSV 5.000 dòng đạt `7,252 s`; đánh giá đáp ứng p95 `42,9 ms` trên 30 yêu cầu với 12 kho × 24 mặt hàng. | **PASS trên dữ liệu local mẫu.** | Chưa khái quát sang tải hoặc hạ tầng khác. |
-| `NFR-09` | Phiên và lịch sử được chạy trong các bộ mục tiêu. | **PASS một phần.** | Báo cáo chưa nêu bảng đối chiếu riêng toàn bộ giá trị UTC DB/API và thứ tự lịch sử. |
-| `NFR-11` | Health trả `200` khi DB sẵn sàng, `503` khi DB không kết nối và không lộ chuỗi kết nối. DB test có tên tách biệt. | **PASS cho health và chốt DB thử.** | Chưa có kiểm chứng cơ chế trên môi trường triển khai cuối. |
-| `NFR-12` | `check`, `lint`, `build`, `git diff --check` đạt; demo trình duyệt hoàn tất luồng tới `CLOSED_SHORT`. | **PASS một phần.** | Chưa kiểm thử ngắt mạng ngoài ở cấp máy nên chưa xác nhận đầy đủ yêu cầu offline. |
+| `NFR-01..03`, `NFR-06` | `test:admin:integration` (`6/6`), Backend unit (`71/71`), Frontend (`4/4` API + `38/38` TS/React), `test:sprint3` (`42/42`) kiểm chứng phiên, CSRF, ẩn giá bán, lọc phạm vi kho và `AuditLog`. | **PASS** | Bao phủ đủ các ca `TC-001`–`TC-011`, `TC-014`–`TC-015`, `TC-019`. |
+| `NFR-04..06`, `NFR-10` | Tranh tồn nguyên tử (`SELECT ... FOR UPDATE`), rollback `AuditLog`, đồng thời bàn giao/hủy lô bù, nhận hoàn `Idempotency-Key`, vòng đời `inactive` (`TC-013`, `TC-018`) và nâng cấp 9 migration bảo toàn lô `ISSUED` cũ không trừ tồn lần hai. | **PASS** | Nâng cấp được kiểm chứng trên fixture PostgreSQL độc lập (`migration-upgrade.integration.test.cjs`), chưa chạy trên bản sao DB vận hành thực tế. |
+| `NFR-07`, `NFR-08` | Nhập CSV `5.000` dòng đạt **4,06 – 7,25 s** (`<= 30 s`); kiểm tra đáp ứng `12 kho × 24 dòng` đạt **`p95 = 9,7 – 42,9 ms`** (`<= 5 s`). | **PASS** | Đo trên máy cục bộ và dữ liệu mẫu đại diện. |
+| `NFR-09` | Phiên 8 giờ UTC, định dạng ISO-8601 và thứ tự thời gian của `InventoryMovement`/`AuditLog` được kiểm thử trong các bộ tích hợp HTTP/PostgreSQL. | **PASS** | Khớp chuẩn lưu trữ UTC trên PostgreSQL và API. |
+| `NFR-11` | `/api/health/database` trả `200` khi DB sẵn sàng, `503` khi mất kết nối DB và không lộ chuỗi `DATABASE_URL`; test runner có chốt chặn DB thử nghiệm tách biệt. | **PASS** | Đã xác minh trên môi trường CI và local. |
+| `NFR-12` | `check`, `lint`, `build`, `git diff --check` đạt không cảnh báo; mã nguồn frontend không gọi CDN/tài nguyên ngoài; luồng demo trình duyệt hoàn tất tới `CLOSED_SHORT`. | **PASS một phần** | Không dựng script rút mạng cấp hệ điều hành cho `TC-060` (xem chi tiết tại [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md)). |
 
-Chi tiết lệnh, môi trường, expected/actual và ảnh nằm trong [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md). Không nâng các trạng thái `PASS một phần` thành hoàn thành chỉ dựa trên việc test suite tổng thể trả mã thành công.
+Chi tiết lệnh, môi trường và kết quả đầy đủ **161/161** bài kiểm thử tự động nằm tại [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md).

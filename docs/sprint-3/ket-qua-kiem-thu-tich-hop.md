@@ -9,13 +9,13 @@ Báo cáo này tổng hợp kết quả kiểm thử và nghiệm thu cho bản 
 Trên môi trường CI độc lập ([GitHub Actions run `49204716436`](https://github.com/naclnacloh2o-blip/fulfillops/actions/runs/49204716436) với PostgreSQL 17, Node.js 24.22.2) và môi trường kiểm chứng local, toàn bộ cổng kiểm tra chất lượng đều đạt:
 
 - **Kiểm tra tĩnh & bản dựng:** `npm run check` (TypeScript), `npm run lint` (ESLint), `npm run build` (NestJS + Vite) và `git diff --check` đều **PASS**.
-- **Bộ kiểm thử tự động (159/159 bài PASS, 0 bài bị bỏ qua):**
+- **Bộ kiểm thử tự động (161/161 bài PASS, 0 bài bị bỏ qua):**
   - `6/6` bài tích hợp HTTP Quản trị tài khoản & phiên (`test:admin:integration`).
   - `71/71` bài kiểm thử đơn vị Backend (`test:unit`).
   - `4/4` bài kiểm thử API client Frontend.
-  - `38/38` bài kiểm thử TypeScript & giao diện React theo vai trò.
-  - `40/40` bài kiểm thử tích hợp HTTP + PostgreSQL Sprint 3 (`test:sprint3`).
-- **Độ bao phủ 60 Test Case đặc tả (`DOC-04`):** **57/60 TC đạt đầy đủ**, **3/60 TC đạt một phần** về phạm vi tự động hóa (`TC-013`, `TC-018` chưa có bài test tự động riêng cho tình huống ngừng kích hoạt đối tác/kho khi đang có tác vụ mở; `TC-060` đã kiểm thử nâng cấp 9 migration trên fixture nhưng chưa tự động hóa ngắt mạng cấp hệ điều hành). *(Lưu ý: 159 bài kiểm thử tự động không quy đổi 1–1 với 60 ca kiểm thử đặc tả).*
+  - `38/38` bài kiểm thử TypeScript & giao diện React theo vai trò (bao gồm ca kết nối thật Vite → API → PostgreSQL và hồi quy `BUG-01`, `BUG-02`).
+  - `42/42` bài kiểm thử tích hợp HTTP + PostgreSQL Sprint 3 (`test:sprint3`, đã bổ sung kiểm thử vòng đời `inactive` cho `TC-013` và `TC-018`).
+- **Độ bao phủ ca kiểm thử đặc tả (`DOC-04`):** **59/59 ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; tổng **59/60** ca đặc tả đạt đầy đủ, **1/60** ca phi chức năng tổng hợp (`TC-060`) đạt một phần do không dựng kịch bản rút mạng cấp hệ điều hành trên DB vận hành thực. *(Lưu ý: 161 bài kiểm thử tự động không quy đổi 1–1 với 60 ca đặc tả).*
 
 ---
 

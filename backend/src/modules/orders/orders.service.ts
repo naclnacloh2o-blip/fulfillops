@@ -9,7 +9,7 @@ import {
   releaseOrderFulfillmentForCancellation,
 } from "../fulfillment/fulfillment-order-hooks";
 import { computeTotalVndString, isUniqueConstraintError, snapshotOrderItem, writeAuditLog } from "./order-write";
-import { projectOrderDetail, projectOrderListItem } from "./orders.projection";
+import { canEditContact, projectOrderDetail, projectOrderListItem } from "./orders.projection";
 import {
   AvailabilityStatus,
   CsvImportSuccessResponse,
@@ -93,6 +93,16 @@ const ORDER_INCLUDE_SORTED_ITEMS = {
     orderBy: [{ productCodeSnapshot: "asc" as const }, { id: "asc" as const }],
   },
 };
+
+// QD-01: a draft or a refusal does not count as a successful handover.
+const ORDER_CONTACT_DETAIL = {
+  ...ORDER_INCLUDE_SORTED_ITEMS,
+  _count: {
+    select: {
+      allocations: { where: { shipments: { some: { handedOverAt: { not: null } } } } },
+    },
+  },
+} satisfies Prisma.OrderInclude;
 
 const ORDER_LIST_SELECT = {
   id: true,
@@ -476,7 +486,7 @@ export class OrdersService {
     }
     const order = await this.database.order.findUnique({
       where: { id },
-      include: ORDER_INCLUDE_SORTED_ITEMS,
+      include: ORDER_CONTACT_DETAIL,
     });
 
     if (!order) {
@@ -510,7 +520,7 @@ export class OrdersService {
         await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
         const existing = await tx.order.findUnique({
           where: { id },
-          include: ORDER_INCLUDE_SORTED_ITEMS,
+          include: ORDER_CONTACT_DETAIL,
         });
 
         if (!existing) {
@@ -545,7 +555,33 @@ export class OrdersService {
         }
 
         if (existing.status !== "DRAFT") {
-          throw apiError(409, "ORDER_FULFILLMENT_LOCKED", "Đơn đã xác nhận đang khóa chỉnh sửa.");
+          // handover() takes the same order lock before changing the shipment.
+          if (!canEditContact(existing)) {
+            throw apiError(409, "ORDER_FULFILLMENT_LOCKED", "Đơn đã bàn giao cho bên vận chuyển, không thể sửa thông tin nhận hàng.");
+          }
+          if (
+            input.order_code !== undefined ||
+            input.recipient_name !== undefined ||
+            input.expected_delivery_at !== undefined ||
+            input.items !== undefined
+          ) {
+            throw apiError(
+              409,
+              "ORDER_FULFILLMENT_LOCKED",
+              "Sau xác nhận chỉ có thể sửa điện thoại và địa chỉ giao.",
+            );
+          }
+          if (input.expected_version === undefined || input.recipient_phone === null) {
+            throw apiError(422, "VALIDATION_FAILED", "Cần phiên bản đơn hiện tại và không được xóa số điện thoại.");
+          }
+          if ((input.recipient_phone !== undefined && input.recipient_phone !== existing.recipientPhone) ||
+              (input.delivery_address !== undefined && input.delivery_address !== existing.deliveryAddress)) {
+            // A previously opened draft must be reloaded before handing it over.
+            await tx.carrierShipment.updateMany({
+              where: { allocation: { orderId: id }, status: "DRAFT" },
+              data: { version: { increment: 1 } },
+            });
+          }
         }
 
         if (
@@ -691,7 +727,7 @@ export class OrdersService {
             version: { increment: 1 },
             ...(actorId !== undefined ? { updatedById: actorId } : {}),
           },
-          include: ORDER_INCLUDE_SORTED_ITEMS,
+          include: ORDER_CONTACT_DETAIL,
         });
 
         await writeAuditLog(tx, {
@@ -802,7 +838,7 @@ export class OrdersService {
           confirmedById: actorId,
           updatedById: actorId,
         },
-        include: ORDER_INCLUDE_SORTED_ITEMS,
+        include: ORDER_CONTACT_DETAIL,
       });
 
       await writeAuditLog(tx, {

@@ -68,10 +68,10 @@ TV1–TV8 là người ôn từng phần. Trong phần mềm, **quản trị vi�
 ### TV4 · Hoàng Bình Ngọc Quý · Tiếp nhận đơn và kiểm tra kho (UC-11–15)
 
 1. **Bạn cần nhớ** — Kiểm tra chỉ cho biết kho nào đủ lúc xem, xác nhận mới giữ hàng.
-2. **Trước và sau** — Vẫn tạo đơn thủ công hoặc nhập CSV. Nay CSV nhận thêm số điện thoại và vẫn đọc mẫu 5 cột cũ. Đơn nháp sửa được, xác nhận xong thì khóa. Đề xuất cho sửa điện thoại và địa chỉ đến vận đơn đầu tiên vẫn chờ quyết định (QD-01).
+2. **Trước và sau** — Vẫn tạo đơn thủ công hoặc nhập CSV. Nay CSV nhận thêm số điện thoại và vẫn đọc mẫu 5 cột cũ. Khi xác nhận, TV4 chuyển mã kho sang bước giữ hàng của TV6. Sản phẩm, số lượng và giá được chốt ngay lúc đó.
 3. **Đọc theo thứ tự** — [UC-11–15](docs/sprint-3/02-functional-specification.md#uc-11--tạo-đơn-hàng-thủ-công) để xem lúc được sửa → [`getOrderAvailability` và `confirmOrder`](backend/src/modules/orders/orders.service.ts) để phân biệt xem và giữ → [TC-031](backend/test/sprint3-orders.integration.test.cjs) để xem kho nào được chọn.
 4. **Thử trên màn hình** — Sau khi TV3 chuẩn bị tồn, điều phối viên tạo nháp 10 áo, bấm **Kiểm tra khả năng đáp ứng**. Kho đủ hàng nhưng vẫn giữ 0 áo.
-5. **Nếu thầy cô hỏi** — “Vì sao vừa thấy đủ mà xác nhận lại thất bại?” Đơn khác có thể đã giữ trước. Khi bấm **Xác nhận và giữ hàng**, mã kho được chuyển sang bước TV6 để kiểm tra lại và giữ trọn đơn.
+5. **Nếu thầy cô hỏi** — “Đã xác nhận thì còn sửa được gì?” Chỉ điều phối viên được sửa số điện thoại và địa chỉ trước lần bàn giao thành công đầu tiên. Nếu đã lập vận đơn nháp hoặc bên vận chuyển từ chối nhận, vẫn sửa được. Đổi thông tin xong phải tải lại vận đơn trước khi bàn giao.
 
 <a id="tv5"></a>
 

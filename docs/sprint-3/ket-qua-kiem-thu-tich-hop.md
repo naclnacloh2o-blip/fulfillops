@@ -2,6 +2,20 @@
 
 Ngày chạy 12/12/2026 (giờ Việt Nam). Nhánh triển khai `sprint-3`. Mốc bắt đầu `762c6cc`, đối chiếu `main` tại `63879ba` và commit của tag `sprint-2` tại `535777a`. Các commit ban đầu giữ nguyên tác giả. Các chỉnh sửa SRS và hồ sơ song song nằm ngoài các commit kỹ thuật.
 
+## Tích hợp PR #6 ngày 14/12/2026
+
+Bản ghép `810a6a8` và [PR #6 của Nguyễn Duy Anh](https://github.com/naclnacloh2o-blip/fulfillops/pull/6) (`57bc007`) áp dụng QD-01 đến lần bàn giao thành công đầu tiên. [TC-035](../../backend/test/sprint3-orders.integration.test.cjs) kiểm tra cả lúc hủy vận đơn nháp và lúc tạo nháp đồng thời với sửa địa chỉ. Hai thao tác này đều cho phép cập nhật liên hệ. Nếu đã bàn giao, hệ thống khóa sửa.
+
+Trên Node.js 26 và PostgreSQL 16 riêng, kiểm kiểu, lint và build đạt. Kiểm thử quản trị đạt 6/6 trước khi chạy `npm run test:release` với 70/70 bài đơn vị máy chủ, 4/4 bài API phía giao diện, 36/36 bài giao diện và 39/39 bài tích hợp. Tổng 155/155 bài tự động trên máy, không bỏ qua bài nào.
+
+## QD-01 và TC-035 ngày 13/12/2026
+
+Trên bản làm việc từ `810a6a8`, Node.js 26 và PostgreSQL 16 riêng, `npm run test:release` đạt 70/70 bài đơn vị máy chủ, 4/4 bài API phía giao diện, 36/36 bài TypeScript và giao diện, 38/38 bài tích hợp. Không bỏ qua bài nào. Lượt chạy gồm cả hai tệp kiểm thử bổ sung về danh mục và nhiệm vụ kho chưa được Git theo dõi. Tổng 148 bài tự động không tương đương 60 ca đặc tả.
+
+- [Đơn hàng](../../backend/test/sprint3-orders.integration.test.cjs) cho phép đổi địa chỉ trước khi lập vận đơn, giữ nguyên điện thoại, hàng và số dư kho.
+- [TC-035 với PostgreSQL](../../backend/test/sprint3-handover-legacy.integration.test.cjs) xác nhận điều phối viên sửa được khi vận đơn còn nháp và sau khi đối tác từ chối. Hệ thống lưu lịch sử, chặn nhân viên kho, trường ngoài phạm vi, số điện thoại bị xóa và sửa sau bàn giao. Hai yêu cầu cùng phiên bản chỉ một yêu cầu thành công. Nếu liên hệ thay đổi, người bàn giao phải tải lại vận đơn.
+- [Giao diện đơn](../../frontend/test/order-workflow-ui.test.tsx) và [chi tiết vận đơn](../../frontend/test/carrier-handover-ui.test.tsx) kiểm tra trường được sửa, thời điểm ẩn nút và địa chỉ, điện thoại hiển thị. Sau khi khóa thêm nút gợi ý mã và yêu cầu giữ số điện thoại đã có, chạy lại hai tệp đạt 5/5. Kiểm kiểu, lint và build đạt. Các bài giao diện QD-01 dùng dữ liệu mô phỏng.
+
 ## Thay đổi cần đồng bộ vào hồ sơ
 
 | Chủ trì | BP / BO, BR | UC, AC và ca kiểm thử | Hợp đồng và minh chứng đề nghị cập nhật |
@@ -16,7 +30,7 @@ Ngày chạy 12/12/2026 (giờ Việt Nam). Nhánh triển khai `sprint-3`. Mố
 
 ## Kiểm tra bổ sung ngày 13/12/2026
 
-Bản làm việc trên nền `22c02f8`, chưa commit. Dùng Node.js 26, PostgreSQL 16 riêng và Chrome trên macOS. Đọc [quy tắc hiện hành](README.md#quy-tắc-xử-lý-đơn-hàng) trước khi đối chiếu với kết quả ngày 12/12. Chỉ còn **QD-01** chờ quyết định. Bản đang chạy khóa sửa điện thoại và địa chỉ lúc xác nhận đơn.
+Bản làm việc trên nền `22c02f8`, chưa commit. Dùng Node.js 26, PostgreSQL 16 riêng và Chrome trên macOS. Tại lượt chạy này, **QD-01 vẫn chờ quyết định** và bản chạy khóa sửa điện thoại, địa chỉ lúc xác nhận đơn. Quy tắc hiện hành sau đó đã chốt mốc khóa tại lần bàn giao thành công đầu tiên; kết quả trong mục này không phải bằng chứng đạt cho hợp đồng QD-01 mới.
 
 | Tình huống | Kết quả quan sát trên bản làm việc | Bằng chứng |
 | --- | --- | --- |
@@ -36,14 +50,6 @@ Bản làm việc chưa commit trên nền `22c02f8`, Node 26, PostgreSQL 16 tá
 - [Ca giao diện nhận hoàn](../../frontend/test/reconciliation-ui.test.tsx) mô phỏng mất phản hồi sau khi lưu. Gửi lại ngay trong phiếu đang mở dùng cùng mã yêu cầu, đợt nhận tiếp theo dùng mã mới. Ca khai báo mất phân biệt hai vận đơn cùng sản phẩm.
 - [Ca giao diện vận đơn](../../frontend/test/carrier-handover-ui.test.tsx) dùng dữ liệu mô phỏng để kiểm tra nhãn lô, yêu cầu trang 2 và tìm theo sản phẩm.
 - [Chrome](../../scripts/test-sprint3-integration-browser.py) chạy đơn `s3-browser-7556bb593b`, tìm lô theo mã đơn, bàn giao, giao một phần, nhận lại 1 hàng hỏng, đóng thiếu và đọc lại lý do “Vỡ bao bì”. [TC-054](../../backend/test/reconciliation.test.cjs) kiểm riêng đơn 10 áo giao 7, hoàn 2 tốt và 1 hỏng, tổng thực nhận 3.
-
-## Lượt nghiệm thu hồ sơ cuối ngày 13/12/2026
-
-Bản làm việc hiện tại được chạy lại theo cấu hình CI trên PostgreSQL tạm thời tách biệt. `npm run check`, `npm run lint`, `npm run build` và `git diff --check` đạt. `npm run test:release` đạt **70/70 backend unit**, **4/4 frontend API client**, **34/34 TypeScript/React** và **27/27 Sprint 3 HTTP/DB**, không bỏ qua ca nào. Lượt React thực đã đi qua Vite → NestJS → PostgreSQL với ba vai trò.
-
-CSV 5.000 dòng hoàn tất trong **6,608 giây** so với ngưỡng 30 giây. Đánh giá khả năng đáp ứng trên 12 kho × 24 dòng hàng có p95 **112,6 ms** so với ngưỡng 5 giây. Bộ Admin chạy riêng trên database mới đã migrate và seed đạt **6/6**. Chrome cuối chạy đơn `s3-browser-9997dc4969`, giao 1/2, nhận lại 1 hàng hỏng và đóng `CLOSED_SHORT`. Ảnh được đưa vào `Ho_so_nop_Nhom_14/03_Thiet_ke_va_UML/UI/`.
-
-Đối chiếu chi tiết 60 TC và giới hạn bằng chứng nằm tại [`Ho_so_nop_Nhom_14/04_Kiem_thu/02-ket-qua-thuc-thi-60-tc.md`](../../Ho_so_nop_Nhom_14/04_Kiem_thu/02-ket-qua-thuc-thi-60-tc.md). Kết luận theo TC là 39 PASS và 21 PASS một phần. Không có TC FAIL, chưa chạy hoặc bị chặn trong lượt cuối. Các con số bài tự động không được dùng để quy đổi thành số TC.
 
 ## Chạy lại
 
@@ -73,7 +79,7 @@ npm run test:sprint3
 
 - Đề nghị TV1 review ranh giới giao dịch, khóa đồng thời, quyền, bảo toàn dữ liệu và phạm vi chuyển đổi. TV2 review UI. TV3 review danh mục và tồn. TV4/TV6 review xác nhận và phân bổ. TV7/TV8 review nhiệm vụ, sổ kho và bàn giao. TV5/TV7/TV6 review Simulator, hàng hoàn và đối soát.
 - Triển khai theo lịch sử migration hiện có, gồm hai migration Sprint 3 về tài khoản và đối soát. Trước khi chuyển DB đang hoạt động, kiểm kê chuyến còn mở, lô `HELD` và `ISSUED`, vận đơn `DRAFT` và `HANDED_OVER` dở dang. Đường đọc lịch sử chuyến vẫn dành cho điều phối viên. Đối chiếu `InventoryMovement` trước khi đưa lô `ISSUED` cũ qua bàn giao.
-- Dùng bảng truy vết phía trên khi cập nhật DOC-01/02/04/05/06, ghi riêng bằng chứng theo mốc và giữ QD-01 ở trạng thái chờ.
+- Dùng bảng truy vết phía trên khi cập nhật DOC-01/02/04/05/06 và ghi riêng bằng chứng theo mốc. Xem kết quả chạy lại TC-035 ở đầu báo cáo.
 
 ## Kết quả thực chạy
 
@@ -89,7 +95,7 @@ Mã được kiểm `4a3e2c442a743d11acd10be25dae8324badc6299`. Các commit ghi 
 | `npm run test:sprint3` | Các kịch bản HTTP và DB mục tiêu, xem các dòng bên dưới | 22/22 ca đạt trên PostgreSQL 16.14, cổng API 5313 của lượt chạy cuối. | PASS |
 | `npm run test:admin:integration --workspace=@fulfillops/backend` | TC-001/003/006/008–011 | 6/6 trên DB mới. Tạo Admin lần đầu an toàn khi chạy lại, phiên tách theo thiết bị, staff ẩn giá, thu hồi phiên khi đổi quyền và chuyển nhiệm vụ trước đổi vai trò. | PASS |
 | `node --test --test-name-pattern='readiness reflects' backend/test/release-acceptance.integration.test.cjs` | NFR-11 | API sức khỏe trả 200 khi DB kết nối được và 503 khi cấu hình tới cổng DB không mở. Phản hồi và log không lộ chuỗi kết nối. | PASS |
-| `test/sprint3-orders.integration.test.cjs` | TC-005–007, TC-025/026/029–038, NFR-03–06 | Đơn thiếu một kho giữ `DRAFT`, tranh tồn chỉ một đơn thắng, lỗi audit rollback, và lô/vận đơn cũ bị hủy đồng bộ khi phân bổ lại. API chỉ trả tác vụ và dữ liệu đơn cần thiết cho người được giao. | PASS trên nhánh đã thử. TC-035 còn phần mốc khóa điện thoại/địa chỉ chờ TV1. |
+| `test/sprint3-orders.integration.test.cjs` | TC-005–007, TC-025/026/029–038, NFR-03–06 | Đơn thiếu một kho giữ `DRAFT`, tranh tồn chỉ một đơn thắng, lỗi audit rollback, và lô/vận đơn cũ bị hủy đồng bộ khi phân bổ lại. API chỉ trả tác vụ và dữ liệu đơn cần thiết cho người được giao. | PASS trên nhánh đã thử cho hợp đồng tại thời điểm chạy. TC-035 cần chạy lại sau khi QD-01 chốt mốc khóa tại lần bàn giao thành công đầu tiên. |
 | `test/sprint3-handover*.integration.test.cjs` | TC-044/045/047–050, TC-060 | READY giữ số dư, giao song song chỉ ghi một `DEDUCT`, đua hủy chỉ phát sinh một trong `DEDUCT` hoặc `RELEASE`. Audit lỗi trả lô về READY và vận đơn nháp. Lô `ISSUED` có `DEDUCT` từ trước vẫn giữ nguyên số dư và số dòng sổ khi bàn giao. | PASS |
 | `test/reconciliation.integration.test.cjs` | TC-051/053–059 | Chặn sai vai trò và ghi kết quả trùng. Chỉ kho gốc nhận hoàn. Nhận nhiều đợt tốt/hỏng có lý do, phát lại cùng khóa giữ cùng mã phiếu, hai yêu cầu vượt số hoàn chỉ một yêu cầu thắng. Trần giao bổ sung đúng từng dòng và đóng thiếu bị chặn khi còn việc hoặc hàng ngoài kho. | PASS trên nhánh đã thử. Lượt này chưa thử mất hàng. Xem lượt 13/12 ở trên. |
 | `test/sprint3-csv-http.integration.test.cjs`, phép đo trong `test/sprint3-orders.integration.test.cjs` | TC-027/028/060, NFR-07/08 | Nhập CSV 5.000 dòng trong 7,252 giây so với ngưỡng 30 giây. Đánh giá đáp ứng p95 42,9 ms trên 30 yêu cầu HTTP, dữ liệu thử 12 kho × 24 mặt hàng, ngưỡng 5 giây. | PASS trên dữ liệu mẫu |

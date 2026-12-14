@@ -31,6 +31,8 @@ const SHIPMENT_INCLUDE = {
         select: {
           id: true,
           orderCode: true,
+          recipientPhone: true,
+          deliveryAddress: true,
           expectedDeliveryAt: true,
         },
       },
@@ -635,6 +637,8 @@ export class CarrierShipmentService {
     });
     return {
       ...shipmentView(shipment),
+      recipient_phone: shipment.allocation.order.recipientPhone,
+      delivery_address: shipment.allocation.order.deliveryAddress,
       audit: audit.map((row) => ({
         action: row.action,
         actor_id: row.actorId,

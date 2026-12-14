@@ -19,11 +19,11 @@ Sprint 3 đặt mục tiêu xác nhận và giữ đủ hàng tại một kho, b
 
 ## Quy tắc xử lý đơn hàng
 
-Cập nhật ngày 13/12/2026. QD-02 đến QD-05 áp dụng cho bản làm việc tại máy. QD-01 còn chờ quyết định. Xem [kết quả theo phiên bản](ket-qua-kiem-thu-tich-hop.md).
+Cập nhật ngày 13/12/2026. QD-01 đến QD-05 đã được chốt cho đặc tả hiện hành. Kết quả triển khai và kiểm thử phải được ghi theo đúng phiên bản tại [báo cáo kiểm thử](ket-qua-kiem-thu-tich-hop.md).
 
 | Mã | Tình huống | Cách xử lý và tiêu chí nghiệm thu |
 | --- | --- | --- |
-| QD-01 · UC-14 | Khách đổi số điện thoại hoặc địa chỉ | Bản hiện hành khóa sửa khi xác nhận đơn. Đề xuất mở sửa đến lúc lập vận đơn đầu tiên vẫn chờ TV1 quyết định. |
+| QD-01 · UC-14 | Khách đổi số điện thoại hoặc địa chỉ | Sau xác nhận, điều phối viên chỉ được sửa số điện thoại và địa chỉ đến trước lần bàn giao thành công đầu tiên. Vận đơn nháp hoặc lần đối tác từ chối nhận chưa khóa quyền sửa. Sản phẩm, số lượng và đơn giá luôn bị khóa. |
 | QD-02 · UC-15 | Nhiều kho đủ hàng | Điều phối viên tự chọn một kho đang hoạt động đủ toàn bộ đơn. Không tính khoảng cách. Nếu không có kho đủ hàng, đơn vẫn là bản nháp. |
 | QD-03 · UC-16 | Khách không nhận bù nữa | Điều phối viên nhập lý do và hủy riêng lô giao bù chưa bàn giao. Hủy cả nhiệm vụ và vận đơn nháp của lô, giải phóng đúng số hàng đã giữ một lần. Số đã giao và tồn thực tế giữ nguyên. |
 | QD-04 · UC-24 | Khách muốn nhận bù | Giữ quy tắc dùng kho gốc cho Sprint 3. Chờ kho nhận đủ phần hàng chưa giao của lần trước rồi mới giữ hàng giao bù. Không giao vượt lượng còn thiếu sau khi trừ phần đang xử lý. |

@@ -51,6 +51,7 @@ export interface CoordinatorOrderItemResponse {
 }
 
 export interface CoordinatorOrderResponse {
+  can_edit_contact: boolean;
   id: string;
   order_code: string;
   recipient_name: string;
@@ -77,7 +78,7 @@ export interface CoordinatorOrderResponse {
 
 export type CoordinatorOrderListItemResponse = Omit<
   CoordinatorOrderResponse,
-  "items"
+  "items" | "can_edit_contact"
 >;
 
 export interface MinimalOrderItemResponse {
@@ -179,6 +180,8 @@ export interface OrderItemRecord {
 }
 
 export interface OrderRecord {
+  closedShortAt?: Date | null;
+  _count?: { allocations: number };
   id: string;
   orderCode: string;
   recipientName: string;

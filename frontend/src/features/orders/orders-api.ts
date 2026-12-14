@@ -65,6 +65,7 @@ export interface CoordinatorOrderDetail {
   confirmed_by?: string | null;
   cancelled_by?: string | null;
   cancel_reason?: string | null;
+  can_edit_contact?: boolean;
   item_type_count: number;
   order_total_vnd: string;
   items: CoordinatorOrderItem[];
@@ -283,6 +284,8 @@ export const ordersApi = {
       order_code?: string;
       recipient_name?: string;
       delivery_address?: string;
+      recipient_phone?: string | null;
+      expected_delivery_at?: string | null;
       items?: { product_id: string; quantity: number; unit_price_vnd?: string }[];
       expected_version?: number;
     },

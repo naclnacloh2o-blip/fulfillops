@@ -193,7 +193,7 @@ Mỗi AC được liệt kê đúng một lần trong bảng dưới. `PASS mộ
 | `PBI-04` · `UC-12` | `AC-12.1`, `AC-12.2` | `csv-import.parser`, `csv-order-import` | `TC-027`, `TC-028` PASS. |
 | `PBI-04` · `UC-13` | `AC-13.1`, `AC-13.2` | `modules/orders`, reconciliation projection | `TC-006`, `TC-007`, `TC-029` PASS cho nhánh đã chạy. |
 | `PBI-05` · `UC-14` | `AC-14.1`, `AC-14.2`, `AC-14.4`, `AC-14.5` | `modules/orders`, fulfillment hooks | `TC-030`, `TC-033`, `TC-034`, `TC-038` PASS. |
-| `PBI-05` · `UC-14` | `AC-14.3` | `modules/orders` | `TC-035` PASS một phần; `QD-01` chờ TV1. |
+| `PBI-05` · `UC-14` | `AC-14.3` | `modules/orders`, `modules/transport` | [TC-035 đạt ngày 13/12 trên bản làm việc](ket-qua-kiem-thu-tich-hop.md). Khóa liên hệ từ lần bàn giao thành công đầu tiên. |
 | `PBI-05` · `UC-15` | `AC-15.1` | order availability | `TC-031` PASS cho đủ/thiếu từng kho. |
 | `PBI-05` · `UC-15` | `AC-15.2`, `AC-15.3` | order availability | `TC-031` PASS ngày 13/12, chọn kho thứ hai trong hai kho đủ hàng; `TC-032` PASS. |
 | `PBI-05` · `UC-16` | `AC-16.1..16.3` | `reserve-order-allocation`, fulfillment | `TC-033`, `TC-034` PASS; `TC-036` PASS một phần cho phân bổ lại. |

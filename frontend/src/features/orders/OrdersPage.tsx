@@ -95,6 +95,15 @@ export function OrdersPage({
     CatalogProductOption[]
   >([]);
   const [catalogError, setCatalogError] = useState("");
+  const confirmedContactEdit =
+    formMode === "edit" &&
+    selectedOrder !== null &&
+    isCoordinatorOrder(selectedOrder, role) &&
+    selectedOrder.status === "CONFIRMED";
+  const contactEditChanged =
+    confirmedContactEdit &&
+    (formAddress !== selectedOrder.delivery_address ||
+      (formPhone.trim() || null) !== selectedOrder.recipient_phone);
 
   const fetchOrders = useCallback(async () => {
     setLoadingList(true);
@@ -312,12 +321,28 @@ export function OrdersPage({
         setActionNotice("Đã tạo đơn hàng nháp (DRAFT) thành công.");
         await fetchOrders();
       } else if (formMode === "edit" && selectedOrder) {
+        const contactOnly =
+          isCoordinatorOrder(selectedOrder, role) &&
+          selectedOrder.status === "CONFIRMED";
         const updated = await ordersApi.updateOrder(selectedOrder.id, {
-          order_code: formOrderCode,
-          recipient_name: formRecipient,
-          delivery_address: formAddress,
-          ...deliveryMetadata,
-          items: parsedItems,
+          ...(contactOnly
+            ? {
+                ...(formAddress !== selectedOrder.delivery_address
+                  ? { delivery_address: formAddress }
+                  : {}),
+                ...(deliveryMetadata.recipient_phone !==
+                selectedOrder.recipient_phone
+                  ? { recipient_phone: deliveryMetadata.recipient_phone }
+                  : {}),
+              }
+            : {
+                delivery_address: formAddress,
+                recipient_phone: deliveryMetadata.recipient_phone,
+                order_code: formOrderCode,
+                recipient_name: formRecipient,
+                expected_delivery_at: deliveryMetadata.expected_delivery_at,
+                items: parsedItems,
+              }),
           ...(isCoordinatorOrder(selectedOrder, role) && selectedOrder.version !== undefined
             ? { expected_version: selectedOrder.version }
             : {}),
@@ -327,7 +352,9 @@ export function OrdersPage({
         setAvailability(null);
         setFormMode("closed");
         setActionNotice(
-          "Đã lưu thay đổi đơn hàng. Kết quả kiểm tra khả năng đáp ứng cũ đã được xóa để tính lại.",
+          contactOnly
+            ? "Đã cập nhật địa chỉ và điện thoại trước khi bàn giao cho bên vận chuyển."
+            : "Đã lưu thay đổi đơn hàng. Kết quả kiểm tra khả năng đáp ứng cũ đã được xóa để tính lại.",
         );
         await fetchOrders();
       }
@@ -416,7 +443,7 @@ export function OrdersPage({
             <h2 style={{ margin: 0, fontSize: "20px" }}>
               {formMode === "create"
                 ? "Tạo đơn hàng nháp mới (DRAFT)"
-                : `Chỉnh sửa đơn hàng ${selectedOrder?.order_code ?? ""}`}
+                : `${confirmedContactEdit ? "Sửa liên hệ giao hàng" : "Chỉnh sửa đơn hàng"} ${selectedOrder?.order_code ?? ""}`}
             </h2>
             <button
               type="button"
@@ -431,6 +458,13 @@ export function OrdersPage({
             <div className="form-error" role="alert">
               {formError}
             </div>
+          )}
+
+          {confirmedContactEdit && (
+            <p role="status">
+              Đơn đã xác nhận. Chỉ được sửa địa chỉ và điện thoại trước khi bàn
+              giao thành công cho bên vận chuyển.
+            </p>
           )}
 
           <form onSubmit={(e) => void handleSubmitOrderForm(e)}>
@@ -462,6 +496,7 @@ export function OrdersPage({
                     placeholder="Ví dụ: dh-20261102-001"
                     required
                     maxLength={50}
+                    disabled={confirmedContactEdit}
                     style={{
                       flex: 1,
                       height: "40px",
@@ -473,6 +508,7 @@ export function OrdersPage({
                   <button
                     type="button"
                     className="logout-button"
+                    disabled={confirmedContactEdit}
                     onClick={() => void handleSuggestCode()}
                   >
                     Gợi ý mã
@@ -499,6 +535,7 @@ export function OrdersPage({
                   placeholder="Nhập tên người nhận"
                   required
                   maxLength={200}
+                  disabled={confirmedContactEdit}
                   style={{
                     width: "100%",
                     height: "40px",
@@ -540,15 +577,25 @@ export function OrdersPage({
             </div>
             <label>
               Điện thoại người nhận
-              <input type="tel" required={formMode === "create"} maxLength={25} value={formPhone} onChange={(event) => setFormPhone(event.target.value)} />
+              <input type="tel" required={formMode === "create" || (confirmedContactEdit && !!selectedOrder.recipient_phone)} maxLength={25} value={formPhone} onChange={(event) => setFormPhone(event.target.value)} />
             </label>
-            <label>
-              Hẹn giao (giờ Việt Nam)
-              <input type="datetime-local" step="0.001" value={formDeliveryTime} onChange={(event) => setFormDeliveryTime(event.target.value)} />
-            </label>
+            {!confirmedContactEdit && (
+              <label>
+                Hẹn giao (giờ Việt Nam)
+                <input
+                  type="datetime-local"
+                  step="0.001"
+                  value={formDeliveryTime}
+                  onChange={(event) =>
+                    setFormDeliveryTime(event.target.value)
+                  }
+                />
+              </label>
+            )}
 
 
-            <div style={{ marginBottom: "14px" }}>
+            {!confirmedContactEdit && (
+              <div style={{ marginBottom: "14px" }}>
               <div
                 style={{
                   display: "flex",
@@ -682,12 +729,13 @@ export function OrdersPage({
                   </button>
                 </div>
               ))}
-            </div>
+              </div>
+            )}
 
             <button
               type="submit"
               className="primary-button"
-              disabled={formBusy}
+              disabled={formBusy || (confirmedContactEdit && !contactEditChanged)}
               style={{ maxWidth: "260px", marginTop: "10px" }}
             >
               {formBusy
@@ -980,15 +1028,20 @@ export function OrdersPage({
 
               {isCoordinator && selectedOrder.status !== "CANCELLED" && (
                 <>
-                  {selectedOrder.status === "DRAFT" && (
-                  <button
-                    type="button"
-                    className="logout-button"
-                    disabled={actionBusy}
-                    onClick={() => openEditForm(selectedOrder)}
-                  >
-                    ✎ Sửa đơn
-                  </button>
+                  {(selectedOrder.status === "DRAFT" ||
+                    (selectedOrder.status === "CONFIRMED" &&
+                      isCoordinatorOrder(selectedOrder, role) &&
+                      selectedOrder.can_edit_contact === true)) && (
+                    <button
+                      type="button"
+                      className="logout-button"
+                      disabled={actionBusy}
+                      onClick={() => openEditForm(selectedOrder)}
+                    >
+                      {selectedOrder.status === "DRAFT"
+                        ? "✎ Sửa đơn"
+                        : "✎ Sửa địa chỉ / điện thoại"}
+                    </button>
                   )}
                   <button
                     type="button"

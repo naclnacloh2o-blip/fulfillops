@@ -72,6 +72,8 @@ function makeShipment(status: "DRAFT" | "HANDED_OVER" = "DRAFT", version = 1) {
   return {
     id: "00000000-0000-4000-8000-000000000060",
     tracking_code: "DEMO-20261209-ABCDEF123456",
+    delivery_address: "Địa chỉ giao đã cập nhật",
+    recipient_phone: "0912345678",
     allocation_id: allocation.id,
     order_id: allocation.order_id,
     order_code: "DH-033",
@@ -179,6 +181,7 @@ test("TV8 coordinator creates DRAFT shipment, records carrier refusal, and confi
     screen.getByText(/Đã tạo vận đơn nháp DEMO-20261209-ABCDEF123456/),
   );
   assert.ok(createIdempotencyHeader && createIdempotencyHeader.length >= 8);
+  await screen.findByText(/Địa chỉ giao đã cập nhật.*0912345678/);
 
   // The carrier declines a complete lot and the draft can be handed over later.
   fireEvent.change(screen.getByLabelText("Số lượng thực nhận SKU-01"), {

@@ -13,6 +13,10 @@ import {
   RoleForProjection,
 } from "./orders.types";
 
+export function canEditContact(order: Pick<OrderRecord, "status" | "closedShortAt" | "_count">) {
+  return order.status === "CONFIRMED" && !order.closedShortAt && order._count?.allocations === 0;
+}
+
 export function formatWeightKg(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   if (
@@ -85,6 +89,7 @@ function toCoordinatorOrder(order: OrderRecord): CoordinatorOrderResponse {
 
   return {
     id: order.id,
+    can_edit_contact: canEditContact(order),
     order_code: order.orderCode,
     recipient_name: order.recipientName,
     delivery_address: order.deliveryAddress,

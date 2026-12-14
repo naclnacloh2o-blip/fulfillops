@@ -1270,6 +1270,15 @@ export class TransportService {
         "RESOURCE_SCHEDULE_CONFLICT",
         "Tài xế hoặc phương tiện trùng lịch.",
       );
+    const allocationOrders = await tx.allocation.findMany({
+      where: { id: { in: allocationIds } },
+      select: { orderId: true },
+    });
+    if (allocationOrders.length !== allocationIds.length)
+      throw apiError(404, "ALLOCATION_NOT_FOUND", "Không tìm thấy Allocation.");
+    // Match Order -> Allocation lock order used by fulfillment and cancellation.
+    for (const orderId of [...new Set(allocationOrders.map((row) => row.orderId))].sort())
+      await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${orderId}::uuid FOR UPDATE`;
     for (const allocationId of [...allocationIds].sort())
       await tx.$queryRaw`SELECT id FROM "allocations" WHERE id = ${allocationId}::uuid FOR UPDATE`;
     const allocations = await tx.allocation.findMany({

@@ -13,7 +13,7 @@
 
 | Quyết định | Use Case | Tình huống | AC chịu ảnh hưởng | Trạng thái áp dụng |
 | :--- | :--- | :--- | :--- | :--- |
-| `QD-01` | `UC-14` | Mốc khóa sửa số điện thoại và địa chỉ sau xác nhận. | `AC-14.3` | Chờ TV1 duyệt phương án khóa từ khi tạo vận đơn đầu tiên. |
+| `QD-01` | `UC-14` | Mốc khóa sửa số điện thoại và địa chỉ sau xác nhận. | `AC-14.3` | Đã chốt: khóa từ lần bàn giao thành công đầu tiên; vận đơn nháp hoặc lần đối tác từ chối nhận chưa khóa. |
 | `QD-02` | `UC-15` | Cách chọn kho khi nhiều kho đủ hàng. | `AC-15.2`, `AC-15.3` | Đã chốt: điều phối viên tự chọn, không tính khoảng cách. |
 | `QD-03` | `UC-16` | Cách hủy lô bổ sung chưa bàn giao khi khách dừng nhận. | `AC-16.4`, `AC-24.2` | Đã chốt: hủy riêng lô, nhả tồn giữ đúng một lần. |
 | `QD-04` | `UC-24` | Nguồn kho của lô bổ sung và quan hệ với phiếu nhận hoàn. | `AC-24.2`, `AC-24.3` | Đã chốt: dùng kho gốc sau khi nhận đủ phần chưa giao của lần trước. |
@@ -433,7 +433,7 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **Luồng chính:**
   1. **Cập nhật trước xác nhận (`DRAFT`):** `COORDINATOR` chỉnh sửa thông tin người nhận, số điện thoại, địa chỉ, hạn giao dự kiến, danh sách sản phẩm (`active`), số lượng và đơn giá; hệ thống tính lại tổng tiền, cập nhật snapshot và ghi `AuditLog` (chưa giữ tồn).
   2. **Xác nhận đơn hàng (`DRAFT → CONFIRMED`):** `COORDINATOR` kiểm tra phương án một kho đáp ứng đủ 100% đơn (từ danh sách tại `UC-15`) và quyết định xác nhận. Hệ thống thực hiện **trong cùng một giao dịch nguyên tử với `UC-16`**: kiểm tra lại tồn khả dụng tại kho được chọn, chuyển đơn sang `CONFIRMED`, khóa cứng snapshot dòng hàng, tạo `Allocation`, giữ đủ tồn (`reserved_quantity` tăng, ghi `RESERVE`), tạo `WarehouseTask` và ghi `AuditLog`.
-  3. **Cập nhật sau xác nhận (`CONFIRMED`).** Bản hiện hành khóa sửa đơn. Đề xuất QD-01 chỉ mở sửa điện thoại và địa chỉ trước khi lập vận đơn đầu tiên, có ghi nhật ký. Đề xuất này chưa được duyệt.
+  3. **Cập nhật sau xác nhận (`CONFIRMED`).** `COORDINATOR` chỉ được sửa số điện thoại và địa chỉ nhận hàng đến trước lần bàn giao thành công đầu tiên của đơn. Hệ thống yêu cầu `expected_version`, giữ nguyên snapshot dòng hàng và giá trị đơn, tăng phiên bản, ghi `AuditLog`, đồng thời cho phép sửa khi mới có vận đơn nháp hoặc khi đối tác đã từ chối nhận. Vận đơn nháp liên quan tăng phiên bản để buộc điều phối viên tải lại dữ liệu mới trước khi bàn giao.
   4. **Hủy đơn hàng (`→ CANCELLED`):** Khi chưa có bất kỳ lô hàng nào của đơn được bàn giao thành công (`HANDED_OVER`), `COORDINATOR` nhập lý do hủy đơn; hệ thống thực hiện đồng bộ việc chuyển đơn sang `CANCELLED`, hủy toàn bộ nhiệm vụ kho, phân bổ và vận đơn chưa bàn giao liên quan, giải phóng lượng tồn đang giữ (`reserved_quantity` giảm, ghi `RELEASE`, **không cộng thêm `quantity` thực tế**) và ghi `AuditLog`.
 - **Luồng thay thế và ngoại lệ:**
   - *Kho được chọn không đáp ứng đủ 100% hoặc xảy ra lỗi khi xác nhận:* Toàn bộ thao tác hủy bỏ, đơn hàng giữ nguyên trạng thái `DRAFT`, không tồn tại đơn `CONFIRMED` chưa giữ đủ tồn.
@@ -444,7 +444,7 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **AC liên quan:**
   - `AC-14.1`: Khi đơn ở trạng thái `DRAFT`, `COORDINATOR` sửa được thông tin đơn, sản phẩm, số lượng và đơn giá mà chưa làm phát sinh giữ tồn kho.
   - `AC-14.2`: Khi xác nhận đơn hàng, hệ thống bắt buộc kiểm tra và thực hiện đồng thời cùng `UC-16` việc chuyển đơn sang `CONFIRMED`, giữ đủ 100% tồn tại một kho, tạo `Allocation`, tạo `WarehouseTask`, ghi `RESERVE` và `AuditLog`; nếu bất kỳ bước nào lỗi thì hủy bỏ toàn bộ về `DRAFT`.
-  - `AC-14.3`: Khóa sản phẩm, số lượng và đơn giá khi xác nhận. Bản hiện hành cũng khóa điện thoại và địa chỉ. Chỉ kiểm tra việc mở sửa hai trường liên hệ trước vận đơn đầu tiên nếu TV1 duyệt QD-01.
+  - `AC-14.3`: Khóa tên người nhận, hạn giao, sản phẩm, số lượng và đơn giá khi xác nhận. Chỉ `COORDINATOR` được sửa số điện thoại và địa chỉ không rỗng trước lần bàn giao thành công đầu tiên, kể cả khi đã có vận đơn nháp hoặc đối tác từng từ chối nhận; sau mốc đó hệ thống từ chối cập nhật. Mọi lần sửa thành công kiểm tra `expected_version`, tăng phiên bản đơn và vận đơn nháp liên quan, ghi `AuditLog`.
   - `AC-14.4`: Khi hủy đơn hàng trước khi có bất kỳ lô nào bàn giao thành công, hệ thống hủy nguyên tử đơn hàng cùng các nhiệm vụ, phân bổ và vận đơn chưa bàn giao liên quan, giải phóng đúng lượng `reserved_quantity` (`RELEASE`), không cộng tăng `quantity` thực tế và lưu lý do vào `AuditLog`.
   - `AC-14.5`: Nếu đơn hàng đã có ít nhất một lô bàn giao thành công cho đối tác vận chuyển (`HANDED_OVER`), hệ thống từ chối hủy toàn bộ đơn theo luồng hủy thông thường.
 

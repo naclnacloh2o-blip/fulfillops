@@ -68,6 +68,12 @@ test("TC-025/026/030/031/032/033: kiểm tra chỉ đọc, trọn đơn tại m�
   const saved = await confirm(order, c);
   assert.equal(saved.status, "CONFIRMED");
   assert.equal(saved.order_total_vnd, "6875");
+  assert.equal(saved.can_edit_contact, true);
+  const updated = await api.patch(`/orders/${order.id}`, co, {
+    expected_version: saved.version, delivery_address: "Địa chỉ trước khi tạo vận đơn",
+  });
+  assert.equal(updated.recipient_phone, saved.recipient_phone);
+  assert.equal(updated.delivery_address, "Địa chỉ trước khi tạo vận đơn");
   const { items: [allocation] } = await api.get(`/fulfillment?order_id=${order.id}`, co);
   assert.equal(allocation.task.status, "PENDING");
   assert.equal(allocation.warehouse_id, c.id);
@@ -218,4 +224,89 @@ test("TC-060: p95 đánh giá khả năng đáp ứng trên 12 kho và 24 dòng 
   const p95 = times[Math.ceil(times.length * 0.95) - 1];
   context.diagnostic(`availability HTTP p95=${p95.toFixed(1)}ms (30 requests, 12 fixture warehouses × 24 items)`);
   assert.ok(p95 <= 5000, `p95 ${p95.toFixed(1)}ms exceeds 5000ms`);
+});
+
+test("TC-035 QD-01: cho phép sửa liên hệ khi lập và hủy vận đơn nháp", async () => {
+  const { co, warehouses: [warehouse], create, confirm, product } = await fixture([12]);
+  const carrierCode = "QD01" + randomUUID().slice(0, 8).toUpperCase();
+  const [carrier] = await api.rows(
+    "INSERT INTO carriers (code,name,active,daily_lot_limit) VALUES ($1,$2,true,10) RETURNING id",
+    [carrierCode, "Đối tác QD-01"],
+  );
+  const due = new Date(Date.now() + 2 * 86_400_000).toISOString();
+  const shipmentBody = (allocationId) => ({
+    allocation_id: allocationId,
+    carrier_id: carrier.id,
+    handover_due_at: due,
+  });
+  const makeShipment = (allocationId) => api.send("/carrier-demo/shipments", {
+    method: "POST", session: co,
+    headers: { "Idempotency-Key": `qd01-${randomUUID()}` },
+    body: shipmentBody(allocationId),
+  });
+
+  const draft = await create(2);
+  const confirmed = await confirm(draft, warehouse);
+  const path = `/orders/${draft.id}`;
+  const [{ id: allocationId }] = await api.rows(
+    "SELECT id FROM allocations WHERE order_id=$1",
+    [draft.id],
+  );
+  for (const forbidden of [
+    { order_code: draft.order_code + "-changed" },
+    { recipient_name: "Tên mới" },
+    { expected_delivery_at: due },
+    { items: [{ product_id: product.id, quantity: 2, unit_price_vnd: "1400" }] },
+  ]) {
+    const error = await api.patch(path, co, forbidden, 409);
+    assert.equal(error.code, "ORDER_FULFILLMENT_LOCKED");
+  }
+  const before = await api.get(path, co);
+  const changed = await api.patch(path, co, {
+    expected_version: before.version,
+    recipient_phone: "0912345678",
+    delivery_address: "Địa chỉ QD-01 trước vận đơn",
+  });
+  assert.equal(changed.version, before.version + 1);
+  assert.equal(changed.order_total_vnd, confirmed.order_total_vnd);
+  assert.deepEqual(changed.items, confirmed.items);
+  const created = await makeShipment(allocationId);
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.equal(created.data.status, "DRAFT");
+  const afterDraft = await api.patch(path, co, {
+    expected_version: changed.version, delivery_address: "Sau khi lập vận đơn nháp",
+  });
+  const shipmentPath = `/carrier-demo/shipments/${created.data.id}`;
+  const current = await api.get(shipmentPath, co);
+  assert.equal(current.delivery_address, afterDraft.delivery_address);
+  await api.post(shipmentPath + "/cancel", co, {
+    expected_version: current.version, reason: "Kiểm tra mốc khóa",
+  }, 200);
+  const afterCancel = await api.patch(path, co, {
+    expected_version: afterDraft.version, recipient_phone: "0987654321",
+  });
+  assert.equal(afterCancel.recipient_phone, "0987654321");
+  assert.deepEqual(afterCancel.items, confirmed.items);
+
+  const racingDraft = await create(2);
+  await confirm(racingDraft, warehouse);
+  const [{ id: racingAllocationId }] = await api.rows(
+    "SELECT id FROM allocations WHERE order_id=$1", [racingDraft.id],
+  );
+  const racePath = `/orders/${racingDraft.id}`;
+  const raceBefore = await api.get(racePath, co);
+  const raceAddress = "Địa chỉ QD-01 thắng trước vận đơn";
+  const [edit, shipment] = await Promise.all([
+    api.send(racePath, { method: "PATCH", session: co,
+      body: { expected_version: raceBefore.version, delivery_address: raceAddress } }),
+    makeShipment(racingAllocationId),
+  ]);
+  assert.equal(shipment.status, 201, JSON.stringify(shipment.data));
+  assert.equal(edit.status, 200, JSON.stringify(edit.data));
+  const finalOrder = await api.get(racePath, co);
+  assert.equal(finalOrder.delivery_address, raceAddress);
+  assert.equal(finalOrder.version, raceBefore.version + 1);
+  assert.equal((await api.get(`/carrier-demo/shipments/${shipment.data.id}`, co)).delivery_address, raceAddress);
+  const audit = (await api.get(path + "/audit", co)).items;
+  assert.equal(audit.filter((event) => event.action === "ORDER_UPDATED" && event.after_state.delivery_address === changed.delivery_address).length, 1);
 });

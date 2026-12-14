@@ -627,6 +627,12 @@ export function CarrierHandoverPanel() {
                   />
                 </div>
 
+                {selectedShipment.delivery_address && (
+                  <p className="ops-card__desc">
+                    Địa chỉ giao hàng: {selectedShipment.delivery_address} · Điện thoại:{" "}
+                    {selectedShipment.recipient_phone || "Chưa có"}
+                  </p>
+                )}
                 <p className="ops-card__desc">
                   Hạn bàn giao: {displayTime(selectedShipment.handover_due_at)}{" "}
                   · Hạn giao đủ đơn:{" "}

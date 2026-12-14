@@ -64,6 +64,8 @@ export interface ShipmentAuditEntry {
 }
 
 export interface CarrierShipment {
+  recipient_phone?: string | null;
+  delivery_address?: string;
   id: string;
   tracking_code: string;
   allocation_id: string;

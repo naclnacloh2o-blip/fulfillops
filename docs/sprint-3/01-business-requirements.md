@@ -260,8 +260,9 @@ Mọi đặc tả chức năng (`DOC-02`), tiêu chí nghiệm thu (`AC`) và ca
 - **Quyền hạn & Điều kiện áp dụng:** Áp dụng đối với mọi đơn hàng đã chuyển sang trạng thái `CONFIRMED`.
 - **Hành vi được phép và không được phép:**
   - Nghiêm cấm sửa danh sách sản phẩm, số lượng và đơn giá sau khi đã xác nhận để bảo toàn nguyên vẹn snapshot đã chốt.
-  - **QD-01 còn chờ duyệt.** Bản hiện hành khóa sửa cả số điện thoại và địa chỉ khi xác nhận đơn. Phương án cho điều phối viên sửa hai trường này đến trước khi lập vận đơn đầu tiên mới là đề xuất.
-- **Kết quả bắt buộc:** Nếu QD-01 được duyệt, mọi chỉnh sửa thông tin nhận hàng hợp lệ sau xác nhận đều giữ nguyên snapshot mặt hàng/giá trị đơn và được ghi nhận vào nhật ký thay đổi.
+  - Sau xác nhận, chỉ `COORDINATOR` được sửa số điện thoại và địa chỉ nhận hàng đến trước lần bàn giao thành công đầu tiên của bất kỳ lô nào thuộc đơn. Vận đơn `DRAFT` hoặc lần đối tác từ chối nhận không làm mất quyền sửa.
+  - Khi đã có một lô `HANDED_OVER`, hệ thống khóa hai trường liên hệ. Tên người nhận, hạn giao, sản phẩm, số lượng và đơn giá không được sửa sau xác nhận.
+- **Kết quả bắt buộc:** Mọi chỉnh sửa thông tin nhận hàng hợp lệ sau xác nhận giữ nguyên snapshot mặt hàng/giá trị đơn, tăng phiên bản đơn và được ghi nhận vào nhật ký thay đổi. Yêu cầu cập nhật đồng thời hoặc sau bàn giao phải bị từ chối mà không làm thay đổi dữ liệu.
 - **Use Case liên quan:** `UC-14`.
 
 #### `BR-15` — Phân bổ đơn hàng, phân bổ lại trước bàn giao và tái sử dụng cho giao bổ sung

@@ -61,7 +61,7 @@ async function carrierLot({ legacy = false } = {}) {
     [allocation.id, type],
   );
   const stock = () => api.stock(warehouse.id, product.id);
-  return { co, order, allocation, shipment, shipmentPath, payload, movement, stock };
+  return { co, staff, order, allocation, shipment, shipmentPath, payload, movement, stock };
 }
 
 test("TC-060: lô ISSUED trước nâng cấp có DEDUCT đi bàn giao mà tồn giữ nguyên", async () => {
@@ -141,4 +141,85 @@ test("TC-050: lỗi ghi audit bàn giao hoàn tác DEDUCT và trạng thái", as
   } finally {
     await api.rows(`DROP FUNCTION ${name}()`);
   }
+});
+
+test("TC-035: hai người sửa cùng phiên bản khi có vận đơn nháp, chỉ một người lưu được", async () => {
+  const lot = await carrierLot();
+  const path = "/orders/" + lot.order.id;
+  const before = await api.get(path, lot.co);
+  const attempts = await Promise.all(["Địa chỉ A", "Địa chỉ B"].map((delivery_address) =>
+    api.send(path, { method: "PATCH", session: lot.co,
+      body: { expected_version: before.version, delivery_address } }),
+  ));
+  assert.deepEqual(attempts.map((response) => response.status).sort(), [200, 409]);
+  const winner = attempts.find((response) => response.status === 200).data;
+  const draft = await api.get(lot.shipmentPath, lot.co);
+  assert.equal(draft.status, "DRAFT");
+  assert.equal(draft.version, lot.shipment.version + 1);
+  assert.equal(draft.delivery_address, winner.delivery_address);
+  assert.equal((await api.get(path, lot.co)).version, before.version + 1);
+});
+
+test("TC-035: sửa liên hệ sau khi đối tác từ chối, khóa sau bàn giao thành công", async () => {
+  const lot = await carrierLot();
+  const path = "/orders/" + lot.order.id;
+  const before = await api.get(path, lot.co);
+  const balance = await lot.stock();
+  assert.equal(before.can_edit_contact, true);
+  const full = lot.payload(lot.shipment.version);
+  const refused = await api.post(lot.shipmentPath + "/handover-rejections", lot.co, {
+    expected_version: full.expected_version, lines: full.lines, reason: "Đối tác hẹn nhận lại",
+  }, 200);
+  const change = {
+    expected_version: before.version, recipient_phone: "0912345678", delivery_address: "Địa chỉ mới",
+  };
+  await api.patch(path, lot.staff, change, 403);
+  await api.patch(path, lot.co, { delivery_address: "Thiếu phiên bản" }, 422);
+  await api.patch(path, lot.co, { ...change, recipient_phone: null }, 422);
+  for (const forbidden of [
+    { recipient_name: "Tên khác" }, { order_code: "DH-OTHER" }, { expected_delivery_at: null },
+    { items: [{ product_id: before.items[0].product_id, quantity: 1, unit_price_vnd: "2000" }] },
+  ]) await api.patch(path, lot.co, { ...change, ...forbidden }, 409);
+  const saved = await api.patch(path, lot.co, change);
+  assert.equal(saved.can_edit_contact, true);
+  assert.equal(saved.version, before.version + 1);
+  assert.equal(saved.recipient_phone, change.recipient_phone);
+  assert.equal(saved.delivery_address, change.delivery_address);
+  assert.equal(saved.order_total_vnd, before.order_total_vnd);
+  assert.deepEqual(saved.items, before.items);
+  assert.deepEqual(await lot.stock(), balance);
+  await api.patch(path, lot.co, change, 409);
+  const audit = await api.get(path + "/audit", lot.co);
+  const edits = audit.items.filter((row) => row.action === "ORDER_UPDATED");
+  assert.equal(edits.length, 1);
+  assert.equal(edits[0].before_state.delivery_address, before.delivery_address);
+  assert.equal(edits[0].after_state.recipient_phone, change.recipient_phone);
+  const refreshed = await api.get(lot.shipmentPath, lot.co);
+  assert.equal(refreshed.delivery_address, change.delivery_address);
+  assert.equal(refreshed.recipient_phone, change.recipient_phone);
+  assert.equal(refreshed.version, refused.version + 1);
+  await api.post(lot.shipmentPath + "/handover", lot.co, lot.payload(refused.version), 409);
+  await api.post(lot.shipmentPath + "/handover", lot.co, lot.payload(refreshed.version), 200);
+  const locked = await api.get(path, lot.co);
+  assert.equal(locked.can_edit_contact, false);
+  await api.patch(path, lot.co, { expected_version: locked.version, delivery_address: "Quá muộn" }, 409);
+  assert.equal((await api.get(path, lot.co)).delivery_address, change.delivery_address);
+});
+
+test("TC-035: sửa liên hệ và bàn giao cùng lúc không thể cùng thành công với dữ liệu cũ", async () => {
+  const lot = await carrierLot();
+  const path = "/orders/" + lot.order.id;
+  const before = await api.get(path, lot.co);
+  const [edit, handover] = await Promise.all([
+    api.send(path, { method: "PATCH", session: lot.co,
+      body: { expected_version: before.version, recipient_phone: "0911002222" } }),
+    api.send(lot.shipmentPath + "/handover", {
+      method: "POST", session: lot.co, body: lot.payload(lot.shipment.version),
+    }),
+  ]);
+  assert.deepEqual([edit.status, handover.status].sort(), [200, 409]);
+  const after = await api.get(path, lot.co);
+  assert.equal(after.can_edit_contact, edit.status === 200);
+  assert.equal(after.recipient_phone, edit.status === 200 ? "0911002222" : before.recipient_phone);
+  assert.equal((await lot.movement("DEDUCT")).length, handover.status === 200 ? 1 : 0);
 });

@@ -98,7 +98,7 @@ TV1–TV8 là người ôn từng phần. Trong phần mềm, **quản trị vi�
 ### TV7 · Trần Ngọc Giao · Phân công, soạn hàng và nhận hoàn (UC-17–19/23)
 
 1. **Bạn cần nhớ** — Soạn xong nghĩa là kiện đã sẵn sàng, hàng vẫn ở kho và vẫn được giữ.
-2. **Trước và sau** — Điều phối viên vẫn gán nhân viên vào kho rồi phân công từng nhiệm vụ. Nếu thiếu áo, người soạn nhập lý do và **Báo sai lệch** để chặn bàn giao. Thay cho bước xuất kho của Sprint 2, nay soạn đủ thì chuyển sang TV8. Khi nhận hoàn, kho gốc tách hàng tốt và hỏng, ghi lý do hỏng từng dòng.
+2. **Trước và sau** — Điều phối viên gán kho rồi phân công. Khi đổi ca, chọn người khác cùng kho, nhập lý do và bấm **Chuyển giao nhiệm vụ**. Tiến độ và hàng giữ không đổi. Thiếu áo thì **Báo sai lệch**. Soạn đủ thì chuyển sang TV8. Kho gốc nhận hoàn, tách hàng tốt và hỏng, ghi lý do hỏng.
 3. **Đọc theo thứ tự** — [UC-17–19](docs/sprint-3/02-functional-specification.md#uc-17--quản-lý-nhân-sự-theo-kho) để phân biệt gán kho với giao việc → [`updateTask`](backend/src/modules/fulfillment/fulfillment.service.ts) để xem lúc chặn nhiệm vụ → [TC-054](frontend/test/reconciliation-ui.test.tsx) để xem phiếu hoàn UC-23.
 4. **Thử trên màn hình** — Với lô TV6 đã giữ và điều phối viên đã phân công, nhân viên kho bấm **Bắt đầu soạn** rồi **Đánh dấu sẵn sàng**. Tồn vẫn 100, giữ 10.
 5. **Nếu thầy cô hỏi** — “Về 2 tốt, 1 hỏng thì mất mấy áo?” Không mất áo nào vì kho đã nhận đủ 3. Chỉ 2 áo tốt tăng tồn lên 92.

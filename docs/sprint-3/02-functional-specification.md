@@ -558,13 +558,14 @@ Phân định rõ trách nhiệm quản lý biên chế nhân sự theo kho (`UC
   4. **Rà soát nhiệm vụ bị vướng mắc (`BLOCKED`):** Khi nhân viên kho báo thiếu hàng hoặc sai lệch, `COORDINATOR` rà soát thực tế:
      - Nếu tìm được đủ hàng tại kho: cho phép mở khóa để nhân viên tiếp tục thực hiện nhiệm vụ kèm lý do giải quyết.
      - Nếu thực tế kho thiếu hàng: `COORDINATOR` xử lý thông qua phân bổ lại (`UC-16`), thống nhất/hủy đơn với khách hàng (`UC-14`) và điều chỉnh tồn kho (`UC-09`). Nếu chưa xử lý xong, nhiệm vụ tiếp tục giữ trạng thái `BLOCKED`.
+- **API chuyển giao:** `PATCH /api/fulfillment/tasks/:id` với `{action:"transfer",assignee_id,reason}` chỉ dành cho `COORDINATOR`. Chỉ nhiệm vụ đang mở và đã có người phụ trách mới được chuyển giao; nhân viên nhận phải đang hoạt động và thuộc cùng kho. Nhiệm vụ giữ nguyên trạng thái và lượng tồn giữ; lý do cùng người giao/người nhận được ghi vào `AuditLog`.
 - **Luồng thay thế và ngoại lệ:**
   - *Phân công/chuyển giao cho nhân viên khác kho, nhân viên bị khóa (`inactive`) hoặc chuyển giao nhiệm vụ đã kết thúc:* Hệ thống từ chối.
 - **Điều kiện sau:** Nhiệm vụ kho có người phụ trách hợp lệ đúng kho và đầy đủ lịch sử phân công/chuyển giao; `reserved_quantity` và `quantity` không bị thay đổi bởi thao tác phân công hay chuyển giao.
 - **BR liên quan:** `BR-03`, `BR-09`, `BR-17`
 - **AC liên quan:**
   - `AC-18.1`: `COORDINATOR` chỉ phân công được nhiệm vụ kho cho `WAREHOUSE_STAFF` đang hoạt động và thuộc đúng kho của nhiệm vụ; mọi yêu cầu gán nhân viên khác kho hoặc tài khoản `inactive` đều bị từ chối.
-  - `AC-18.2`: Khi nhân viên đang giữ nhiệm vụ mở bị khóa tài khoản hoặc không thể tiếp tục, `COORDINATOR` chuyển giao được nhiệm vụ sang nhân viên `active` cùng kho kèm lịch sử chuyển giao mà vẫn giữ nguyên `reserved_quantity`; nhiệm vụ đã kết thúc không thể chuyển giao.
+  - `AC-18.2`: Khi nhân viên đang giữ nhiệm vụ mở bị khóa tài khoản hoặc không thể tiếp tục, `COORDINATOR` chọn nhân viên khác đang hoạt động cùng kho và nhập lý do. Hệ thống giữ nguyên trạng thái và `reserved_quantity`, ghi người cũ, người mới, người thao tác và lý do. Từ chối phân công lại bằng `assign` hoặc chuyển giao nhiệm vụ đã kết thúc.
   - `AC-18.3`: Đối với nhiệm vụ đang ở trạng thái `BLOCKED`, `COORDINATOR` rà soát và cho phép tiếp tục nhiệm vụ kèm lý do khi đã có đủ hàng, hoặc giữ nguyên trạng thái `BLOCKED` cho tới khi xử lý xong bằng các nghiệp vụ phân bổ lại/đơn hàng/tồn kho.
 
 ### `UC-19` — Soạn hàng và chuẩn bị bàn giao

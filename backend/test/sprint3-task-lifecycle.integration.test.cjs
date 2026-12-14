@@ -158,7 +158,16 @@ test("TC-040..043: chặn chuyển kho khi còn việc, xử lý sai lệch và 
   await patch(path, staff, { action: "ready" });
   await locked("READY");
   await rows("UPDATE users SET active=false WHERE id=$1", [staff.id]);
-  await assign(substitute);
+  const transfer = { action: "transfer", assignee_id: substitute.id, reason: "Bàn giao ca" };
+  await assign(substitute, 409);
+  await patch(path, substitute, transfer, 403);
+  await patch(path, co, { ...transfer, assignee_id: staff.id }, 409);
+  for (const invalid of [outside, inactive]) {
+    const error = await patch(path, co, { ...transfer, assignee_id: invalid.id }, 409);
+    assert.equal(error.code, "ASSIGNEE_WAREHOUSE_MISMATCH");
+  }
+  const transferred = await patch(path, co, transfer);
+  assert.equal(transferred.task.status, "READY");
   assert.equal(
     (
       await rows("SELECT assignee_id FROM warehouse_tasks WHERE id=$1", [
@@ -168,10 +177,10 @@ test("TC-040..043: chặn chuyển kho khi còn việc, xử lý sai lệch và 
     substitute.id,
   );
   assert.equal(
-    (await audit(lot.id, "WAREHOUSE_TASK_ASSIGN")).filter(
+    (await audit(lot.id, "WAREHOUSE_TASK_TRANSFERRED")).filter(
       (r) => r.reason === "Bàn giao ca" && r.actor_id === co.id,
     ).length,
-    2,
+    1,
   );
   assert.deepEqual(await balance(), start);
 });
@@ -255,7 +264,7 @@ test("TC-046, TC-042: sửa, hủy nháp giữ nguyên số dư và khóa thao t
       await patch(
         task,
         co,
-        { action: "assign", assignee_id: replacement.id },
+        { action: "transfer", assignee_id: replacement.id, reason: "Đổi ca" },
         409,
       );
     }

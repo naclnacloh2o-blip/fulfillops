@@ -238,7 +238,9 @@ export class FulfillmentService {
     const taskId = fulfillmentUuid(rawTaskId, "task_id");
     const input = validateTaskAction(rawBody);
     const coordinatorAction =
-      input.action === "assign" || input.action === "resume";
+      input.action === "assign" ||
+      input.action === "transfer" ||
+      input.action === "resume";
     if (coordinatorAction && role !== "COORDINATOR")
       throw apiError(
         403,
@@ -295,8 +297,17 @@ export class FulfillmentService {
       const beforeStatus = task.status;
       const now = new Date();
       let update: Prisma.WarehouseTaskUpdateInput;
-      if (input.action === "assign") {
-        if (task.status === "ISSUED" || task.status === "CANCELLED")
+      if (input.action === "assign" || input.action === "transfer") {
+        const isAssignment = input.action === "assign";
+        const canAssign =
+          task.status === "PENDING" && task.assigneeId === null;
+        const canTransfer =
+          ["ASSIGNED", "IN_PROGRESS", "READY", "BLOCKED"].includes(
+            task.status,
+          ) &&
+          task.assigneeId !== null &&
+          task.assigneeId !== input.assignee_id;
+        if (isAssignment ? !canAssign : !canTransfer)
           throw this.taskConflict();
         await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${input.assignee_id!}::uuid FOR UPDATE`;
         const assignee = await tx.user.findUnique({
@@ -316,7 +327,7 @@ export class FulfillmentService {
           );
         }
         update = {
-          status: task.status === "PENDING" ? "ASSIGNED" : task.status,
+          ...(input.action === "assign" ? { status: "ASSIGNED" as const } : {}),
           assignee: { connect: { id: input.assignee_id! } },
           assignedAt: now,
           version: { increment: 1 },
@@ -352,19 +363,32 @@ export class FulfillmentService {
       await tx.warehouseTask.update({ where: { id: taskId }, data: update });
       await writeAuditLog(tx, {
         actorId,
-        action: `WAREHOUSE_TASK_${input.action.toUpperCase()}`,
+        action:
+          input.action === "transfer"
+            ? "WAREHOUSE_TASK_TRANSFERRED"
+            : `WAREHOUSE_TASK_${input.action.toUpperCase()}`,
         entityType: "ALLOCATION",
         entityId: task.allocation.id,
-        beforeState: { task_id: task.id, task_status: beforeStatus },
+        beforeState: {
+          task_id: task.id,
+          task_status: beforeStatus,
+          ...(input.action === "transfer"
+            ? { assignee_id: task.assigneeId }
+            : {}),
+        },
         afterState: {
           task_id: task.id,
           task_status: {
             assign: task.status === "PENDING" ? "ASSIGNED" : task.status,
+            transfer: task.status,
             start: "IN_PROGRESS",
             ready: "READY",
             report: "BLOCKED",
             resume: "ASSIGNED",
           }[input.action],
+          ...(input.action === "transfer"
+            ? { assignee_id: input.assignee_id }
+            : {}),
         },
         reason: input.reason,
       });

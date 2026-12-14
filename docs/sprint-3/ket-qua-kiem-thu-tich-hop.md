@@ -2,6 +2,16 @@
 
 Ngày chạy 12/12/2026 (giờ Việt Nam). Nhánh triển khai `sprint-3`. Mốc bắt đầu `762c6cc`, đối chiếu `main` tại `63879ba` và commit của tag `sprint-2` tại `535777a`. Các commit ban đầu giữ nguyên tác giả. Các chỉnh sửa SRS và hồ sơ song song nằm ngoài các commit kỹ thuật.
 
+## Tích hợp PR #7 ngày 14/12/2026
+
+Bản ghép `667aa0b` với [PR #7 của Trần Ngọc Giao](https://github.com/naclnacloh2o-blip/fulfillops/pull/7) (`93a3d45`) dùng `assign` cho lần phân công đầu tiên và `transfer` khi đổi người phụ trách. Điều phối viên phải chọn người khác cùng kho đang hoạt động và ghi lý do. Nhiệm vụ giữ nguyên trạng thái và lượng hàng giữ.
+
+Trên Node.js 26 và PostgreSQL 16 riêng, kiểm kiểu, lint, build và kiểm tra thay đổi bằng Git đều đạt. Bộ quản trị đạt 6/6. Lệnh `npm run test:release` đạt 71/71 bài đơn vị máy chủ, 4/4 bài API giao diện, 38/38 bài TypeScript và giao diện, 40/40 bài tích hợp. Tổng 159/159 bài tự động, không bỏ qua bài nào.
+
+- [TC-042](../../backend/test/sprint3-fulfillment.integration.test.cjs) kiểm tra người phụ trách bị khóa khi đang soạn, lý do bắt buộc, nhật ký và từ chối chuyển nhiệm vụ đã hủy.
+- [TC-040–043](../../backend/test/sprint3-task-lifecycle.integration.test.cjs) kiểm tra phân công lần đầu, sai lệch, mở lại và chuyển giao khi sẵn sàng. Chặn sai vai trò, sai kho, tài khoản bị khóa và chọn lại chính người cũ.
+- [Giao diện](../../frontend/test/fulfillment-ui.test.tsx) kiểm tra chuyển giao khi đang soạn hoặc bị chặn. Lý do chuyển giao và lý do mở lại được nhập riêng.
+
 ## Tích hợp PR #6 ngày 14/12/2026
 
 Bản ghép `810a6a8` và [PR #6 của Nguyễn Duy Anh](https://github.com/naclnacloh2o-blip/fulfillops/pull/6) (`57bc007`) áp dụng QD-01 đến lần bàn giao thành công đầu tiên. [TC-035](../../backend/test/sprint3-orders.integration.test.cjs) kiểm tra cả lúc hủy vận đơn nháp và lúc tạo nháp đồng thời với sửa địa chỉ. Hai thao tác này đều cho phép cập nhật liên hệ. Nếu đã bàn giao, hệ thống khóa sửa.
@@ -50,6 +60,12 @@ Bản làm việc chưa commit trên nền `22c02f8`, Node 26, PostgreSQL 16 tá
 - [Ca giao diện nhận hoàn](../../frontend/test/reconciliation-ui.test.tsx) mô phỏng mất phản hồi sau khi lưu. Gửi lại ngay trong phiếu đang mở dùng cùng mã yêu cầu, đợt nhận tiếp theo dùng mã mới. Ca khai báo mất phân biệt hai vận đơn cùng sản phẩm.
 - [Ca giao diện vận đơn](../../frontend/test/carrier-handover-ui.test.tsx) dùng dữ liệu mô phỏng để kiểm tra nhãn lô, yêu cầu trang 2 và tìm theo sản phẩm.
 - [Chrome](../../scripts/test-sprint3-integration-browser.py) chạy đơn `s3-browser-7556bb593b`, tìm lô theo mã đơn, bàn giao, giao một phần, nhận lại 1 hàng hỏng, đóng thiếu và đọc lại lý do “Vỡ bao bì”. [TC-054](../../backend/test/reconciliation.test.cjs) kiểm riêng đơn 10 áo giao 7, hoàn 2 tốt và 1 hỏng, tổng thực nhận 3.
+
+## Kiểm tra bổ sung TV7 · chuyển giao tác vụ · 14/12/2026
+
+Đã bổ sung hành động API `transfer` có lý do bắt buộc cho tác vụ đang mở, cùng UI điều phối và ghi nhận người giao/người nhận trong `AuditLog`. Kiểm tra `npm run check`, `npm run lint`, `npm run build`, `git diff --check`, Backend unit đạt **71/71** và Frontend đạt **4/4 API, 34/34 TypeScript/React (1 ca bị skip theo cấu hình hiện có)**.
+
+Đã chạy API integration case `TC-042` trên PostgreSQL 17 tạm thời, riêng biệt và không dùng volume lưu trữ; database `fulfillops_test_tv7` được migrate từ đầu và seed demo. `node --test --test-concurrency=1 backend/test/sprint3-fulfillment.integration.test.cjs` đạt **1/1**. Ca xác nhận chuyển giao từ nhân viên bị khóa, giữ nguyên trạng thái và tồn giữ, ghi đúng audit, từ chối thiếu lý do và chặn chuyển giao task đã kết thúc. Cổng API và PostgreSQL được dành riêng cho lượt test; không dùng DB demo/development.
 
 ## Chạy lại
 

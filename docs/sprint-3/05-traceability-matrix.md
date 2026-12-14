@@ -199,7 +199,7 @@ Mỗi AC được liệt kê đúng một lần trong bảng dưới. `PASS mộ
 | `PBI-05` · `UC-16` | `AC-16.1..16.3` | `reserve-order-allocation`, fulfillment | `TC-033`, `TC-034` PASS; `TC-036` PASS một phần cho phân bổ lại. |
 | `PBI-05` · `UC-16` | `AC-16.4` | fulfillment phân bổ lại/hủy; API hủy lô bổ sung | `TC-037` PASS phần phân bổ lại; `TC-050` kiểm hủy riêng lô bù, hủy lặp và tranh chấp với bàn giao ngày 13/12, đạt. |
 | `PBI-06` · `UC-17` | `AC-17.1`, `AC-17.2` | admin users, fulfillment staff assignment | `TC-039`, `TC-040` chưa đối chiếu riêng. |
-| `PBI-06` · `UC-18` | `AC-18.1..18.3` | fulfillment tasks | `TC-041..043` chưa đối chiếu riêng. |
+| `PBI-06` · `UC-18` | `AC-18.1..18.3` | [`updateTask`](../../backend/src/modules/fulfillment/fulfillment.service.ts) · `PATCH /api/fulfillment/tasks/:id` · [Giao diện](../../frontend/src/features/fulfillment/FulfillmentPage.tsx) | [TC-042](../../backend/test/sprint3-fulfillment.integration.test.cjs) · [TC-041–043](../../backend/test/sprint3-task-lifecycle.integration.test.cjs) · [Kiểm thử giao diện](../../frontend/test/fulfillment-ui.test.tsx) · [Kết quả theo mốc](ket-qua-kiem-thu-tich-hop.md) |
 | `PBI-06` · `UC-19` | `AC-19.1..19.3` | fulfillment task actions | `TC-043` chưa đối chiếu riêng; `TC-044` PASS. |
 | `PBI-07` · `UC-20` | `AC-20.1`, `AC-20.2` | transport shipment service | `TC-045` PASS. |
 | `PBI-07` · `UC-20` | `AC-20.3`, `AC-20.4` | transport shipment service | `TC-046` PASS một phần. |

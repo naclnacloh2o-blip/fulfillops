@@ -289,7 +289,7 @@ Mọi đặc tả chức năng (`DOC-02`), tiêu chí nghiệm thu (`AC`) và ca
 - **Quyền hạn & Điều kiện áp dụng:** Chỉ `COORDINATOR` thực hiện gán/chuyển/gỡ kho cho nhân viên (`UC-17`) và phân công/chuyển giao/gỡ vướng nhiệm vụ kho (`UC-18`).
 - **Hành vi được phép và không được phép:**
   - Mỗi `WAREHOUSE_STAFF` thuộc tối đa một kho tại một thời điểm; không gán nhân sự mới vào kho `inactive`; không chuyển hoặc gỡ kho khi nhân viên còn nhiệm vụ đang mở chưa hoàn tất hoặc chưa chuyển giao; không sửa thông tin tài khoản/mật khẩu/vai trò tại đây.
-  - Chỉ phân công nhiệm vụ mở cho nhân viên đang hoạt động thuộc đúng kho đó; cho phép chuyển giao nhiệm vụ mở sang nhân viên đang hoạt động cùng kho khi người cũ bị khóa tài khoản hoặc không thể tiếp tục; không chuyển giao nhiệm vụ đã kết thúc.
+  - Phân công lần đầu khi nhiệm vụ chưa có người phụ trách. Người nhận phải đang hoạt động tại đúng kho. Khi người cũ bị khóa hoặc không thể tiếp tục, điều phối viên phải chọn người khác cùng kho và ghi lý do chuyển giao. Chỉ chuyển nhiệm vụ đã phân công, đang soạn, sẵn sàng hoặc đang bị chặn. Giữ nguyên trạng thái và lưu người cũ, người mới, người thao tác cùng lý do.
 - **Kết quả bắt buộc:** Việc chuyển giao nhiệm vụ không làm thay đổi lượng tồn đang giữ và phải lưu lịch sử phân công/chuyển giao; nhiệm vụ gặp vướng mắc thiếu hàng giữ trạng thái `BLOCKED` cho tới khi `COORDINATOR` rà soát giải quyết.
 - **Use Case liên quan:** `UC-17`, `UC-18`.
 

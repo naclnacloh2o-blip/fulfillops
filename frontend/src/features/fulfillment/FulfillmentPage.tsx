@@ -90,6 +90,7 @@ export function FulfillmentPage({
     {},
   );
   const [taskAssignee, setTaskAssignee] = useState<Record<string, string>>({});
+  const [transferReason, setTransferReason] = useState<Record<string, string>>({});
   const [taskReason, setTaskReason] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -99,14 +100,7 @@ export function FulfillmentPage({
   const loadAllocations = useCallback(async (orderId?: string) => {
     const response = await fulfillmentApi.list(orderId);
     setAllocations(response.items);
-    setTaskAssignee(
-      Object.fromEntries(
-        response.items.map((item) => [
-          item.task.id,
-          item.task.assignee_id ?? "",
-        ]),
-      ),
-    );
+    setTaskAssignee({});
   }, []);
 
   useEffect(() => {
@@ -175,14 +169,7 @@ export function FulfillmentPage({
         setOrder(detail);
         setAvailability(availabilityResponse);
         setAllocations(allocationResponse.items);
-        setTaskAssignee(
-          Object.fromEntries(
-            allocationResponse.items.map((item) => [
-              item.task.id,
-              item.task.assignee_id ?? "",
-            ]),
-          ),
-        );
+        setTaskAssignee({});
 
       })
       .catch(
@@ -280,20 +267,20 @@ export function FulfillmentPage({
       assignee_id?: string;
       reason?: string;
     } = { action };
-    if (action === "assign")
+    if (action === "assign" || action === "transfer") {
       payload.assignee_id = taskAssignee[allocation.task.id];
-    if (action === "report" || action === "resume")
-      payload.reason = taskReason[allocation.task.id]?.trim();
-    if (
-      (action === "assign" && !payload.assignee_id) ||
-      ((action === "report" || action === "resume") && !payload.reason)
-    ) {
-      setError(
-        action === "assign"
-          ? "Hãy chọn nhân viên phụ trách."
-          : "Hãy nhập lý do cụ thể.",
-      );
-      return;
+      if (!payload.assignee_id) {
+        setError(action === "transfer" ? "Hãy chọn người nhận chuyển giao." : "Hãy chọn nhân viên phụ trách.");
+        return;
+      }
+    }
+    if (action === "report" || action === "resume" || action === "transfer") {
+      const reasons = action === "transfer" ? transferReason : taskReason;
+      payload.reason = reasons[allocation.task.id]?.trim();
+      if (!payload.reason) {
+        setError("Hãy nhập lý do cụ thể.");
+        return;
+      }
     }
     setBusy(true);
     setError("");
@@ -307,7 +294,9 @@ export function FulfillmentPage({
         items.map((item) => (item.id === updated.id ? updated : item)),
       );
       setTaskReason((values) => ({ ...values, [allocation.task.id]: "" }));
-      setNotice("Đã cập nhật trạng thái nhiệm vụ.");
+      setTransferReason((values) => ({ ...values, [allocation.task.id]: "" }));
+      setTaskAssignee((values) => ({ ...values, [allocation.task.id]: "" }));
+      setNotice(action === "transfer" ? "Đã chuyển giao nhiệm vụ." : "Đã cập nhật trạng thái nhiệm vụ.");
     } catch (err) {
       setError(errorText(err, "Không thể cập nhật nhiệm vụ."));
     } finally {
@@ -509,7 +498,9 @@ export function FulfillmentPage({
               <AllocationSummary allocation={allocation} />
               {coordinator ? (
                 <div className="management-form">
-                  {allocation.status === "HELD" && (
+                  {allocation.status === "HELD" &&
+                    allocation.task.status === "PENDING" &&
+                    !allocation.task.assignee_id && (
                     <>
                       <label>
                         Người phụ trách
@@ -546,6 +537,62 @@ export function FulfillmentPage({
                       </button>
                     </>
                   )}
+                  {allocation.status === "HELD" &&
+                    ["ASSIGNED", "IN_PROGRESS", "READY", "BLOCKED"].includes(
+                      allocation.task.status,
+                    ) &&
+                    allocation.task.assignee_id && (
+                      <>
+                        <label>
+                          Người nhận chuyển giao
+                          <select
+                            aria-label={`Người nhận chuyển giao ${allocation.warehouse_code}`}
+                            value={taskAssignee[allocation.task.id] ?? ""}
+                            onChange={(event) =>
+                              setTaskAssignee((values) => ({
+                                ...values,
+                                [allocation.task.id]: event.target.value,
+                              }))
+                            }
+                          >
+                            <option value="">Chọn nhân viên</option>
+                            {staff
+                              .filter(
+                                (person) =>
+                                  person.warehouse_id ===
+                                    allocation.warehouse_id &&
+                                  person.id !== allocation.task.assignee_id,
+                              )
+                              .map((person) => (
+                                <option key={person.id} value={person.id}>
+                                  {person.full_name}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                        <label>
+                          Lý do chuyển giao
+                          <input
+                            aria-label={`Lý do chuyển giao ${allocation.warehouse_code}`}
+                            value={transferReason[allocation.task.id] ?? ""}
+                            onChange={(event) =>
+                              setTransferReason((values) => ({
+                                ...values,
+                                [allocation.task.id]: event.target.value,
+                              }))
+                            }
+                          />
+                        </label>
+                        <button
+                          className="primary-button compact"
+                          disabled={busy}
+                          type="button"
+                          onClick={() => void act(allocation, "transfer")}
+                        >
+                          Chuyển giao nhiệm vụ
+                        </button>
+                      </>
+                    )}
                   {allocation.task.status === "BLOCKED" && (
                     <>
                       <label>

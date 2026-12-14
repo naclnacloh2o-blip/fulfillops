@@ -140,7 +140,7 @@ test("TC-011: staff with open work can be disabled and must hand off before chan
   await get("/auth/me", staffSession, 401);
   assert.deepEqual(await rows("SELECT assignee_id, status FROM warehouse_tasks WHERE id = $1", [allocation.task.id]),
     [{ assignee_id: staff.id, status: "ASSIGNED" }]);
-  await patch(path, co, { action: "assign", assignee_id: replacement.id });
+  await patch(path, co, { action: "transfer", assignee_id: replacement.id, reason: "Người phụ trách đã bị khóa tài khoản" });
   const changed = await patch(account(staff.id), admin, { expected_version: disabled.version, role: "COORDINATOR" });
   assert.equal(changed.role, "COORDINATOR");
   assert.equal(changed.warehouse_id, null);

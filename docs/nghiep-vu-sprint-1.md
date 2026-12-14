@@ -125,12 +125,11 @@ Chi tiết kỹ thuật nằm tại [contract CSV trong tài liệu thiết kế
 
 Đây là trình bày Sprint 1, không phải triển khai production.
 
-## 9. Quy tắc dùng AI và quản lý thay đổi
+## 9. Quy tắc quản lý thay đổi và dữ liệu thử
 
-- AI phải đọc OpenSpec, thiết kế và code hiện có; không tự tạo app, server, package, database hoặc nguồn dữ liệu riêng.
-- Không tự đổi schema, migration, API contract, quyền hoặc phạm vi. Khi phát hiện thiếu hoặc mâu thuẫn, ghi rõ trong Pull Request/issue, trao đổi với TV1 và cập nhật tài liệu chính thức cùng OpenSpec liên quan.
-- Người tạo PR chịu trách nhiệm hiểu và kiểm tra code AI hỗ trợ; PR liên kết WBS/OpenSpec, ghi cách kiểm tra và phần còn thiếu.
-- Không dùng dữ liệu cá nhân thật trong seed, CSV mẫu, test hoặc prompt.
+- Không tự ý thay đổi schema, migration, API contract, phân quyền hoặc phạm vi; mọi điều chỉnh đều phải cập nhật đồng bộ tài liệu đặc tả và OpenSpec trước khi tích hợp.
+- Mọi Pull Request cần gắn với phạm vi công việc rõ ràng, mô tả cách kiểm tra và được thành viên khác rà soát trước khi ghép.
+- Không sử dụng dữ liệu cá nhân thật trong seed, tệp CSV mẫu hoặc kiểm thử.
 
 ## 10. Điều kiện sẵn sàng triển khai
 

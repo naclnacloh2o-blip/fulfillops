@@ -503,8 +503,8 @@ function Workspace({
                   <span className="banner-tag">CHUỖI CUNG ỨNG KHÉP KÍN</span>
                   <h2>Điều phối đơn hàng, kho và vận đơn</h2>
                   <p>
-                    Theo dõi lô hàng từ lúc phân bổ tồn, xuất kho đến khi tài xế
-                    cập nhật kết quả giao.
+                    Theo dõi đơn hàng từ lúc giữ tồn tại kho, bàn giao cho đối tác
+                    vận chuyển đến khi đối soát kết quả giao.
                   </p>
                   <span className="banner-foot">
                     ĐIỀU PHỐI THỰC HIỆN ĐƠN HÀNG{" "}

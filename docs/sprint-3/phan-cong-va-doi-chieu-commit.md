@@ -20,7 +20,7 @@ Tài liệu này đối chiếu minh bạch giữa **phạm vi nghiệp vụ đ�
 | **Sprint 3** · `57bc007` · [PR #6](https://github.com/naclnacloh2o-blip/fulfillops/pull/6) | `dyaz1011` · TV2 Nguyễn Duy Anh *(TV1 merge `667aa0b`)* | Sửa số điện thoại và địa chỉ nhận hàng sau xác nhận đến trước lần bàn giao thành công đầu tiên (`QD-01`), cập nhật UI đơn/vận đơn và `TC-035`. | Đã tích hợp hoàn chỉnh vào bản cuối Sprint 3. |
 | **Sprint 3** · `93a3d45` · [PR #7](https://github.com/naclnacloh2o-blip/fulfillops/pull/7) | `giaotn` · TV7 Trần Ngọc Giao *(TV1 merge `938e474`)* | Hành động chuyển giao nhiệm vụ kho (`transfer`) bắt buộc nhập lý do, ghi nhật ký `AuditLog`, giao diện điều phối và `TC-042`. | Đã tích hợp hoàn chỉnh vào bản cuối Sprint 3. |
 
-*(Ghi chú các nhánh thử nghiệm ngoài nhánh chính: commit `a079c0a` trên `origin/codex/frontend-note` của TV2 và `f14e790` trên `origin/test-local` của TV5 là nhánh nháp riêng, không đưa vào bản phát hành Sprint 3).*
+*(Ghi chú: Các nhánh thử nghiệm cá nhân ngoài nhánh chính không thuộc phạm vi bản phát hành Sprint 3).*
 
 ---
 

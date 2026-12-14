@@ -8,7 +8,7 @@
 | Mục tiêu nghiệp vụ (BO), bài toán (BP) và quy tắc (BR) | [Bối cảnh và BO](business/business-context.md), [BP](business/business-problems.md), [BR Sprint 1](business/business-rules.md), [BR phân bổ và vận hành kho](specs/SPEC-004-warehouse-fulfillment.md) |
 | User Story, Use Case, yêu cầu và hợp đồng API | [Mục lục đặc tả theo phạm vi](specs/README.md) |
 | Nối yêu cầu với mã nguồn và kiểm thử | [Ma trận truy vết](specs/traceability-matrix.md) |
-| Thiết kế và tài liệu nhóm | [Kiến trúc](architecture-fulfillment.md), [ERD và hợp đồng dữ liệu](thiet-ke-du-lieu-api.md), [Hướng dẫn nhóm](huong-dan-nhom.md) |
+| Thiết kế kiến trúc & dữ liệu | [Kiến trúc](architecture-fulfillment.md), [ERD và hợp đồng dữ liệu](thiet-ke-du-lieu-api.md) |
 
 ## Kiểm thử và nghiệm thu
 

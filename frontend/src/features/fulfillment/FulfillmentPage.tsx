@@ -418,7 +418,12 @@ export function FulfillmentPage({
                 <label>Kho thay thế
                   <select value={replacement.warehouseId} onChange={(event) => setReplacement({ ...replacement, warehouseId: event.target.value })}>
                     <option value="">Chọn kho</option>
-                    {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.warehouse_code} · {warehouse.name}</option>)}
+                    {warehouses
+                      .filter((warehouse) => {
+                        const selected = allocations.find((item) => item.id === replacement.allocationId);
+                        return !selected || warehouse.id !== selected.warehouse_id;
+                      })
+                      .map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.warehouse_code} · {warehouse.name}</option>)}
                   </select>
                 </label>
                 <label>Lý do phân bổ lại
@@ -440,7 +445,7 @@ export function FulfillmentPage({
                 <thead>
                   <tr>
                     <th>Nhân viên</th>
-                    <th>Email</th>
+                    <th>Tài khoản</th>
                     <th>Kho làm việc</th>
                     <th></th>
                   </tr>

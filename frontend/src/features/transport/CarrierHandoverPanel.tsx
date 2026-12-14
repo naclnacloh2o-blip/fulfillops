@@ -507,7 +507,7 @@ export function CarrierHandoverPanel() {
       <section className="ops-card">
         <div className="ops-card__header">
           <div>
-            <h2>Danh sách vận đơn & bàn giao nguyên lô (UC-034)</h2>
+            <h2>Danh sách vận đơn & bàn giao nguyên lô</h2>
             <p className="ops-card__desc">
               Chỉ xác nhận bàn giao khi số lượng thực nhận từng dòng khớp 100%
               phiếu xuất.

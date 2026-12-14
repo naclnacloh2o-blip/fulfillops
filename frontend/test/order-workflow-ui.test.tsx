@@ -18,7 +18,7 @@ test("TC-037 CSV: hiển thị import_batch_id và mở đúng danh sách đơn"
   globalThis.fetch = async () => new Response(JSON.stringify({ created_order_count: 2, created_item_count: 3, status: "DRAFT", import_batch_id: "11111111-1111-4111-8111-111111111111" }), { status: 201, headers: { "Content-Type": "application/json" } });
   render(<OrderCsvImportPage onNavigateOrders={(batchId) => { selectedBatch = batchId; }} />);
   assert.ok(screen.getByText("order_code,recipient_name,recipient_phone,delivery_address,product_code,quantity"));
-  assert.ok(screen.getByText(/File Sprint 2 gồm 5 cột/i));
+  assert.ok(screen.getByText(/Mẫu 5 cột cũ/i));
   const file = new File(["order_code,recipient_name,delivery_address,product_code,quantity"], "orders.csv", { type: "text/csv" });
   fireEvent.change(screen.getByLabelText(/chọn file csv/i), { target: { files: [file] } });
   fireEvent.click(screen.getByRole("button", { name: /nhập đơn nháp/i }));
@@ -164,6 +164,19 @@ test("QD-01 ẩn thao tác sửa liên hệ sau khi đã bàn giao", async () =>
         headers: { "Content-Type": "application/json" },
       });
     }
+    if (url === `/api/transport/orders/${detail.id}/progress`) {
+      return new Response(JSON.stringify({
+        order_id: detail.id,
+        status: "CONFIRMED",
+        fulfillment_status: "IN_TRANSIT",
+        items: [{
+          order_item_id: "item-2",
+          product_code: "AO-02",
+          ordered_quantity: 1,
+          delivered_quantity: 0,
+        }],
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
     throw new Error(`Unexpected request: ${url}`);
   };
 
@@ -171,4 +184,7 @@ test("QD-01 ẩn thao tác sửa liên hệ sau khi đã bàn giao", async () =>
   fireEvent.click(await screen.findByRole("button", { name: "Chi tiết" }));
   await screen.findByText("Mã đơn: DH-LOCKED");
   assert.equal(screen.queryByRole("button", { name: /Sửa địa chỉ/ }), null);
+  assert.equal(screen.queryByRole("button", { name: /Hủy đơn/ }), null);
+  fireEvent.click(screen.getByRole("button", { name: "Tiến độ xử lý" }));
+  await screen.findByText("Đang vận chuyển");
 });

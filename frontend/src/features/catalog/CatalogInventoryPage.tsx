@@ -12,6 +12,7 @@ import {
   MOVEMENT_TYPE_LABELS,
   StatusBadge,
 } from "../../shared/ui/ops-ui";
+import { formatVnd, UNIT_LABELS, type ProductUnit } from "../orders/orders-api";
 import {
   catalogApi,
   type InventoryItem,
@@ -485,8 +486,8 @@ export function CatalogInventoryPage({
                       : "Khai báo sản phẩm mới"}
                   </h2>
                   <p className="ops-card__desc">
-                    Khai báo chính xác khối lượng đơn vị (kg) để hệ thống tự
-                    động tính tải trọng chuyến giao.
+                    Khai báo mã hàng, đơn vị tính, đơn giá niêm yết và khối lượng
+                    đơn vị (tùy chọn).
                   </p>
                 </div>
               </div>
@@ -658,12 +659,12 @@ export function CatalogInventoryPage({
                           <strong>{p.product_code}</strong>
                         </td>
                         <td>{p.name}</td>
-                        <td>{p.unit}</td>
+                        <td>{UNIT_LABELS[p.unit as ProductUnit] ?? p.unit}</td>
                         {coordinator && (
                           <td className="num-col">
                             {p.current_unit_price_vnd === undefined
                               ? "—"
-                              : Number(p.current_unit_price_vnd).toLocaleString("vi-VN") + " ₫"}
+                              : formatVnd(p.current_unit_price_vnd)}
                           </td>
                         )}
                         <td>

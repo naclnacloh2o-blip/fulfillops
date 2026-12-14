@@ -171,7 +171,6 @@ export function OrdersPage({
   }
 
   async function handleLoadProgress(orderId: string) {
-    if (!confirmationWarehouse) return;
     setActionBusy(true);
     setDetailError("");
     try {
@@ -391,7 +390,7 @@ export function OrdersPage({
       <div className="content-head">
         <div>
           <div className="eyebrow pink">
-            <span className="dot" /> QUẢN LÝ ĐƠN HÀNG · WBS 1.7 & 1.9
+            <span className="dot" /> QUẢN LÝ ĐƠN HÀNG
           </div>
           <h1>Đơn hàng</h1>
           <p>
@@ -1026,23 +1025,22 @@ export function OrdersPage({
                 </button>
               )}
 
-              {isCoordinator && selectedOrder.status !== "CANCELLED" && (
+              {isCoordinator &&
+                (selectedOrder.status === "DRAFT" ||
+                  (selectedOrder.status === "CONFIRMED" &&
+                    isCoordinatorOrder(selectedOrder, role) &&
+                    selectedOrder.can_edit_contact === true)) && (
                 <>
-                  {(selectedOrder.status === "DRAFT" ||
-                    (selectedOrder.status === "CONFIRMED" &&
-                      isCoordinatorOrder(selectedOrder, role) &&
-                      selectedOrder.can_edit_contact === true)) && (
-                    <button
-                      type="button"
-                      className="logout-button"
-                      disabled={actionBusy}
-                      onClick={() => openEditForm(selectedOrder)}
-                    >
-                      {selectedOrder.status === "DRAFT"
-                        ? "✎ Sửa đơn"
-                        : "✎ Sửa địa chỉ / điện thoại"}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="logout-button"
+                    disabled={actionBusy}
+                    onClick={() => openEditForm(selectedOrder)}
+                  >
+                    {selectedOrder.status === "DRAFT"
+                      ? "✎ Sửa đơn"
+                      : "✎ Sửa địa chỉ / điện thoại"}
+                  </button>
                   <button
                     type="button"
                     className="logout-button"
@@ -1062,7 +1060,13 @@ export function OrdersPage({
             </div>
           </div>
 
-          {isCoordinator && selectedOrder.status !== "CANCELLED" && <label style={{ display: "block", maxWidth: "520px", marginBottom: "14px", fontSize: "12px", fontWeight: 700 }}>Lý do hủy<input aria-label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={500} style={{ display: "block", width: "100%", height: "40px", marginTop: "6px", padding: "0 12px", borderRadius: "8px", border: "1px solid #e4d6de" }} /></label>}
+          {isCoordinator &&
+            (selectedOrder.status === "DRAFT" ||
+              (selectedOrder.status === "CONFIRMED" &&
+                isCoordinatorOrder(selectedOrder, role) &&
+                selectedOrder.can_edit_contact === true)) && (
+            <label style={{ display: "block", maxWidth: "520px", marginBottom: "14px", fontSize: "12px", fontWeight: 700 }}>Lý do hủy<input aria-label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={500} style={{ display: "block", width: "100%", height: "40px", marginTop: "6px", padding: "0 12px", borderRadius: "8px", border: "1px solid #e4d6de" }} /></label>
+          )}
 
           {isCoordinatorOrder(selectedOrder, role) && (
             <div

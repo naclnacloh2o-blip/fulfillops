@@ -916,7 +916,9 @@ export class OrdersService {
         throw apiError(
           409,
           "ORDER_STATE_CONFLICT",
-          "Đơn hàng đã ở trạng thái CANCELLED.",
+          existing.closedShortAt
+            ? "Không thể hủy đơn hàng đã đóng giao thiếu."
+            : "Đơn hàng đã ở trạng thái CANCELLED.",
         );
       }
 

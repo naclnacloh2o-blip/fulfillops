@@ -128,7 +128,7 @@ export function OrderCsvImportPage({
                   order_code,recipient_name,recipient_phone,delivery_address,product_code,quantity
                 </code>
                 <span className="field-hint">
-                  File Sprint 2 gồm 5 cột, không có recipient_phone, vẫn được hỗ trợ.
+                  Mẫu 5 cột cũ (không có cột recipient_phone) vẫn được hỗ trợ.
                 </span>
               </div>
               <div>

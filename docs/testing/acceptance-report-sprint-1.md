@@ -122,10 +122,10 @@ Danh sách dưới đây so bản nghiệm thu với HEAD nền và gồm các t
 | Thêm | [docs/business/decision-log-sprint-1.md](../business/decision-log-sprint-1.md) |
 | Thêm | [docs/business/overlap-analysis.md](../business/overlap-analysis.md) |
 | Thêm | [docs/functional-requirements.md](../functional-requirements.md) |
-| Chỉnh | [docs/giao-viec-tv3-sprint-1.md](../giao-viec-tv3-sprint-1.md) |
-| Chỉnh | [docs/giao-viec-tv4-sprint-1.md](../giao-viec-tv4-sprint-1.md) |
-| Chỉnh | [docs/giao-viec-tv5-sprint-1.md](../giao-viec-tv5-sprint-1.md) |
-| Chỉnh | [docs/huong-dan-tv3-tv5-sprint-1.md](../huong-dan-tv3-tv5-sprint-1.md) |
+| Lưu lịch sử | `docs/giao-viec-tv3-sprint-1.md` *(đã dọn khỏi bản nộp cuối)* |
+| Lưu lịch sử | `docs/giao-viec-tv4-sprint-1.md` *(đã dọn khỏi bản nộp cuối)* |
+| Lưu lịch sử | `docs/giao-viec-tv5-sprint-1.md` *(đã dọn khỏi bản nộp cuối)* |
+| Lưu lịch sử | `docs/huong-dan-tv3-tv5-sprint-1.md` *(đã dọn khỏi bản nộp cuối)* |
 | Chỉnh | [docs/kiem-thu-sprint-1.md](../kiem-thu-sprint-1.md) |
 | Chỉnh | [docs/nghiep-vu-sprint-1.md](../nghiep-vu-sprint-1.md) |
 | Thêm | [docs/non-functional-requirements.md](../non-functional-requirements.md) |

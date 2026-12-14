@@ -1,5 +1,7 @@
 # DOC-06 · Thiết kế hệ thống Điều phối thực hiện đơn hàng
 
+[Toàn bộ sơ đồ và ảnh giao diện](thiet-ke/README.md)
+
 Các sơ đồ dựa trên nhánh `sprint-3` tại `4a3e2c4` và cập nhật các quyết định nghiệp vụ ngày 13/12. Sơ đồ ca sử dụng dùng ID của SRS Sprint 3. Luồng cài đặt cục bộ lấy từ cấu hình Compose trong repo. QD-01 khóa sửa liên hệ tại lần bàn giao thành công đầu tiên; xem [bằng chứng chạy theo từng phiên bản](ket-qua-kiem-thu-tich-hop.md).
 
 [Yêu cầu nghiệp vụ](01-business-requirements.md) · [Đặc tả chức năng](02-functional-specification.md) · [NFR](03-non-functional-requirements.md) · [Kết quả theo commit](ket-qua-kiem-thu-tich-hop.md)
@@ -13,6 +15,13 @@ Các sơ đồ dựa trên nhánh `sprint-3` tại `4a3e2c4` và cập nhật c�
 React/Vite cung cấp giao diện cho `ADMIN`, `COORDINATOR` và `WAREHOUSE_STAFF`. NestJS phục vụ các API qua prefix `/api`, kiểm phiên, vai trò và phạm vi kho ở phía máy chủ. Các module dùng chung một PostgreSQL qua Prisma. Thành phần giả lập ghi kết quả theo dòng trong module đối soát.
 
 ### 1.1.1. Sơ đồ thành phần
+
+![Thành phần hệ thống](thiet-ke/kien-truc/01-thanh-phan.png)
+
+[Ảnh gốc](thiet-ke/kien-truc/01-thanh-phan.png) · [SVG](thiet-ke/kien-truc/01-thanh-phan.svg)
+
+<details>
+<summary>Tham khảo sơ đồ Mermaid trước đây</summary>
 
 ```mermaid
 flowchart LR
@@ -35,9 +44,18 @@ flowchart LR
     Data --> PG[("PostgreSQL")]
 ```
 
+</details>
+
 [Điều hướng frontend](../../frontend/src/app/App.tsx) · [Module lắp ghép](../../backend/src/app.module.ts) · [Guard NestJS](../../backend/src/modules/auth/auth.module.ts) · [Kết nối Prisma](../../backend/src/database/database.service.ts)
 
 ### 1.1.2. Sơ đồ triển khai cục bộ
+
+![Triển khai Docker](thiet-ke/kien-truc/02-trien-khai.png)
+
+[Ảnh gốc](thiet-ke/kien-truc/02-trien-khai.png) · [SVG](thiet-ke/kien-truc/02-trien-khai.svg)
+
+<details>
+<summary>Tham khảo sơ đồ Mermaid trước đây</summary>
 
 ```mermaid
 flowchart LR
@@ -54,9 +72,18 @@ flowchart LR
     Browser -->|"http://localhost:5173"| FE
 ```
 
+</details>
+
 Compose công bố cổng trên loopback. Migration, seed và bootstrap Admin chạy từ service backend. Kết quả nghiệm thu đã ghi dùng PostgreSQL 16.14 cô lập trên macOS. Xem cách cấu hình và phiên bản đã chạy. [Compose](../../compose.yaml) · [Proxy Vite](../../frontend/vite.config.ts) · [Hướng dẫn demo](../../README.md#luồng-demo-sprint-3) · [Báo cáo nghiệm thu](ket-qua-kiem-thu-tich-hop.md#chạy-lại)
 
-### 1.1.3. Sơ đồ lớp dịch vụ
+### 1.1.3. Sơ đồ lớp và dịch vụ
+
+![Lớp phân tích tổng quan](thiet-ke/class/00-tong-quan.png)
+
+[Ảnh gốc](thiet-ke/class/00-tong-quan.png) · [SVG](thiet-ke/class/00-tong-quan.svg)
+
+<details>
+<summary>Tham khảo sơ đồ Mermaid trước đây</summary>
 
 ```mermaid
 classDiagram
@@ -91,6 +118,8 @@ classDiagram
     CarrierShipmentService ..> DatabaseService
     ReconciliationService ..> DatabaseService
 ```
+
+</details>
 
 `reserveOrderAllocation` là hàm dùng chung trong giao dịch của `OrdersService` và `ReconciliationService`. Mỗi service nhận cùng lớp `DatabaseService` qua cơ chế dependency injection của NestJS. Lớp này kế thừa `PrismaClient` và cấu hình `PrismaPg` để nối PostgreSQL. [Hàm dùng chung](../../backend/src/modules/fulfillment/reserve-order-allocation.ts) · [Lớp truy cập dữ liệu](../../backend/src/database/database.service.ts)
 
@@ -133,6 +162,13 @@ classDiagram
 ### 2.1. Sơ đồ Use Case Tổng thể (`UC-01` .. `UC-25`)
 
 Ba tác nhân và phạm vi ca sử dụng theo [DOC-02](02-functional-specification.md). Quyền theo kho và dữ liệu của nhân viên được kiểm tại API.
+
+![Tổng quan ba vai trò](thiet-ke/use-case/00.png)
+
+[Ảnh gốc](thiet-ke/use-case/00.png) · [SVG](thiet-ke/use-case/00.svg)
+
+<details>
+<summary>Tham khảo sơ đồ Mermaid trước đây</summary>
 
 ```mermaid
 flowchart LR
@@ -222,7 +258,16 @@ flowchart LR
     STAFF --> UC23
 ```
 
+</details>
+
 ### 2.2. Sơ đồ Hoạt động (Activity Diagram) — Luồng Thực hiện Đơn hàng Chính thức
+
+![Luồng thực hiện đơn hàng](thiet-ke/activity/00.png)
+
+[Ảnh gốc](thiet-ke/activity/00.png) · [SVG](thiet-ke/activity/00.svg)
+
+<details>
+<summary>Tham khảo sơ đồ Mermaid trước đây</summary>
 
 ```mermaid
 flowchart TD
@@ -263,11 +308,22 @@ flowchart TD
     C6 -->|"Đã xử lý hết"| S15
 ```
 
+</details>
+
 Vận đơn nháp có thể lập khi lô đang giữ hàng. Điều kiện `READY` được kiểm ở lúc bàn giao. Sơ đồ thể hiện nhánh giao thiếu đã có bằng chứng Chromium. Các nhánh giao bù và khai báo mất được kiểm thêm ngày 13/12 trên bản làm việc.
 
-### 2.3. Sơ đồ Trình tự (Sequence Diagram) — Hai Giao dịch Nguyên tử Trọng yếu
+<a name="23-sơ-đồ-trình-tự-sequence-diagram--hai-giao-dịch-nguyên-tử-trọng-yếu"></a>
+
+### 2.3. Sơ đồ Trình tự (Sequence Diagram) — Xác nhận, bàn giao và đối soát
 
 #### (a) Xác nhận đơn hàng đồng thời Phân bổ 1 kho và Giữ tồn (`UC-14` + `UC-16`)
+
+![Xác nhận đơn và giữ tồn](thiet-ke/sequence/01-xac-nhan.png)
+
+[Ảnh gốc](thiet-ke/sequence/01-xac-nhan.png) · [SVG](thiet-ke/sequence/01-xac-nhan.svg)
+
+<details>
+<summary>Tham khảo sơ đồ Mermaid trước đây</summary>
 
 ```mermaid
 sequenceDiagram
@@ -297,7 +353,16 @@ sequenceDiagram
     end
 ```
 
+</details>
+
 #### (b) Xác nhận bàn giao nguyên lô cho đối tác và Trừ tồn `DEDUCT` (`UC-21`)
+
+![Bàn giao vận đơn](thiet-ke/sequence/02-ban-giao.png)
+
+[Ảnh gốc](thiet-ke/sequence/02-ban-giao.png) · [SVG](thiet-ke/sequence/02-ban-giao.svg)
+
+<details>
+<summary>Tham khảo sơ đồ Mermaid trước đây</summary>
 
 ```mermaid
 sequenceDiagram
@@ -324,7 +389,13 @@ sequenceDiagram
     end
 ```
 
+</details>
+
 Khi đối tác từ chối hoặc phát hiện sai lệch, điều phối viên ghi lý do qua `POST /api/carrier-demo/shipments/:id/handover-rejections`. Vận đơn giữ `DRAFT`. Với lô đủ hàng đang `READY`, hệ thống ghi audit và giữ tác vụ `READY`. Với số đếm lệch trên lô `HELD`, tác vụ `READY` hoặc `IN_PROGRESS` chuyển `BLOCKED`. Hai nhánh đều giữ số dư tồn. [Controller](../../backend/src/modules/transport/carrier-shipment.controller.ts) · [Giao dịch bàn giao](../../backend/src/modules/transport/carrier-shipment.service.ts)
+
+#### (c) Nhận hoàn và xử lý giao thiếu
+
+[Nhận và phân loại hàng hoàn](thiet-ke/sequence/03-nhan-hoan.png) · [Giao bù hoặc đóng thiếu](thiet-ke/sequence/04-giao-bu-dong-thieu.png)
 
 ---
 
@@ -344,6 +415,13 @@ Khi đối tác từ chối hoặc phát hiện sai lệch, điều phối viên
 
 ### 3.2. Sơ đồ Trạng thái Trọng tâm (Nhiệm vụ kho & Vận đơn)
 
+![Trạng thái nhiệm vụ kho](thiet-ke/trang-thai/nhiem-vu-kho.png)
+
+[Ảnh gốc](thiet-ke/trang-thai/nhiem-vu-kho.png) · [SVG](thiet-ke/trang-thai/nhiem-vu-kho.svg)
+
+<details>
+<summary>Tham khảo sơ đồ Mermaid trước đây</summary>
+
 ```mermaid
 stateDiagram-v2
     [*] --> PENDING: UC-14 & UC-16 xác nhận đơn + giữ tồn (RESERVE)
@@ -361,11 +439,20 @@ stateDiagram-v2
     READY --> CANCELLED: UC-14 hủy đơn / UC-16 phân bổ lại (RELEASE)
 ```
 
+</details>
+
 ---
 
 ## 4. Mô hình Dữ liệu Mục tiêu (Target ERD)
 
 Mô hình dữ liệu mục tiêu tập trung đúng vào các thực thể thuộc phạm vi chính thức (loại bỏ khỏi thiết kế nghiệp vụ mới các cấu trúc chuyến xe/tài xế nội bộ, cảnh báo/xếp hạng đề xuất, hạn mức slot đối tác và thu hồi trước bàn giao):
+
+![Dữ liệu nghiệp vụ tổng quan](thiet-ke/erd/00-tong-quan.png)
+
+[Ảnh gốc](thiet-ke/erd/00-tong-quan.png) · [SVG](thiet-ke/erd/00-tong-quan.svg)
+
+<details>
+<summary>Tham khảo sơ đồ Mermaid trước đây</summary>
 
 ```mermaid
 erDiagram
@@ -394,6 +481,8 @@ erDiagram
     ALLOCATION_ITEM ||--o{ RETURN_RECEIPT_LINE : counted_for
     USER ||--o{ AUDIT_LOG : performs
 ```
+
+</details>
 
 ---
 

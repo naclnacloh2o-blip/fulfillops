@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1910" height="975" viewBox="0 0 1910 975"><title>Quản lý kho • Số dư và lịch sử biến động của từng sản phẩm</title><rect width="1910" height="975" fill="white"/><g font-family="Arial, sans-serif" fill="#121212">
+<text x="955" y="54.5" font-size="31" font-weight="700" text-anchor="middle">Quản lý kho • Số dư và lịch sử biến động của từng sản phẩm</text>
+<path d="M310 243l-141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="169" cy="129" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="169" y="136.1" font-size="21" font-weight="400" text-anchor="middle">Mã kho</text>
+<path d="M133.5 140.14h71.0" stroke="#222" stroke-width="1.5" fill="none"/>
+<path d="M310 243l141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="451" cy="129" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="451" y="136.1" font-size="21" font-weight="400" text-anchor="middle">Tên kho</text>
+<path d="M310 243l-141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="169" cy="357" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="169" y="364.1" font-size="21" font-weight="400" text-anchor="middle">Địa chỉ</text>
+<path d="M310 243l141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="451" cy="357" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="451" y="364.1" font-size="21" font-weight="400" text-anchor="middle">Đang hoạt động</text>
+<rect x="164" y="201" width="292" height="84" stroke="#111" stroke-width="2.5" fill="#fffef2"/>
+<text x="310" y="250.8" font-size="23" font-weight="700" text-anchor="middle">Kho hàng</text>
+<path d="M955 243l-141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="814" cy="129" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="814" y="136.1" font-size="21" font-weight="400" text-anchor="middle">Mã số dư</text>
+<path d="M768.5 140.14h91.0" stroke="#222" stroke-width="1.5" fill="none"/>
+<path d="M955 243l141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1096" cy="129" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1096" y="136.1" font-size="21" font-weight="400" text-anchor="middle">Tồn thực tế</text>
+<path d="M955 243l-141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="814" cy="357" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="814" y="364.1" font-size="21" font-weight="400" text-anchor="middle">Lượng đang giữ</text>
+<path d="M955 243l141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1096" cy="357" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1096" y="364.1" font-size="21" font-weight="400" text-anchor="middle">Phiên bản</text>
+<rect x="809" y="201" width="292" height="84" stroke="#111" stroke-width="2.5" fill="#fffef2"/>
+<text x="955" y="250.8" font-size="23" font-weight="700" text-anchor="middle">Số dư tồn kho</text>
+<path d="M1600 243l-141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1459" cy="129" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1459" y="136.1" font-size="21" font-weight="400" text-anchor="middle">Mã sản phẩm</text>
+<path d="M1393.5 140.14h131.0" stroke="#222" stroke-width="1.5" fill="none"/>
+<path d="M1600 243l141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1741" cy="129" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1741" y="136.1" font-size="21" font-weight="400" text-anchor="middle">Tên sản phẩm</text>
+<path d="M1600 243l-141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1459" cy="357" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1459" y="364.1" font-size="21" font-weight="400" text-anchor="middle">Đơn vị tính</text>
+<path d="M1600 243l141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1741" cy="357" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1741" y="364.1" font-size="21" font-weight="400" text-anchor="middle">Giá hiện tại</text>
+<rect x="1454" y="201" width="292" height="84" stroke="#111" stroke-width="2.5" fill="#fffef2"/>
+<text x="1600" y="250.8" font-size="23" font-weight="700" text-anchor="middle">Sản phẩm</text>
+<path d="M310 688l-141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="169" cy="574" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="169" y="581.1" font-size="21" font-weight="400" text-anchor="middle">Mã biến động</text>
+<path d="M103.5 585.14h131.0" stroke="#222" stroke-width="1.5" fill="none"/>
+<path d="M310 688l-141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="169" cy="802" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="169" y="809.1" font-size="21" font-weight="400" text-anchor="middle">Loại biến động</text>
+<path d="M310 688l141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="451" cy="802" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="451" y="809.1" font-size="21" font-weight="400" text-anchor="middle">Mức thay đổi tồn</text>
+<rect x="164" y="646" width="292" height="84" stroke="#111" stroke-width="2.5" fill="#fffef2"/>
+<text x="310" y="695.8" font-size="23" font-weight="700" text-anchor="middle">Biến động kho</text>
+<path d="M955 688l-141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="814" cy="574" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="814" y="581.1" font-size="21" font-weight="400" text-anchor="middle">Tên đăng nhập</text>
+<path d="M741.5 585.14h145.0" stroke="#222" stroke-width="1.5" fill="none"/>
+<path d="M955 688l141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1096" cy="574" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1096" y="581.1" font-size="21" font-weight="400" text-anchor="middle">Vai trò</text>
+<path d="M955 688l-141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="814" cy="802" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="814" y="809.1" font-size="21" font-weight="400" text-anchor="middle">Họ tên</text>
+<path d="M955 688l141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1096" cy="802" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1096" y="809.1" font-size="21" font-weight="400" text-anchor="middle">Đang hoạt động</text>
+<rect x="809" y="646" width="292" height="84" stroke="#111" stroke-width="2.5" fill="#fffef2"/>
+<text x="955" y="695.8" font-size="23" font-weight="700" text-anchor="middle">Tài khoản</text>
+<path d="M1600 688l-141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1459" cy="574" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1459" y="581.1" font-size="21" font-weight="400" text-anchor="middle">Mã nhật ký</text>
+<path d="M1406.0 585.14h106.0" stroke="#222" stroke-width="1.5" fill="none"/>
+<path d="M1600 688l141 -114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1741" cy="574" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1741" y="581.1" font-size="21" font-weight="400" text-anchor="middle">Thao tác</text>
+<path d="M1600 688l-141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1459" cy="802" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1459" y="809.1" font-size="21" font-weight="400" text-anchor="middle">Thời điểm</text>
+<path d="M1600 688l141 114" stroke="#222" stroke-width="1.7" fill="none"/>
+<ellipse cx="1741" cy="802" rx="124" ry="42" stroke="#333" stroke-width="1.8" fill="white"/>
+<text x="1741" y="809.1" font-size="21" font-weight="400" text-anchor="middle">Lý do</text>
+<rect x="1454" y="646" width="292" height="84" stroke="#111" stroke-width="2.5" fill="#fffef2"/>
+<text x="1600" y="695.8" font-size="23" font-weight="700" text-anchor="middle">Nhật ký thao tác</text>
+<path d="M456 243L809 243" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M468 231L468 255" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M485 231L485 255" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M808 256L786 243L808 230" stroke="#222" stroke-width="2" fill="none"/>
+<circle cx="775" cy="243" r="7.7" stroke="#222" stroke-width="2" fill="white"/>
+<path d="M519 243l113 -60 113 60 -113 60Z" stroke="#222" stroke-width="2" fill="#fff"/>
+<text x="632" y="249.8" font-size="20" font-weight="400" text-anchor="middle">Theo dõi</text>
+<path d="M1101 243L1454 243" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M1102 230L1124 243L1102 256" stroke="#222" stroke-width="2" fill="none"/>
+<circle cx="1135" cy="243" r="7.7" stroke="#222" stroke-width="2" fill="white"/>
+<path d="M1442 255L1442 231" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M1425 255L1425 231" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M1164 243l113 -60 113 60 -113 60Z" stroke="#222" stroke-width="2" fill="#fff"/>
+<text x="1277" y="249.8" font-size="20" font-weight="400" text-anchor="middle">Của sản phẩm</text>
+<path d="M310 285L310 646" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M322 297L298 297" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M322 314L298 314" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M297 645L310 623L323 645" stroke="#222" stroke-width="2" fill="none"/>
+<circle cx="310" cy="612" r="7.7" stroke="#222" stroke-width="2" fill="white"/>
+<path d="M197 465l113 -60 113 60 -113 60Z" stroke="#222" stroke-width="2" fill="#fff"/>
+<text x="310" y="471.8" font-size="20" font-weight="400" text-anchor="middle">Ghi sổ</text>
+<path d="M456 688L809 688" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M457 675L479 688L457 701" stroke="#222" stroke-width="2" fill="none"/>
+<circle cx="490" cy="688" r="7.7" stroke="#222" stroke-width="2" fill="white"/>
+<path d="M797 700L797 676" stroke="#222" stroke-width="2" fill="none"/>
+<circle cx="775" cy="688" r="7.7" stroke="#222" stroke-width="2" fill="white"/>
+<path d="M519 688l113 -60 113 60 -113 60Z" stroke="#222" stroke-width="2" fill="#fff"/>
+<text x="632" y="682.3" font-size="20" font-weight="400" text-anchor="middle">Do người</text>
+<text x="632" y="707.3" font-size="20" font-weight="400" text-anchor="middle">dùng ghi</text>
+<path d="M1101 688L1454 688" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M1113 676L1113 700" stroke="#222" stroke-width="2" fill="none"/>
+<circle cx="1135" cy="688" r="7.7" stroke="#222" stroke-width="2" fill="white"/>
+<path d="M1453 701L1431 688L1453 675" stroke="#222" stroke-width="2" fill="none"/>
+<circle cx="1420" cy="688" r="7.7" stroke="#222" stroke-width="2" fill="white"/>
+<path d="M1164 688l113 -60 113 60 -113 60Z" stroke="#222" stroke-width="2" fill="#fff"/>
+<text x="1277" y="694.8" font-size="20" font-weight="400" text-anchor="middle">Thực hiện</text>
+<path d="M1600 285V465H634V586H434V646" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M1612 297L1588 297" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M1612 314L1588 314" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M421 645L434 623L447 645" stroke="#222" stroke-width="2" fill="none"/>
+<circle cx="434" cy="612" r="7.7" stroke="#222" stroke-width="2" fill="white"/>
+<path d="M842 465l113 -60 113 60 -113 60Z" stroke="#222" stroke-width="2" fill="#fff"/>
+<text x="955" y="471.8" font-size="20" font-weight="400" text-anchor="middle">Có biến động</text>
+<path d="M100 889H1810" stroke="#222" stroke-width="1.2" fill="none"/>
+<path d="M110 907v32 M110 923h70" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M122 911L122 935" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M139 911L139 935" stroke="#222" stroke-width="2" fill="none"/>
+<text x="298" y="929.8" font-size="20" font-weight="400" text-anchor="middle">Đúng một</text>
+<path d="M455 907v32 M455 923h70" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M467 911L467 935" stroke="#222" stroke-width="2" fill="none"/>
+<circle cx="489" cy="923" r="7.7" stroke="#222" stroke-width="2" fill="white"/>
+<text x="643" y="929.8" font-size="20" font-weight="400" text-anchor="middle">Không hoặc một</text>
+<path d="M800 907v32 M800 923h70" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M801 910L823 923L801 936" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M829 911L829 935" stroke="#222" stroke-width="2" fill="none"/>
+<text x="988" y="929.8" font-size="20" font-weight="400" text-anchor="middle">Ít nhất một</text>
+<path d="M1145 907v32 M1145 923h70" stroke="#222" stroke-width="2" fill="none"/>
+<path d="M1146 910L1168 923L1146 936" stroke="#222" stroke-width="2" fill="none"/>
+<circle cx="1179" cy="923" r="7.7" stroke="#222" stroke-width="2" fill="white"/>
+<text x="1333" y="929.8" font-size="20" font-weight="400" text-anchor="middle">Không hoặc nhiều</text>
+<text x="1639" y="929.5" font-size="19" font-weight="400" text-anchor="middle">Gạch chân chỉ thuộc tính định danh</text>
+</g></svg>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 732" width="1200" height="732"><title>Danh mục và tồn kho</title><rect width="100%" height="100%" fill="white"/><g font-family="Arial, sans-serif" text-anchor="middle" fill="#182f46"><rect x="214" y="18" width="772" height="696" stroke="#263f54" stroke-width="2" fill="#fcfdff"/>
+<text x="600" y="54" font-size="24" font-weight="700" fill="#182f46">Danh mục và tồn kho</text>
+<text x="600" y="80" font-size="16" font-weight="400" fill="#486478">Hệ thống điều phối thực hiện đơn hàng</text>
+<path d="M110 245.0 H195 L303 144 H347" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M110 245.0 H195 L303 245 H347" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M110 245.0 H195 L303 346 H347" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<g stroke="#182f46" stroke-width="3" fill="#fff7bf" stroke-linecap="round" transform="translate(110 245.0)"><circle cy="-35" r="14"/><path d="M0 -21V18M-23 -6H23M-19 43L0 18L19 43" fill="none"/></g>
+<text x="110" y="316.0" font-size="19" font-weight="700" fill="#182f46">Nhân viên kho</text>
+<path d="M1090 396.5 H1005 L897 144 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 396.5 H1005 L897 245 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 396.5 H1005 L897 346 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 396.5 H1005 L897 447 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 396.5 H1005 L897 548 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 396.5 H1005 L897 649 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<g stroke="#182f46" stroke-width="3" fill="#fff7bf" stroke-linecap="round" transform="translate(1090 396.5)"><circle cy="-35" r="14"/><path d="M0 -21V18M-23 -6H23M-19 43L0 18L19 43" fill="none"/></g>
+<text x="1090" y="467.5" font-size="19" font-weight="700" fill="#182f46">Điều phối viên</text>
+<ellipse cx="600" cy="144" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="138" font-size="18" font-weight="600" fill="#182f46">Tra cứu danh mục sản phẩm</text>
+<text x="600" y="162" font-size="15" font-weight="400" fill="#58616b">UC-05</text>
+<ellipse cx="600" cy="245" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="239" font-size="18" font-weight="600" fill="#182f46">Tra cứu danh mục kho hàng</text>
+<text x="600" y="263" font-size="15" font-weight="400" fill="#58616b">UC-06</text>
+<ellipse cx="600" cy="346" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="340" font-size="18" font-weight="600" fill="#182f46">Tra cứu tồn kho</text>
+<text x="600" y="364" font-size="15" font-weight="400" fill="#58616b">UC-08</text>
+<ellipse cx="600" cy="447" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="441" font-size="18" font-weight="600" fill="#182f46">Quản lý danh mục sản phẩm và kho hàng</text>
+<text x="600" y="465" font-size="15" font-weight="400" fill="#58616b">UC-07</text>
+<ellipse cx="600" cy="548" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="542" font-size="18" font-weight="600" fill="#182f46">Khởi tạo và điều chỉnh tồn kho</text>
+<text x="600" y="566" font-size="15" font-weight="400" fill="#58616b">UC-09</text>
+<ellipse cx="600" cy="649" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="643" font-size="18" font-weight="600" fill="#182f46">Tra cứu lịch sử biến động tồn</text>
+<text x="600" y="667" font-size="15" font-weight="400" fill="#58616b">UC-10</text>
+</g></svg>

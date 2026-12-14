@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1110" viewBox="0 0 1600 1110"><title>Sơ đồ triển khai • Cấu hình Docker Compose mặc định</title><defs><marker id="arr" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M1 1L16 9L1 17" fill="none" stroke="#111" stroke-width="2"/></marker></defs><rect width="100%" height="100%" fill="white"/><g font-family="Arial, sans-serif" fill="#111" stroke-linejoin="round">
+<text x="800" y="49" font-size="31" text-anchor="middle" font-weight="700">Sơ đồ triển khai • Cấu hình Docker Compose mặc định</text>
+<path d="M38 112l22 -22h1490l-22 22Z" stroke="#111" stroke-width="2" fill="#fffdd4" />
+<path d="M1528 112l22 -22v963l-22 22Z" stroke="#111" stroke-width="2" fill="#e9e7b9" />
+<rect x="38" y="112" width="1490" height="963" fill="#fffef0" stroke="#111" stroke-width="2"/>
+<text x="783.0" y="143" font-size="19" text-anchor="middle" font-weight="400">«Thiết bị»</text>
+<text x="783.0" y="177" font-size="25" text-anchor="middle" font-weight="700">Máy tính trình diễn</text>
+<path d="M88 293l14 -14h430l-14 14Z" stroke="#111" stroke-width="2" fill="#fffdd4" />
+<path d="M518 293l14 -14v242l-14 14Z" stroke="#111" stroke-width="2" fill="#e9e7b9" />
+<rect x="88" y="293" width="430" height="242" fill="#fffef0" stroke="#111" stroke-width="2"/>
+<text x="303.0" y="324" font-size="19" text-anchor="middle" font-weight="400">«Môi trường thực thi»</text>
+<text x="303.0" y="358" font-size="25" text-anchor="middle" font-weight="700">Trình duyệt</text>
+<rect x="105" y="389" width="396" height="102" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<path d="M460 401h17l10 10v22h-27Z M477 401v10h10" stroke="#111" stroke-width="2" fill="none" />
+<text x="303.0" y="428" font-size="22" text-anchor="middle" font-weight="700">Giao diện React</text>
+<text x="303.0" y="465" font-size="20" text-anchor="middle" font-weight="400">Ba vai trò sử dụng hệ thống</text>
+<rect x="736" y="211" width="753" height="820" fill="#fff" stroke="#111" stroke-width="2"/>
+<text x="1112" y="250" font-size="24" text-anchor="middle" font-weight="700">Mạng nội bộ Docker Compose</text>
+<path d="M818 302l14 -14h572l-14 14Z" stroke="#111" stroke-width="2" fill="#fffdd4" />
+<path d="M1390 302l14 -14v198l-14 14Z" stroke="#111" stroke-width="2" fill="#e9e7b9" />
+<rect x="818" y="302" width="572" height="198" fill="#fffef0" stroke="#111" stroke-width="2"/>
+<text x="1104.0" y="333" font-size="19" text-anchor="middle" font-weight="400">«Dịch vụ giao diện»</text>
+<text x="1104.0" y="367" font-size="25" text-anchor="middle" font-weight="700">Vite · cổng 5173</text>
+<rect x="839" y="384" width="530" height="102" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<path d="M1328 396h17l10 10v22h-27Z M1345 396v10h10" stroke="#111" stroke-width="2" fill="none" />
+<text x="1104.0" y="423" font-size="22" text-anchor="middle" font-weight="700">Tệp giao diện và cấu hình</text>
+<text x="1104.0" y="460" font-size="20" text-anchor="middle" font-weight="400">Phục vụ trang và chuyển tiếp yêu cầu</text>
+<path d="M532 431H818" stroke="#111" stroke-width="2" fill="none" />
+<text x="634" y="385" font-size="20" text-anchor="middle" font-weight="700">HTTP</text>
+<text x="634" y="413" font-size="20" text-anchor="middle" font-weight="400">localhost:5173</text>
+<path d="M1104 500V596" stroke="#111" stroke-width="2" fill="none" />
+<text x="944" y="550" font-size="20" text-anchor="middle" font-weight="700">HTTP · /api</text>
+<text x="1261" y="550" font-size="20" text-anchor="middle" font-weight="400">backend:3000</text>
+<path d="M818 610l14 -14h572l-14 14Z" stroke="#111" stroke-width="2" fill="#fffdd4" />
+<path d="M1390 610l14 -14v198l-14 14Z" stroke="#111" stroke-width="2" fill="#e9e7b9" />
+<rect x="818" y="610" width="572" height="198" fill="#fffef0" stroke="#111" stroke-width="2"/>
+<text x="1104.0" y="641" font-size="19" text-anchor="middle" font-weight="400">«Dịch vụ xử lý»</text>
+<text x="1104.0" y="675" font-size="25" text-anchor="middle" font-weight="700">NestJS · cổng 3000</text>
+<rect x="839" y="692" width="530" height="102" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<path d="M1328 704h17l10 10v22h-27Z M1345 704v10h10" stroke="#111" stroke-width="2" fill="none" />
+<text x="1104.0" y="731" font-size="22" text-anchor="middle" font-weight="700">Ứng dụng máy chủ</text>
+<text x="1104.0" y="768" font-size="20" text-anchor="middle" font-weight="400">Xử lý nghiệp vụ và truy cập dữ liệu</text>
+<path d="M1104 808V870" stroke="#111" stroke-width="2" fill="none" />
+<text x="955" y="852" font-size="20" text-anchor="middle" font-weight="700">PostgreSQL</text>
+<text x="1259" y="852" font-size="20" text-anchor="middle" font-weight="400">postgres:5432</text>
+<path d="M818 884l14 -14h572l-14 14Z" stroke="#111" stroke-width="2" fill="#fffdd4" />
+<path d="M1390 884l14 -14v116l-14 14Z" stroke="#111" stroke-width="2" fill="#e9e7b9" />
+<rect x="818" y="884" width="572" height="116" fill="#fffef0" stroke="#111" stroke-width="2"/>
+<text x="1104.0" y="915" font-size="19" text-anchor="middle" font-weight="400">«Dịch vụ cơ sở dữ liệu»</text>
+<text x="1104.0" y="949" font-size="25" text-anchor="middle" font-weight="700">PostgreSQL 17 · cổng 5432</text>
+<text x="1104" y="979" font-size="20" text-anchor="middle" font-weight="400">Lưu dữ liệu nghiệp vụ</text>
+<path d="M88 884l14 -14h430l-14 14Z" stroke="#111" stroke-width="2" fill="#fffdd4" />
+<path d="M518 884l14 -14v116l-14 14Z" stroke="#111" stroke-width="2" fill="#e9e7b9" />
+<rect x="88" y="884" width="430" height="116" fill="#fffef0" stroke="#111" stroke-width="2"/>
+<text x="303.0" y="915" font-size="19" text-anchor="middle" font-weight="400">«Vùng lưu trữ Docker»</text>
+<text x="303.0" y="949" font-size="25" text-anchor="middle" font-weight="700">Dữ liệu PostgreSQL</text>
+<text x="303" y="979" font-size="19" text-anchor="middle" font-weight="400">Giữ dữ liệu khi dừng dịch vụ</text>
+<path d="M532 942H818" stroke="#111" stroke-width="2" fill="none" />
+<text x="634" y="924" font-size="19" text-anchor="middle" font-weight="400">Gắn ổ dữ liệu</text>
+<text x="300" y="641" font-size="23" text-anchor="middle" font-weight="700">Cổng trên máy cục bộ</text>
+<text x="300" y="690" font-size="21" text-anchor="middle" font-weight="400">Giao diện   ·   5173</text>
+<text x="300" y="729" font-size="21" text-anchor="middle" font-weight="400">Máy chủ ứng dụng   ·   3000</text>
+<text x="300" y="768" font-size="21" text-anchor="middle" font-weight="400">Cơ sở dữ liệu   ·   5432</text>
+<text x="300" y="821" font-size="19" text-anchor="middle" font-weight="400">Theo cấu hình mặc định</text>
+</g></svg>

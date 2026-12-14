@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1170" viewBox="0 0 1600 1170"><title>Sơ đồ thành phần • Hệ thống điều phối thực hiện đơn hàng</title><defs><marker id="arr" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M1 1L16 9L1 17" fill="none" stroke="#111" stroke-width="2"/></marker></defs><rect width="100%" height="100%" fill="white"/><g font-family="Arial, sans-serif" fill="#111" stroke-linejoin="round">
+<text x="800" y="49" font-size="31" text-anchor="middle" font-weight="700">Sơ đồ thành phần • Hệ thống điều phối thực hiện đơn hàng</text>
+<rect x="529" y="85" width="542" height="110" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1027" y="98" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="1021" y="104" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1021" y="117" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="800.0" y="121" font-size="23" text-anchor="middle" font-weight="700">Giao diện người dùng</text>
+<text x="800.0" y="155" font-size="20" text-anchor="middle" font-weight="400">Màn hình theo vai trò trên trình duyệt</text>
+<rect x="55" y="265" width="1490" height="687" fill="#fffef4" stroke="#111" stroke-width="2"/>
+<text x="255" y="305" font-size="24" text-anchor="middle" font-weight="700">Ứng dụng máy chủ · NestJS</text>
+<rect x="522" y="319" width="556" height="104" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1034" y="332" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="1028" y="338" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1028" y="351" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="800.0" y="355" font-size="23" text-anchor="middle" font-weight="700">Tiếp nhận yêu cầu</text>
+<text x="800.0" y="389" font-size="20" text-anchor="middle" font-weight="400">Chuyển yêu cầu đến chức năng tương ứng</text>
+<rect x="1118" y="319" width="397" height="104" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1471" y="332" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="1465" y="338" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1465" y="351" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="1316.5" y="355" font-size="23" text-anchor="middle" font-weight="700">Xác thực và phân quyền</text>
+<text x="1316.5" y="389" font-size="20" text-anchor="middle" font-weight="400">Kiểm tra phiên và vai trò</text>
+<path d="M800 195V318" stroke="#111" stroke-width="2" fill="none" stroke-dasharray="10 7" marker-end="url(#arr)"/>
+<text x="947" y="240" font-size="21" text-anchor="middle" font-weight="400">Gửi yêu cầu qua /api</text>
+<path d="M1078 370H1117" stroke="#111" stroke-width="2" fill="none" stroke-dasharray="10 7" marker-end="url(#arr)"/>
+<rect x="88" y="488" width="1424" height="329" fill="#fff" stroke="#111" stroke-width="2"/>
+<text x="295" y="523" font-size="22" text-anchor="middle" font-weight="700">Các chức năng nghiệp vụ</text>
+<path d="M800 423V487" stroke="#111" stroke-width="2" fill="none" stroke-dasharray="10 7" marker-end="url(#arr)"/>
+<rect x="112" y="546" width="448" height="102" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="516" y="559" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="510" y="565" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="510" y="578" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="336.0" y="582" font-size="23" text-anchor="middle" font-weight="700">Quản trị</text>
+<text x="336.0" y="616" font-size="20" text-anchor="middle" font-weight="400">Tài khoản và đối tác</text>
+<rect x="576" y="546" width="448" height="102" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="980" y="559" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="974" y="565" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="974" y="578" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="800.0" y="582" font-size="23" text-anchor="middle" font-weight="700">Danh mục và tồn kho</text>
+<text x="800.0" y="616" font-size="20" text-anchor="middle" font-weight="400">Sản phẩm, kho và số dư</text>
+<rect x="1040" y="546" width="448" height="102" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1444" y="559" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="1438" y="565" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1438" y="578" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="1264.0" y="582" font-size="23" text-anchor="middle" font-weight="700">Vận chuyển</text>
+<text x="1264.0" y="616" font-size="20" text-anchor="middle" font-weight="400">Vận đơn và bàn giao</text>
+<rect x="112" y="695" width="420" height="99" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="488" y="708" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="482" y="714" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="482" y="727" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="322.0" y="731" font-size="23" text-anchor="middle" font-weight="700">Đơn hàng</text>
+<text x="322.0" y="765" font-size="20" text-anchor="middle" font-weight="400">Nhập đơn và xác nhận</text>
+<rect x="590" y="682" width="420" height="123" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="966" y="695" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="960" y="701" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="960" y="714" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="800.0" y="718" font-size="23" text-anchor="middle" font-weight="700">Thực hiện đơn hàng</text>
+<text x="800.0" y="752" font-size="20" text-anchor="middle" font-weight="400">Giữ hàng và tạo nhiệm vụ</text>
+<text x="800.0" y="780" font-size="20" text-anchor="middle" font-weight="400">Phân công, soạn hàng</text>
+<rect x="1068" y="695" width="420" height="99" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1444" y="708" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="1438" y="714" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1438" y="727" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="1278.0" y="731" font-size="23" text-anchor="middle" font-weight="700">Đối soát</text>
+<text x="1278.0" y="765" font-size="20" text-anchor="middle" font-weight="400">Kết quả giao, nhận hoàn và giao bù</text>
+<path d="M532 745H589" stroke="#111" stroke-width="2" fill="none" stroke-dasharray="10 7" marker-end="url(#arr)"/>
+<path d="M1068 745H1011" stroke="#111" stroke-width="2" fill="none" stroke-dasharray="10 7" marker-end="url(#arr)"/>
+<text x="800" y="672" font-size="18" text-anchor="middle" font-weight="400"></text>
+<rect x="532" y="855" width="536" height="88" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1024" y="868" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="1018" y="874" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1018" y="887" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="800.0" y="891" font-size="23" text-anchor="middle" font-weight="700">Truy cập dữ liệu</text>
+<text x="800.0" y="925" font-size="20" text-anchor="middle" font-weight="400">Truy vấn và cập nhật qua Prisma</text>
+<path d="M800 817V854" stroke="#111" stroke-width="2" fill="none" stroke-dasharray="10 7" marker-end="url(#arr)"/>
+<path d="M1317 423V456H1529V896H1069" stroke="#111" stroke-width="2" fill="none" stroke-dasharray="10 7" marker-end="url(#arr)"/>
+<rect x="532" y="1019" width="536" height="103" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1024" y="1032" width="28" height="32" fill="none" stroke="#111" stroke-width="2"/>
+<rect x="1018" y="1038" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<rect x="1018" y="1051" width="14" height="7" fill="#ffffcc" stroke="#111" stroke-width="2"/>
+<text x="800.0" y="1055" font-size="23" text-anchor="middle" font-weight="700">Cơ sở dữ liệu</text>
+<text x="800.0" y="1089" font-size="20" text-anchor="middle" font-weight="400">PostgreSQL</text>
+<path d="M800 943V1018" stroke="#111" stroke-width="2" fill="none" stroke-dasharray="10 7" marker-end="url(#arr)"/>
+<text x="952" y="985" font-size="21" text-anchor="middle" font-weight="400">Truy vấn dữ liệu</text>
+</g></svg>

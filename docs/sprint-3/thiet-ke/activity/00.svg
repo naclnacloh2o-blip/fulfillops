@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1390" height="1550" viewBox="-20 0 1390 1550"><title>Thực hiện đơn hàng</title>
+<defs><marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="15" markerHeight="15" refX="13" refY="7" orient="auto"><path d="M1 1L13 7L1 13" stroke="#161616" stroke-width="1.8" fill="none"/></marker></defs>
+<rect x="-20" width="1390" height="1550" fill="white"/><g font-family="Arial, sans-serif" fill="#101010">
+<text x="675.0" y="38" font-size="25" font-weight="700" text-anchor="middle">Thực hiện đơn hàng</text>
+<rect y="61" width="1350" height="56" fill="#ffffcb"/><path d="M0 61H1350V1530H0Z M0 117H1350" stroke="#111" stroke-width="2.4" fill="none"/>
+<text x="225" y="97" font-size="22" font-weight="600" text-anchor="middle">Điều phối viên</text>
+<path d="M450 61V1530" stroke="#111" stroke-width="2"/>
+<text x="675" y="97" font-size="22" font-weight="600" text-anchor="middle">Hệ thống</text>
+<path d="M900 61V1530" stroke="#111" stroke-width="2"/>
+<text x="1125" y="97" font-size="22" font-weight="600" text-anchor="middle">Nhân viên kho</text>
+<circle cx="225" cy="151" r="13"/>
+<rect x="53.0" y="223.0" width="344" height="46" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="225" y="253.0" font-size="19" font-weight="400" text-anchor="middle">Tạo đơn hoặc nhập tệp CSV</text>
+<rect x="525.0" y="215.0" width="300" height="62" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="675" y="241.0" font-size="19" font-weight="400" text-anchor="middle">Lưu đơn nháp và kiểm tra</text>
+<text x="675" y="265.0" font-size="19" font-weight="400" text-anchor="middle">tồn khả dụng theo kho</text>
+<path d="M652 310l23 -16 23 16 -23 16Z" stroke="#111" stroke-width="2.2" fill="#ffffcd"/>
+<rect x="53.0" y="364.0" width="344" height="62" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="225" y="390.0" font-size="19" font-weight="400" text-anchor="middle">Chọn một kho và</text>
+<text x="225" y="414.0" font-size="19" font-weight="400" text-anchor="middle">xác nhận đơn</text>
+<path d="M829 160l23 -16 23 16 -23 16Z" stroke="#111" stroke-width="2.2" fill="#ffffcd"/>
+<rect x="520.0" y="137.0" width="290" height="46" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="665" y="167.0" font-size="19" font-weight="400" text-anchor="middle">Giữ nguyên đơn nháp</text>
+<circle cx="481" cy="160" r="17" stroke="#111" fill="white" stroke-width="2.4"/>
+<circle cx="481" cy="160" r="12"/>
+<rect x="503.0" y="364.0" width="344" height="62" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="675" y="390.0" font-size="19" font-weight="400" text-anchor="middle">Xác nhận và giữ tồn</text>
+<text x="675" y="414.0" font-size="19" font-weight="400" text-anchor="middle">trong cùng giao dịch</text>
+<path d="M652 490l23 -16 23 16 -23 16Z" stroke="#111" stroke-width="2.2" fill="#ffffcd"/>
+<path d="M202 522l23 -16 23 16 -23 16Z" stroke="#111" stroke-width="2.2" fill="#ffffcd"/>
+<circle cx="85" cy="522" r="16" fill="white" stroke="#111" stroke-width="1.8"/>
+<text x="85" y="528" font-size="17" font-weight="600" text-anchor="middle">A</text>
+<rect x="53.0" y="549.0" width="344" height="46" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="225" y="579.0" font-size="19" font-weight="400" text-anchor="middle">Phân công nhiệm vụ kho</text>
+<rect x="953.0" y="549.0" width="344" height="46" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="1125" y="579.0" font-size="19" font-weight="400" text-anchor="middle">Soạn và kiểm đếm hàng</text>
+<rect x="503.0" y="637.0" width="344" height="46" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="675" y="667.0" font-size="19" font-weight="400" text-anchor="middle">Ghi nhận sẵn sàng bàn giao</text>
+<rect x="53.0" y="724.0" width="344" height="62" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="225" y="750.0" font-size="19" font-weight="400" text-anchor="middle">Lập hoặc chọn vận đơn nháp</text>
+<text x="225" y="774.0" font-size="19" font-weight="400" text-anchor="middle">và xác nhận bàn giao đủ</text>
+<rect x="503.0" y="724.0" width="344" height="62" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="675" y="750.0" font-size="19" font-weight="400" text-anchor="middle">Trừ tồn thực tế và giảm tồn giữ</text>
+<text x="675" y="774.0" font-size="19" font-weight="400" text-anchor="middle">khi bàn giao thành công</text>
+<rect x="53.0" y="819.0" width="344" height="46" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="225" y="849.0" font-size="19" font-weight="400" text-anchor="middle">Ghi kết quả giao từng dòng</text>
+<rect x="503.0" y="909.0" width="344" height="46" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="675" y="939.0" font-size="19" font-weight="400" text-anchor="middle">Đối chiếu với số lượng đặt</text>
+<path d="M652 1014l23 -16 23 16 -23 16Z" stroke="#111" stroke-width="2.2" fill="#ffffcd"/>
+<rect x="668.5" y="1072.0" width="205" height="46" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="771" y="1102.0" font-size="19" font-weight="400" text-anchor="middle">Hoàn tất đơn</text>
+<circle cx="771" cy="1161" r="17" stroke="#111" fill="white" stroke-width="2.4"/>
+<circle cx="771" cy="1161" r="12"/>
+<rect x="53.0" y="1072.0" width="344" height="46" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="225" y="1102.0" font-size="19" font-weight="400" text-anchor="middle">Thống nhất với khách hàng</text>
+<path d="M202 1179l23 -16 23 16 -23 16Z" stroke="#111" stroke-width="2.2" fill="#ffffcd"/>
+<rect x="953.0" y="1224.0" width="344" height="62" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="1125" y="1250.0" font-size="19" font-weight="400" text-anchor="middle">Nhận và phân loại hàng hoàn</text>
+<text x="1125" y="1274.0" font-size="19" font-weight="400" text-anchor="middle">tại kho gốc</text>
+<rect x="503.0" y="1224.0" width="344" height="62" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="675" y="1250.0" font-size="19" font-weight="400" text-anchor="middle">Giữ tồn cho lô bổ sung sau khi</text>
+<text x="675" y="1274.0" font-size="19" font-weight="400" text-anchor="middle">hoàn đủ và kho gốc đủ hàng</text>
+<circle cx="380" cy="1255" r="16" fill="white" stroke="#111" stroke-width="1.8"/>
+<text x="380" y="1261" font-size="17" font-weight="600" text-anchor="middle">A</text>
+<rect x="53.0" y="1349.0" width="344" height="62" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="225" y="1375.0" font-size="19" font-weight="400" text-anchor="middle">Đối soát các lô và ghi nhận</text>
+<text x="225" y="1399.0" font-size="19" font-weight="400" text-anchor="middle">hàng mất nếu có</text>
+<rect x="503.0" y="1349.0" width="344" height="62" rx="9" fill="#ffffcd" stroke="#111" stroke-width="2.3"/>
+<text x="675" y="1375.0" font-size="19" font-weight="400" text-anchor="middle">Đóng đơn giao thiếu khi</text>
+<text x="675" y="1399.0" font-size="19" font-weight="400" text-anchor="middle">không còn việc mở và số dư khớp</text>
+<circle cx="675" cy="1474" r="17" stroke="#111" fill="white" stroke-width="2.4"/>
+<circle cx="675" cy="1474" r="12"/>
+<path d="M225 164V222" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M397 246H524" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M675 277V293" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M652 310H225V363" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M397 395H502" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M698 310H852V177" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M829 160H811" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M520 160H499" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M675 426V473" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M652 490H225V505" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M698 490H888V160H876" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M225 538V548" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M101 522H201" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M397 572H952" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M1125 595V660H848" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M503 660H225V723" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M397 755H502" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M675 786V842H398" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M225 865V932H502" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M675 955V997" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M698 1014H771V1071" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M771 1118V1143" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M652 1014H225V1071" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M225 1118V1162" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M248 1179H407V1196H1125V1223" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M953 1255H848" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M503 1255H397" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M225 1195V1348" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M397 1380H502" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<path d="M675 1411V1456" stroke="#161616" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+<text stroke="white" stroke-width="6" paint-order="stroke" x="331" y="298" font-size="17" font-weight="500" text-anchor="middle">[Có kho đủ mọi dòng]</text>
+<text stroke="white" stroke-width="6" paint-order="stroke" x="779" y="298" font-size="17" font-weight="500" text-anchor="middle">[Không đủ]</text>
+<text stroke="white" stroke-width="6" paint-order="stroke" x="353" y="478" font-size="17" font-weight="500" text-anchor="middle">[Đã giữ tồn]</text>
+<text stroke="white" stroke-width="6" paint-order="stroke" x="785" y="478" font-size="17" font-weight="500" text-anchor="middle">[Không còn đủ]</text>
+<text stroke="white" stroke-width="6" paint-order="stroke" x="765" y="1001" font-size="17" font-weight="500" text-anchor="middle">[Giao đủ]</text>
+<text stroke="white" stroke-width="6" paint-order="stroke" x="320" y="1001" font-size="17" font-weight="500" text-anchor="middle">[Giao thiếu hoặc thất bại]</text>
+<text stroke="white" stroke-width="6" paint-order="stroke" x="550" y="1185" font-size="17" font-weight="500" text-anchor="middle">[Tiếp tục giao]</text>
+<text stroke="white" stroke-width="6" paint-order="stroke" x="305" y="1306" font-size="17" font-weight="500" text-anchor="middle">[Dừng giao]</text>
+</g></svg>

@@ -1,5 +1,7 @@
 # FulfillOps — Hệ thống điều phối thực hiện đơn hàng
 
+[Sơ đồ UML, ERD và ảnh giao diện](docs/sprint-3/thiet-ke/README.md)
+
 Hệ thống hỗ trợ doanh nghiệp bán hàng đa kho tiếp nhận đơn hàng, kiểm tra khả năng đáp ứng theo tồn khả dụng, giữ hàng nguyên tử tại một kho, điều phối soạn hàng, bàn giao cho đối tác vận chuyển và đối soát các trường hợp giao thiếu hoặc hoàn hàng.
 
 Dự án đồ án môn **Công nghệ phần mềm (IT3180)** của **Nhóm 14**, phát triển qua đúng **3 Sprint**:

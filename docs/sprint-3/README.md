@@ -1,5 +1,7 @@
 # Sprint 3 — SRS và hồ sơ bàn giao Nhóm 14
 
+[Sơ đồ UML, ERD và ảnh giao diện](thiet-ke/README.md)
+
 **Mục tiêu dự án.** Hỗ trợ doanh nghiệp nhiều kho tiếp nhận đơn, kiểm tra và phân bổ tồn kho, theo dõi đơn đến khi giao hàng.
 
 Sprint 3 đặt mục tiêu xác nhận và giữ đủ hàng tại một kho, bàn giao cho đối tác, ghi kết quả giao giả lập, thực nhận hàng hoàn và đối soát giao thiếu. Nhóm bàn giao đúng ba sprint. Bộ mã `UC-01–25`, `AC-xx.y` và `TC-xx` ở thư mục này thuộc SRS Sprint 3. Khi tra lịch sử, dùng bộ ID tại mốc tương ứng, ví dụ `S2:UC-034` là bàn giao theo quy tắc Sprint 2, còn `S3:UC-21` là bàn giao đủ tại mốc trừ tồn mới.

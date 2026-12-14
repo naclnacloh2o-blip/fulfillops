@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1035" width="1200" height="1035"><title>Hệ thống điều phối thực hiện đơn hàng</title><rect width="100%" height="100%" fill="white"/><g font-family="Arial, sans-serif" text-anchor="middle" fill="#182f46"><rect x="214" y="18" width="772" height="999" stroke="#263f54" stroke-width="2" fill="#fcfdff"/>
+<text x="600" y="54" font-size="24" font-weight="700" fill="#182f46">Hệ thống điều phối thực hiện đơn hàng</text>
+<text x="600" y="80" font-size="16" font-weight="400" fill="#486478">Biểu đồ ca sử dụng tổng quan</text>
+<path d="M110 194.5 H195 L303 144 H347" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M110 194.5 H195 L303 245 H347" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<g stroke="#182f46" stroke-width="3" fill="#fff7bf" stroke-linecap="round" transform="translate(110 194.5)"><circle cy="-35" r="14"/><path d="M0 -21V18M-23 -6H23M-19 43L0 18L19 43" fill="none"/></g>
+<text x="110" y="265.5" font-size="19" font-weight="700" fill="#182f46">Quản trị viên</text>
+<path d="M110 346.0 H195 L303 245 H347" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M110 346.0 H195 L303 346 H347" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M110 346.0 H195 L303 447 H347" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<g stroke="#182f46" stroke-width="3" fill="#fff7bf" stroke-linecap="round" transform="translate(110 346.0)"><circle cy="-35" r="14"/><path d="M0 -21V18M-23 -6H23M-19 43L0 18L19 43" fill="none"/></g>
+<text x="110" y="417.0" font-size="19" font-weight="700" fill="#182f46">Nhân viên kho</text>
+<path d="M1090 598.5 H1005 L897 245 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 598.5 H1005 L897 346 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 598.5 H1005 L897 548 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 598.5 H1005 L897 649 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 598.5 H1005 L897 750 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 598.5 H1005 L897 851 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<path d="M1090 598.5 H1005 L897 952 H853" fill="none" stroke="#465c6e" stroke-width="1.8"/>
+<g stroke="#182f46" stroke-width="3" fill="#fff7bf" stroke-linecap="round" transform="translate(1090 598.5)"><circle cy="-35" r="14"/><path d="M0 -21V18M-23 -6H23M-19 43L0 18L19 43" fill="none"/></g>
+<text x="1090" y="669.5" font-size="19" font-weight="700" fill="#182f46">Điều phối viên</text>
+<ellipse cx="600" cy="144" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="138" font-size="18" font-weight="600" fill="#182f46">Quản lý tài khoản và đối tác</text>
+<text x="600" y="162" font-size="15" font-weight="400" fill="#58616b">UC-03   ·   UC-04</text>
+<ellipse cx="600" cy="245" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="239" font-size="18" font-weight="600" fill="#182f46">Đăng nhập và kiểm soát truy cập</text>
+<text x="600" y="263" font-size="15" font-weight="400" fill="#58616b">UC-01   ·   UC-02</text>
+<ellipse cx="600" cy="346" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="340" font-size="18" font-weight="600" fill="#182f46">Tra cứu sản phẩm, kho, tồn và đơn hàng</text>
+<text x="600" y="364" font-size="15" font-weight="400" fill="#58616b">UC-05   ·   UC-06   ·   UC-08   ·   UC-13</text>
+<ellipse cx="600" cy="447" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="441" font-size="18" font-weight="600" fill="#182f46">Soạn hàng và nhận hàng hoàn</text>
+<text x="600" y="465" font-size="15" font-weight="400" fill="#58616b">UC-19   ·   UC-23</text>
+<ellipse cx="600" cy="548" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="542" font-size="18" font-weight="600" fill="#182f46">Quản lý danh mục và tồn kho</text>
+<text x="600" y="566" font-size="15" font-weight="400" fill="#58616b">UC-07   ·   UC-09   ·   UC-10</text>
+<ellipse cx="600" cy="649" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="643" font-size="18" font-weight="600" fill="#182f46">Tiếp nhận và xử lý đơn hàng</text>
+<text x="600" y="667" font-size="15" font-weight="400" fill="#58616b">UC-11   ·   UC-12   ·   UC-14   ·   UC-15</text>
+<ellipse cx="600" cy="750" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="744" font-size="18" font-weight="600" fill="#182f46">Phân bổ hàng và điều phối nhân sự kho</text>
+<text x="600" y="768" font-size="15" font-weight="400" fill="#58616b">UC-16   ·   UC-17   ·   UC-18</text>
+<ellipse cx="600" cy="851" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="845" font-size="18" font-weight="600" fill="#182f46">Quản lý vận đơn, bàn giao và kết quả giao</text>
+<text x="600" y="869" font-size="15" font-weight="400" fill="#58616b">UC-20   ·   UC-21   ·   UC-22</text>
+<ellipse cx="600" cy="952" rx="253" ry="41" fill="#fff8cb" stroke="#665b35" stroke-width="1.7"/>
+<text x="600" y="946" font-size="18" font-weight="600" fill="#182f46">Đối soát, giao bổ sung hoặc đóng đơn thiếu</text>
+<text x="600" y="970" font-size="15" font-weight="400" fill="#58616b">UC-24   ·   UC-25</text>
+</g></svg>

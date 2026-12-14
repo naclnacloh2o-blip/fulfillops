@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1710" height="1085" viewBox="0 0 1710 1085"><title>Sơ đồ lớp chi tiết • Xác nhận đơn và giữ hàng tại một kho</title>
+<defs><marker id="dep" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="16" refX="15" refY="8" orient="auto"><path d="M1 1L15 8L1 15" fill="none" stroke="#161616" stroke-width="2"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/><g font-family="Arial, sans-serif" fill="#111">
+<text x="855.0" y="46" text-anchor="middle" font-size="29" font-weight="700" font-style="normal">Sơ đồ lớp chi tiết • Xác nhận đơn và giữ hàng tại một kho</text>
+<rect x="35" y="96" width="480" height="249" fill="#ffffcd" stroke="#171717" stroke-width="2"/>
+<text x="275.0" y="121" text-anchor="middle" font-size="18" font-weight="400" font-style="italic">«Lớp biên»</text>
+<text x="275.0" y="151" text-anchor="middle" font-size="23" font-weight="700" font-style="normal">Màn hình đơn hàng</text>
+<path d="M35 166h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="50" y="195" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Mã đơn đang xem : Chuỗi</text>
+<text x="50" y="224" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Mã kho đã chọn : Chuỗi</text>
+<path d="M35 241h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="50" y="270" text-anchor="start" font-size="20" font-weight="400" font-style="normal">+  Xem các kho đủ hàng()</text>
+<text x="50" y="299" text-anchor="start" font-size="20" font-weight="400" font-style="normal">+  Gửi xác nhận đơn()</text>
+<text x="50" y="328" text-anchor="start" font-size="20" font-weight="400" font-style="normal">+  Hiển thị kết quả()</text>
+<rect x="615" y="96" width="480" height="191" fill="#ffffcd" stroke="#171717" stroke-width="2"/>
+<text x="855.0" y="121" text-anchor="middle" font-size="18" font-weight="400" font-style="italic">«Lớp điều khiển»</text>
+<text x="855.0" y="151" text-anchor="middle" font-size="23" font-weight="700" font-style="normal">Tiếp nhận yêu cầu đơn hàng</text>
+<path d="M615 166h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="630" y="195" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Dịch vụ xử lý đơn hàng</text>
+<path d="M615 212h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="630" y="241" text-anchor="start" font-size="20" font-weight="400" font-style="normal">+  Tra cứu tồn theo đơn(mã đơn)</text>
+<text x="630" y="270" text-anchor="start" font-size="20" font-weight="400" font-style="normal">+  Xác nhận đơn(mã đơn, mã kho)</text>
+<rect x="1195" y="96" width="480" height="220" fill="#ffffcd" stroke="#171717" stroke-width="2"/>
+<text x="1435.0" y="121" text-anchor="middle" font-size="18" font-weight="400" font-style="italic">«Lớp dịch vụ»</text>
+<text x="1435.0" y="151" text-anchor="middle" font-size="23" font-weight="700" font-style="normal">Dịch vụ đơn hàng</text>
+<path d="M1195 166h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="1210" y="195" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Kết nối cơ sở dữ liệu</text>
+<path d="M1195 212h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="1210" y="241" text-anchor="start" font-size="20" font-weight="400" font-style="normal">+  Kiểm tra khả năng đáp ứng(mã đơn)</text>
+<text x="1210" y="270" text-anchor="start" font-size="20" font-weight="400" font-style="normal">+  Xác nhận đơn(mã đơn, mã kho)</text>
+<text x="1210" y="299" text-anchor="start" font-size="20" font-weight="400" font-style="normal">+  Hủy đơn(mã đơn, lý do)</text>
+<rect x="35" y="448" width="480" height="233" fill="#ffffcd" stroke="#171717" stroke-width="2"/>
+<text x="275.0" y="473" text-anchor="middle" font-size="18" font-weight="400" font-style="italic">«Lớp thực thể»</text>
+<text x="275.0" y="503" text-anchor="middle" font-size="23" font-weight="700" font-style="normal">Đơn hàng</text>
+<path d="M35 518h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="50" y="547" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Mã đơn : Chuỗi</text>
+<text x="50" y="576" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Tên người nhận : Chuỗi</text>
+<text x="50" y="605" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Trạng thái : Trạng thái đơn</text>
+<text x="50" y="634" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Tổng tiền : Số thập phân</text>
+<path d="M35 651h480" fill="none" stroke="#171717" stroke-width="2" />
+<rect x="615" y="448" width="480" height="233" fill="#ffffcd" stroke="#171717" stroke-width="2"/>
+<text x="855.0" y="473" text-anchor="middle" font-size="18" font-weight="400" font-style="italic">«Lớp thực thể»</text>
+<text x="855.0" y="503" text-anchor="middle" font-size="23" font-weight="700" font-style="normal">Dòng đơn hàng</text>
+<path d="M615 518h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="630" y="547" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Số lượng đặt : Số nguyên</text>
+<text x="630" y="576" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Đơn giá khi đặt : Số nguyên</text>
+<text x="630" y="605" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Tên sản phẩm khi đặt : Chuỗi</text>
+<text x="630" y="634" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Đơn vị tính khi đặt : Chuỗi</text>
+<path d="M615 651h480" fill="none" stroke="#171717" stroke-width="2" />
+<rect x="1195" y="448" width="480" height="233" fill="#ffffcd" stroke="#171717" stroke-width="2"/>
+<text x="1435.0" y="473" text-anchor="middle" font-size="18" font-weight="400" font-style="italic">«Lớp thực thể»</text>
+<text x="1435.0" y="503" text-anchor="middle" font-size="23" font-weight="700" font-style="normal">Sản phẩm</text>
+<path d="M1195 518h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="1210" y="547" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Mã sản phẩm : Chuỗi</text>
+<text x="1210" y="576" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Tên sản phẩm : Chuỗi</text>
+<text x="1210" y="605" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Giá hiện tại : Số nguyên</text>
+<text x="1210" y="634" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Đang hoạt động : Đúng hoặc sai</text>
+<path d="M1195 651h480" fill="none" stroke="#171717" stroke-width="2" />
+<rect x="35" y="816" width="480" height="204" fill="#ffffcd" stroke="#171717" stroke-width="2"/>
+<text x="275.0" y="841" text-anchor="middle" font-size="18" font-weight="400" font-style="italic">«Lớp thực thể»</text>
+<text x="275.0" y="871" text-anchor="middle" font-size="23" font-weight="700" font-style="normal">Lô phân bổ</text>
+<path d="M35 886h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="50" y="915" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Mã lô : Chuỗi</text>
+<text x="50" y="944" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Mã kho : Chuỗi</text>
+<text x="50" y="973" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Trạng thái : Trạng thái lô</text>
+<path d="M35 990h480" fill="none" stroke="#171717" stroke-width="2" />
+<rect x="615" y="816" width="480" height="204" fill="#ffffcd" stroke="#171717" stroke-width="2"/>
+<text x="855.0" y="841" text-anchor="middle" font-size="18" font-weight="400" font-style="italic">«Lớp thực thể»</text>
+<text x="855.0" y="871" text-anchor="middle" font-size="23" font-weight="700" font-style="normal">Dòng phân bổ</text>
+<path d="M615 886h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="630" y="915" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Mã lô : Chuỗi</text>
+<text x="630" y="944" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Mã dòng đơn : Chuỗi</text>
+<text x="630" y="973" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Số lượng phân bổ : Số nguyên</text>
+<path d="M615 990h480" fill="none" stroke="#171717" stroke-width="2" />
+<rect x="1195" y="816" width="480" height="204" fill="#ffffcd" stroke="#171717" stroke-width="2"/>
+<text x="1435.0" y="841" text-anchor="middle" font-size="18" font-weight="400" font-style="italic">«Lớp thực thể»</text>
+<text x="1435.0" y="871" text-anchor="middle" font-size="23" font-weight="700" font-style="normal">Tồn kho theo sản phẩm</text>
+<path d="M1195 886h480" fill="none" stroke="#171717" stroke-width="2" />
+<text x="1210" y="915" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Mã kho : Chuỗi</text>
+<text x="1210" y="944" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Tồn thực tế : Số nguyên</text>
+<text x="1210" y="973" text-anchor="start" font-size="20" font-weight="400" font-style="normal">−  Lượng đang giữ : Số nguyên</text>
+<path d="M1195 990h480" fill="none" stroke="#171717" stroke-width="2" />
+<path d="M515 207H614" fill="none" stroke="#171717" stroke-width="2" stroke-dasharray="9 6" marker-end="url(#dep)"/>
+<path d="M1095 207H1194" fill="none" stroke="#171717" stroke-width="2" stroke-dasharray="9 6" marker-end="url(#dep)"/>
+<path d="M1435 316V447" fill="none" stroke="#171717" stroke-width="2" stroke-dasharray="9 6" marker-end="url(#dep)"/>
+<path d="M1310 316V393H855V447" fill="none" stroke="#171717" stroke-width="2" stroke-dasharray="9 6" marker-end="url(#dep)"/>
+<path d="M855 393H275V447" fill="none" stroke="#171717" stroke-width="2" stroke-dasharray="9 6" marker-end="url(#dep)"/>
+<path d="M515 568h100" fill="none" stroke="#171717" stroke-width="2" />
+<text x="532" y="557" text-anchor="middle" font-size="17" font-weight="400" font-style="normal">1</text>
+<text x="594" y="557" text-anchor="middle" font-size="17" font-weight="400" font-style="normal">1..*</text>
+<path d="M1095 568h100" fill="none" stroke="#171717" stroke-width="2" />
+<text x="1112" y="557" text-anchor="middle" font-size="17" font-weight="400" font-style="normal">0..*</text>
+<text x="1174" y="557" text-anchor="middle" font-size="17" font-weight="400" font-style="normal">1</text>
+<path d="M1675 215H1692V751H1620V815" fill="none" stroke="#171717" stroke-width="2" stroke-dasharray="9 6" marker-end="url(#dep)"/>
+<path d="M1620 751H1447Q1435 735 1423 751H867Q855 735 843 751H287Q275 735 263 751H108V815" fill="none" stroke="#171717" stroke-width="2" stroke-dasharray="9 6" marker-end="url(#dep)"/>
+<text x="571" y="737" text-anchor="middle" font-size="18" font-weight="400" font-style="normal">Tạo lô và giữ hàng tại kho đã chọn</text>
+<path d="M515 917h100" fill="none" stroke="#171717" stroke-width="2" />
+<text x="532" y="906" text-anchor="middle" font-size="17" font-weight="400" font-style="normal">1</text>
+<text x="594" y="906" text-anchor="middle" font-size="17" font-weight="400" font-style="normal">1..*</text>
+<path d="M275 681V816" fill="none" stroke="#171717" stroke-width="2" />
+<text x="299" y="705" text-anchor="middle" font-size="18" font-weight="400" font-style="normal">1</text>
+<text x="299" y="805" text-anchor="middle" font-size="18" font-weight="400" font-style="normal">0..*</text>
+<path d="M855 681V816" fill="none" stroke="#171717" stroke-width="2" />
+<text x="879" y="705" text-anchor="middle" font-size="18" font-weight="400" font-style="normal">1</text>
+<text x="879" y="805" text-anchor="middle" font-size="18" font-weight="400" font-style="normal">0..*</text>
+<path d="M1435 681V816" fill="none" stroke="#171717" stroke-width="2" />
+<text x="1459" y="705" text-anchor="middle" font-size="18" font-weight="400" font-style="normal">1</text>
+<text x="1459" y="805" text-anchor="middle" font-size="18" font-weight="400" font-style="normal">0..*</text>
+</g></svg>

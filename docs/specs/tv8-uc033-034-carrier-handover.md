@@ -192,3 +192,56 @@ Chạy kiểm chứng trên nhánh `feature/tv8-uc033-034-carrier-handover` bằ
 | `npm run test --workspace=@fulfillops/frontend` | `api.test.mjs`: **4 PASS, 0 FAIL**; UI suite: **22 PASS, 0 FAIL, 1 SKIP** (ca `React DOM kết nối Vite → NestJS → PostgreSQL` bỏ qua khi chạy offline không đặt `AUTH_UI_REAL_BASE_URL`; ca mới `carrier-handover-ui.test.tsx` và 4 ca `transport-ui.test.tsx` đều PASS) |
 | `npm run prisma:migrate:deploy --workspace=@fulfillops/backend` & `prisma:seed` | PASS (áp dụng đủ 7 migration gồm `20261209170000_tv8_carrier_shipments` lên PostgreSQL 17 sạch) |
 | `node --test --test-concurrency=1 backend/test/carrier-shipment.integration.test.cjs backend/test/transport.integration.test.cjs` | **9/9 PASS, 0 FAIL, 0 SKIP** trên PostgreSQL 17 + NestJS HTTP thật (4 nhóm kiểm thử TV8 `UC-033/034/038/039` + 5 nhóm hồi quy `transport.integration.test.cjs`) |
+
+---
+
+## 7. Cập nhật đối chiếu bản cuối Sprint 3 (`UC-20` & `UC-21`)
+
+Mục này ghi lại các điều chỉnh từ bản nền Sprint 2 (`PR #1`) sang thiết kế và mã nguồn chính thức trên `main` của Sprint 3 ([02-functional-specification.md](../sprint-3/02-functional-specification.md#L601-L655), [06-system-design.md](../sprint-3/06-system-design.md)):
+
+### 7.1 Các thay đổi nghiệp vụ chính từ Sprint 2 → Sprint 3
+
+| Điểm thay đổi | Sprint 2 (`PR #1`) | Bản cuối Sprint 3 (`UC-20` & `UC-21`) |
+| --- | --- | --- |
+| Điều kiện tạo vận đơn nháp (`UC-20`) | Lô phải `ISSUED`, đối tác phải còn chỗ trong ngày (`daily_lot_limit`). | Lô chỉ cần `HELD` hoặc `ISSUED` lịch sử (cho phép tạo nháp trước khi kho xong `READY`), **gỡ bỏ hạn mức slot/ngày**, chỉ kiểm tra `carrier.active = true`. |
+| Thời điểm trừ tồn kho (`DEDUCT`) | Kho trừ tồn khi đánh dấu xuất kho (`ISSUED`); bước bàn giao không đụng tồn kho. | Kho chuẩn bị tới `READY` giữ nguyên `quantity` và `reserved_quantity`. Toàn bộ trừ tồn (`DEDUCT`) chuyển sang giao dịch `handover` của `UC-21`. |
+| Cập nhật liên hệ đơn (`QD-01`) | Khóa sửa sau khi xác nhận đơn. | Cho sửa SĐT/địa chỉ tới trước lần `HANDED_OVER` đầu tiên; cập nhật liên hệ làm tăng `version` của vận đơn `DRAFT` để buộc tải lại trước khi bàn giao. |
+
+### 7.2 Sơ đồ trình tự `UC-21` — Xác nhận bàn giao trừ tồn trên bản cuối Sprint 3
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor CO as Coordinator
+    participant API as CarrierShipmentController
+    participant SVC as CarrierShipmentService
+    participant DB as PostgreSQL
+
+    CO->>API: POST /api/carrier-demo/shipments/:id/handover (expected_version, lines, evidence)
+    API->>SVC: handover(id, body, actorId)
+    SVC->>DB: BEGIN TRANSACTION
+    SVC->>DB: Khóa orders -> users(SHARE) -> allocations -> carrier_shipments -> warehouse_tasks -> carriers
+    SVC->>SVC: Kiểm tra version, status=DRAFT, carrier.active=true, task.status=READY, khớp 100% lines
+    alt Lô mới HELD (Sprint 3)
+        SVC->>DB: Khóa inventories theo product_id tăng dần (FOR UPDATE)
+        SVC->>DB: Giảm quantity & reserved_quantity, ghi InventoryMovement (DEDUCT)
+        SVC->>DB: Cập nhật allocation=ISSUED, warehouse_task=ISSUED
+    else Lô lịch sử ISSUED (Sprint 2)
+        SVC->>DB: assertLegacyDeduct() đối chiếu sổ DEDUCT, tuyệt đối không trừ tồn lần hai
+    end
+    SVC->>DB: Cập nhật carrier_shipments status=HANDED_OVER, handed_over_at=now, version+1
+    SVC->>DB: Ghi AuditLog (CARRIER_SHIPMENT_HANDED_OVER) & COMMIT
+    SVC-->>API: 200 CarrierShipment (HANDED_OVER)
+```
+
+### 7.3 Cơ chế chống trừ tồn hai lần & phân biệt ngoại lệ `rejectHandover` (`AC-21.2`)
+
+1. **4 lớp chống trừ tồn hai lần:** (a) Khóa bi quan theo thứ tự cố định `orders → allocations → carrier_shipments → warehouse_tasks → carriers → inventories (product_id asc)`; (b) Kiểm tra `expected_version` và trạng thái `DRAFT`; (c) `assertLegacyDeduct()` nhận diện lô `ISSUED` cũ đã có `DEDUCT`; (d) Toàn bộ nằm trong một `db.$transaction` nguyên tử.
+2. **Phân biệt hai nhánh từ chối bàn giao (`POST /api/carrier-demo/shipments/:id/handover-rejections`):**
+
+| Tình huống | Dữ liệu kiểm đếm (`lines`) | Trạng thái vận đơn | Trạng thái `WarehouseTask` | Tồn kho (`quantity` / `reserved_quantity`) |
+| --- | --- | --- | --- | --- |
+| **Đối tác từ chối nhận** *(hàng tại kho đủ 100%)* | Rỗng `[]` hoặc khớp đủ 100% | Giữ `DRAFT` | **Giữ nguyên `READY`** | Giữ nguyên, không `DEDUCT` |
+| **Đếm lệch kiện / thiếu thực tế** | Khác số lượng phiếu xuất | Giữ `DRAFT` | **Chuyển `BLOCKED`** kèm `reason` | Giữ nguyên, không `DEDUCT` |
+
+- **Kiểm thử bổ sung `AC-21.2`:** [sprint3-handover.integration.test.cjs](../../backend/test/sprint3-handover.integration.test.cjs) (`TC-048 AC-21.2`) xác minh cả hai nhánh trên PostgreSQL thật.

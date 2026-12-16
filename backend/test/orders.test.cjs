@@ -1114,3 +1114,55 @@ test("TC-028: after a CSV write conflict, the duplicate's actual row is reported
   );
   assert.equal(reads, 2);
 });
+
+test("TC-031/UC-16: confirmOrder từ chối đơn khác DRAFT hoặc đơn không có mặt hàng", async () => {
+  for (const [status, items, expectedStatus, expectedCode] of [
+    ["CONFIRMED", [{ id: "item-1", productId: SAMPLE_PRODUCT_1, quantity: 1 }], 409, "ORDER_STATE_CONFLICT"],
+    ["DRAFT", [], 422, "ORDER_NOT_CONFIRMABLE"],
+  ]) {
+    const service = new OrdersService({
+      $transaction: async (fn) =>
+        fn({
+          $queryRaw: async () => [{ id: SAMPLE_ORDER_ID }],
+          order: {
+            findUnique: async () => ({
+              id: SAMPLE_ORDER_ID,
+              orderCode: "dh-confirm-guard",
+              status,
+              createdAt: new Date("2026-12-12T00:00:00Z"),
+              items,
+            }),
+          },
+        }),
+    });
+    await assert.rejects(
+      () =>
+        service.confirmOrder(SAMPLE_ORDER_ID, SAMPLE_USER_ID, {
+          warehouse_id: SAMPLE_PRODUCT_1,
+        }),
+      (error) =>
+        error.getStatus() === expectedStatus &&
+        error.getResponse().code === expectedCode,
+    );
+  }
+});
+
+test("TC-034/UC-16: reallocateOrder yêu cầu lý do hợp lệ trước khi mở giao dịch đổi kho", async () => {
+  let txCalled = false;
+  const service = new OrdersService({
+    $transaction: async () => {
+      txCalled = true;
+    },
+  });
+  await assert.rejects(
+    () =>
+      service.reallocateOrder(SAMPLE_ORDER_ID, SAMPLE_USER_ID, {
+        allocation_id: SAMPLE_PRODUCT_1,
+        warehouse_id: SAMPLE_PRODUCT_2,
+        reason: "   ",
+      }),
+    (error) =>
+      error.getStatus() === 422 && error.getResponse().code === "REASON_REQUIRED",
+  );
+  assert.equal(txCalled, false);
+});

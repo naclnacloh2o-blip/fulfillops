@@ -179,6 +179,7 @@ model User {
   generatedRecommendations Recommendation[]    @relation("RecommendationGeneratedBy")
   decidedRecommendations   Recommendation[]    @relation("RecommendationDecidedBy")
   confirmedReturns         ReturnReceipt[]     @relation("ReturnReceiptConfirmedBy")
+  notifications            UserNotification[]
 
   @@index([warehouseId])
   @@map("users")
@@ -571,10 +572,25 @@ model OperationalAlert {
   previousOccurrence   OperationalAlert?  @relation("AlertOccurrenceHistory", fields: [previousOccurrenceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   nextOccurrences      OperationalAlert[] @relation("AlertOccurrenceHistory")
   recommendations      Recommendation[]
+  notifications        UserNotification[]
 
   @@index([status, severity, lastDetectedAt(sort: Desc)])
   @@index([ruleCode, entityType, entityId])
   @@map("operational_alerts")
+}
+
+model UserNotification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  alertId   String           @map("alert_id") @db.Uuid
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  alert     OperationalAlert @relation(fields: [alertId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([userId, alertId], map: "user_notifications_user_alert_key")
+  @@index([userId, readAt, createdAt(sort: Desc)], map: "user_notifications_user_read_created_idx")
+  @@map("user_notifications")
 }
 
 model Recommendation {

@@ -10,8 +10,22 @@ import { FulfillmentModule } from "./modules/fulfillment/fulfillment.module";
 import { TransportModule } from "./modules/transport/transport.module";
 import { ReconciliationModule } from "./modules/reconciliation/reconciliation.module";
 import { AdminModule } from "./modules/admin/admin.module";
+import { ControlModule } from "./modules/control/control.module";
 
 @Module({
-  imports: [DatabaseModule, HealthModule, AuthModule, AdminModule, ProductsModule, WarehousesModule, InventoryModule, OrdersModule, FulfillmentModule, TransportModule, ReconciliationModule],
+  imports: [
+    DatabaseModule,
+    HealthModule,
+    AuthModule,
+    AdminModule,
+    ProductsModule,
+    WarehousesModule,
+    InventoryModule,
+    OrdersModule,
+    FulfillmentModule,
+    TransportModule,
+    ReconciliationModule,
+    ControlModule,
+  ],
 })
 export class AppModule {}

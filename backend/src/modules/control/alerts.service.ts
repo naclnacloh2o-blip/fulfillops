@@ -278,11 +278,27 @@ export class AlertsService implements OnModuleInit, OnModuleDestroy {
       );
       let opened = 0;
       let refreshed = 0;
+      let coordinatorIds: string[] | undefined;
 
       for (const candidate of candidates) {
         const saved = await this.upsertCandidate(tx, candidate, instant);
         if (saved.inserted) {
           opened += 1;
+          coordinatorIds ??= (
+            await tx.user.findMany({
+              where: { role: "COORDINATOR", active: true },
+              select: { id: true },
+            })
+          ).map((user) => user.id);
+          if (coordinatorIds.length > 0) {
+            await tx.userNotification.createMany({
+              data: coordinatorIds.map((userId) => ({
+                userId,
+                alertId: saved.id,
+              })),
+              skipDuplicates: true,
+            });
+          }
           await writeAuditLog(tx, {
             actorId,
             action: "ALERT_OPENED",

@@ -12,6 +12,7 @@ import { CatalogInventoryPage } from "../features/catalog/CatalogInventoryPage";
 import { FulfillmentPage } from "../features/fulfillment/FulfillmentPage";
 import { CarrierHandoverPanel } from "../features/transport/CarrierHandoverPanel";
 import { ReconciliationPage } from "../features/reconciliation/ReconciliationPage";
+import { NotificationsPage } from "../features/control/NotificationsPage";
 import { PartnerAdminPage } from "../features/admin/PartnerAdminPage";
 import { AdminPage } from "../features/admin/AdminPage";
 import { ApiError, request } from "../shared/api/client";
@@ -79,6 +80,12 @@ const featureSets: Record<
       title: "Đối soát giao hàng",
       description: "Theo dõi giao thiếu, hàng hoàn và giao bổ sung.",
       path: "/control",
+    },
+    {
+      icon: "●",
+      title: "Thông báo",
+      description: "Xem và xử lý các cảnh báo vận hành mới.",
+      path: "/notifications",
     },
   ],
   WAREHOUSE_STAFF: [
@@ -583,6 +590,8 @@ function Workspace({
             <CarrierHandoverPanel />
           ) : path === "/control" && currentFeature ? (
             <ReconciliationPage role={session.user.role} />
+          ) : path === "/notifications" && currentFeature ? (
+            <NotificationsPage navigate={navigate} />
           ) : path === "/admin/carriers" && currentFeature ? (
             <PartnerAdminPage />
           ) : path === "/admin/users" && currentFeature ? (

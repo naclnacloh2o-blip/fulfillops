@@ -2072,6 +2072,49 @@ pre {
   gap: 12px;
 }
 
+.notification-center {
+  margin-top: 20px;
+}
+
+.notification-list {
+  display: grid;
+  gap: 10px;
+}
+
+.notification-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.notification-item--unread {
+  border-left: 4px solid var(--brand);
+  background: var(--surface-subtle);
+}
+
+.notification-item__content p {
+  margin: 5px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.notification-item__content small {
+  color: var(--muted);
+}
+
+.notification-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
 .control-alert {
   border: 1px solid var(--line);
   border-left-width: 4px;
@@ -2293,6 +2336,13 @@ details > summary {
   .transport-workspace,
   .control-recommendation-layout {
     grid-template-columns: 1fr;
+  }
+  .notification-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .notification-item__actions {
+    justify-content: flex-start;
   }
   .transport-trip-list,
   .control-recommendation-list {

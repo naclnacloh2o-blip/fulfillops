@@ -61,6 +61,28 @@ interface OperationalAlert {
 | `GET /api/control/alerts` | Query `status,severity,rule_code,entity_type,entity_id,page,page_size` | Paginated `OperationalAlert` |
 | `PATCH /api/control/alerts/:id` | `{expected_version, action:"ACKNOWLEDGE"|"RESOLVE", reason}` | `200 OperationalAlert` |
 
+## 2.1 Notification center
+
+Notification được tạo cùng transaction khi một Alert occurrence mới được mở sau khi triển khai, gửi tới mọi Coordinator đang active tại thời điểm đó. Không backfill alert đang mở trước thời điểm triển khai. Việc đánh dấu đã đọc chỉ áp dụng cho tài khoản hiện tại; evaluator refresh không tạo notification lặp.
+
+```ts
+interface UserNotification {
+  id: string;
+  created_at: string;
+  read_at: string | null;
+  alert: Pick<OperationalAlert,
+    "id" | "rule_code" | "entity_type" | "entity_id" |
+    "severity" | "status" | "first_detected_at">;
+}
+```
+
+| Endpoint | Request | Response |
+|---|---|---|
+| `GET /api/control/notifications` | Query `page,page_size` | Paginated notification list with `unread_count` |
+| `GET /api/control/notifications/unread-count` | None | `{unread_count}` |
+| `PATCH /api/control/notifications/:id/read` | None | Updated `UserNotification`; idempotent |
+| `POST /api/control/notifications/read-all` | None | `{updated_count}` |
+
 ## 3. Recommendation và candidate
 
 ```ts

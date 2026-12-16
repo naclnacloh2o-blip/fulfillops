@@ -21,6 +21,7 @@ Tài liệu này đặc tả Control Plane đọc workflow hiện hành, tạo A
 
 - Phát hiện các ngoại lệ từ trạng thái hiện tại: task `BLOCKED`, task quá mốc suy ra `effective_task_due_at`, Trip quá giờ khởi hành, Order quá `expected_delivery_at`, delivery `FAILED`/còn partial, dữ liệu bắt buộc cho vận chuyển bị thiếu.
 - Vòng đời Alert `OPEN → ACKNOWLEDGED → RESOLVED` và `OPEN → RESOLVED`, có actor, reason, evidence và audit.
+- Notification center trong ứng dụng cho Coordinator: từ lúc triển khai, phát một thông báo/user khi một Alert occurrence mới được mở, không backfill alert đang mở và không lặp khi evaluator làm mới Alert; trạng thái đã đọc lưu riêng theo user.
 - Sinh/xếp hạng Recommendation offline, deterministic, giải thích được và không có side effect.
 - Coordinator phê duyệt thay toàn bộ kế hoạch Allocation **trước issue** trong một transaction.
 - Coordinator phê duyệt đổi resource/schedule/membership Trip **trước departure** mà không mutation Inventory.

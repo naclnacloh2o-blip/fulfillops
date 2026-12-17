@@ -182,3 +182,93 @@ test("TC-057 rejects duplicate supplemental product lines at the request boundar
     (error) => error.getStatus() === 400,
   );
 });
+
+test("TC-057/UC-24 rejects empty supplemental lines, zero quantity, or blank reason", () => {
+  for (const payload of [
+    { warehouse_id: ID_C, reason: "Giao bù", lines: [] },
+    { warehouse_id: ID_C, reason: "Giao bù", lines: [{ order_item_id: ID_A, quantity: 0 }] },
+    { warehouse_id: ID_C, reason: "   ", lines: [{ order_item_id: ID_A, quantity: 1 }] },
+  ]) {
+    assert.throws(
+      () => validation.supplementBody(payload),
+      (error) => error.getStatus() === 400,
+    );
+  }
+});
+
+test("TC-058/UC-25 rejects close-short payload with blank reason, duplicate loss, or missing evidence", () => {
+  for (const payload of [
+    { reason: "   ", losses: [] },
+    {
+      reason: "Đóng thiếu",
+      losses: [
+        { allocation_item_id: ID_A, quantity: 1, reason: "Mất hàng", evidence: "BB-01" },
+        { allocation_item_id: ID_A, quantity: 1, reason: "Mất hàng", evidence: "BB-02" },
+      ],
+    },
+    {
+      reason: "Đóng thiếu",
+      losses: [{ allocation_item_id: ID_A, quantity: 1, reason: "Mất hàng", evidence: " " }],
+    },
+  ]) {
+    assert.throws(
+      () => validation.closeBody(payload),
+      (error) => error.getStatus() === 400,
+    );
+  }
+});
+
+test("TC-059/UC-25 projects closed-short outcome with zero supplemental ceiling and recorded loss", () => {
+  const closedAt = new Date("2026-12-16T08:00:00Z");
+  const orderItem = {
+    id: ID_A,
+    productId: ID_B,
+    productCodeSnapshot: "AO-1",
+    productNameSnapshot: "Áo",
+    quantity: 10,
+  };
+  const progress = projectReconciliationOrder({
+    id: ID_A,
+    orderCode: "DH-CLOSE-SHORT",
+    status: "CONFIRMED",
+    closedShortAt: closedAt,
+    items: [orderItem],
+    allocations: [{
+      id: ID_A,
+      originAllocationId: null,
+      warehouseId: ID_C,
+      warehouse: { id: ID_C, warehouseCode: "KHO-A", name: "Kho A" },
+      status: "ISSUED",
+      task: { id: ID_B, status: "COMPLETED" },
+      items: [{
+        id: ID_B,
+        orderItemId: ID_A,
+        quantity: 10,
+        orderItem,
+        deliveryResultLines: [{ deliveredQuantity: 7 }],
+        returnReceiptLines: [{
+          quantity: 2,
+          notEligibleQuantity: 0,
+          conditionReason: null,
+          receipt: { id: ID_C, confirmedAt: closedAt },
+        }],
+      }],
+      shipments: [{
+        id: ID_A,
+        trackingCode: "VD-CLOSE",
+        status: "RESULT_RECORDED",
+        handedOverAt: closedAt,
+        carrier: { code: "GHN", name: "Giao hàng" },
+        deliveryAttempt: { id: ID_B },
+      }],
+    }],
+  });
+
+  assert.equal(progress.fulfillment_outcome, "CLOSED_SHORT");
+  assert.equal(progress.closed_short_at, closedAt.toISOString());
+  assert.equal(progress.items[0].delivered_quantity, 7);
+  assert.equal(progress.items[0].missing_quantity, 3);
+  assert.equal(progress.items[0].supplemental_available_quantity, 0);
+  assert.equal(progress.lots[0].lines[0].lost_quantity, 1);
+  assert.equal(progress.lots[0].lines[0].outside_warehouse_quantity, 0);
+});

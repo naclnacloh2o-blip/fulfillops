@@ -17,6 +17,13 @@ export async function reserveOrderAllocation(
 ): Promise<string> {
   const { orderId, warehouseId, actorId, items, originAllocationId } = input;
   const reason = input.reason ?? "Xác nhận đơn và giữ hàng";
+  if (items.length === 0) {
+    throw apiError(400, "VALIDATION_ERROR", "Danh sách mặt hàng giữ tồn không được rỗng.");
+  }
+  if (items.some((item) => !Number.isSafeInteger(item.quantity) || item.quantity <= 0)) {
+    throw apiError(400, "VALIDATION_ERROR", "Số lượng giữ hàng phải là số nguyên dương.");
+  }
+
   await tx.$queryRaw`SELECT id FROM warehouses WHERE id = ${warehouseId}::uuid FOR SHARE`;
   const warehouse = await tx.warehouse.findUnique({ where: { id: warehouseId } });
   if (!warehouse) {
@@ -26,14 +33,14 @@ export async function reserveOrderAllocation(
     throw apiError(409, "WAREHOUSE_INACTIVE", "Kho được chọn đã ngừng hoạt động.");
   }
 
-  const productIds = items.map((item) => item.productId);
+  const productIds = Array.from(new Set(items.map((item) => item.productId))).sort();
   await tx.$queryRaw`
     SELECT id FROM products WHERE id = ANY(${productIds}::uuid[]) ORDER BY id FOR SHARE
   `;
   const activeProductCount = await tx.product.count({
     where: { id: { in: productIds }, active: true },
   });
-  if (activeProductCount !== items.length) {
+  if (activeProductCount !== productIds.length) {
     throw apiError(409, "PRODUCT_INACTIVE", "Có sản phẩm đã ngừng hoạt động.");
   }
 
@@ -46,16 +53,20 @@ export async function reserveOrderAllocation(
     where: { warehouseId, productId: { in: productIds } },
   });
   const byProduct = new Map(rows.map((row) => [row.productId, row]));
+  const runningReserved = new Map(rows.map((row) => [row.productId, row.reservedQuantity]));
   const changes = items.map((item) => {
     const stock = byProduct.get(item.productId);
-    if (!stock || stock.quantity - stock.reservedQuantity < item.quantity) {
+    const beforeReserved = runningReserved.get(item.productId);
+    if (!stock || beforeReserved === undefined || stock.quantity - beforeReserved < item.quantity) {
       throw apiError(409, "INSUFFICIENT_AVAILABLE_STOCK", "Kho không đủ tồn khả dụng cho toàn bộ lô.", [{
         product_id: item.productId,
         requested: item.quantity,
-        available: stock ? stock.quantity - stock.reservedQuantity : null,
+        available: stock && beforeReserved !== undefined ? stock.quantity - beforeReserved : null,
       }]);
     }
-    return { item, stock, afterReserved: stock.reservedQuantity + item.quantity };
+    const afterReserved = beforeReserved + item.quantity;
+    runningReserved.set(item.productId, afterReserved);
+    return { item, stock, beforeReserved, afterReserved };
   });
 
   const latest = await tx.allocation.aggregate({ where: { orderId }, _max: { generation: true } });
@@ -70,7 +81,7 @@ export async function reserveOrderAllocation(
       task: { create: {} },
     },
   });
-  for (const { item, stock, afterReserved } of changes) {
+  for (const { item, stock, beforeReserved, afterReserved } of changes) {
     await tx.inventory.update({
       where: { id: stock.id },
       data: { reservedQuantity: afterReserved, version: { increment: 1 }, updatedById: actorId },
@@ -83,7 +94,7 @@ export async function reserveOrderAllocation(
         beforeOnHand: stock.quantity,
         deltaOnHand: 0,
         afterOnHand: stock.quantity,
-        beforeReserved: stock.reservedQuantity,
+        beforeReserved,
         deltaReserved: item.quantity,
         afterReserved,
         referenceType: "ALLOCATION",

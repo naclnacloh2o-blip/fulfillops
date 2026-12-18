@@ -133,7 +133,7 @@ Mỗi liên kết dưới đây phản ánh đúng quan hệ giải quyết vấ
 | `TC-021` | `AC-09.2` | `UC-09` | `FEAT-05` |
 | `TC-022` | `AC-09.3`, `NFR-05` | `UC-09` | `FEAT-05` |
 | `TC-023` | `AC-09.4`, `AC-07.4` | `UC-09`, `UC-07` | `FEAT-05`, `FEAT-04` |
-| `TC-024` | `AC-10.1`, `AC-10.2`, `NFR-06`, `NFR-09` | `UC-10` | `FEAT-05` |
+| `TC-024` | `AC-10.1`, `AC-10.2`, `NFR-06`, `NFR-09` | `UC-10` | `FEAT-05` · bộ lọc read-only trên endpoint lịch sử hiện có |
 | `TC-025` | `AC-11.1`, `AC-11.2`, `NFR-08` | `UC-11` | `FEAT-06` |
 | `TC-026` | `AC-11.3` | `UC-11` | `FEAT-06` |
 | `TC-027` | `AC-12.1`, `NFR-04` | `UC-12` | `FEAT-06` |

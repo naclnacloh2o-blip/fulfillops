@@ -102,13 +102,14 @@
 
 #### User Story `FEAT-003-US-03` — Tra cứu sổ biến động tồn
 > **As a** người điều phối,\
-> **I want** xem lịch sử biến động theo kho–sản phẩm có phân trang,\
+> **I want** xem lịch sử biến động theo kho–sản phẩm, lọc theo loại và khoảng ngày, có phân trang,\
 > **So that** tôi đối soát được ai đã thay đổi, thay đổi bao nhiêu và vì sao.
 
 - **`FEAT-003-US-03-AC-01` (Ledger Coordinator-only):**
   - **Given:** Cặp W1–P1 có nhiều movement.
-  - **When:** `COORDINATOR` gọi `GET /api/warehouses/W1/inventory/P1/movements?page=1&page_size=50`.
+  - **When:** `COORDINATOR` gọi `GET /api/warehouses/W1/inventory/P1/movements?page=1&page_size=50` với `movement_type` tùy chọn và các mốc ISO-8601 tùy chọn `from` (bao gồm) / `to` (loại trừ); màn hình chuyển ngày kết thúc đã chọn thành đầu ngày kế tiếp tại `Asia/Ho_Chi_Minh`.
   - **Then:** Trả newest-first, metadata phân trang và mỗi dòng gồm before/delta/after, type, reason, actor nullable, timestamp; vai trò khác nhận `403`.
+- Lọc lịch sử chỉ mở rộng query parameters của endpoint đọc hiện có; phạm vi là cặp kho–sản phẩm trong URL. Không thêm API, bảng, migration hoặc thao tác ghi.
 - **`FEAT-003-US-03-AC-02` (Nguồn gốc số dư nâng cấp):**
   - **Given:** Dữ liệu legacy có số dư tồn nhưng không có movement trước migration `20261130160000_sprint1_reconcile_history`.
   - **When:** Migration chạy.

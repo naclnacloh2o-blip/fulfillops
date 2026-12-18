@@ -29,6 +29,15 @@ const emptyProduct = {
   unit_weight_kg: "",
 };
 const emptyWarehouse = { warehouse_code: "", name: "", address: "" };
+const emptyMovementFilters = { movementType: "", from: "", to: "" };
+type MovementFilters = typeof emptyMovementFilters;
+
+function movementDateBoundary(value: string, inclusiveEnd: boolean) {
+  const midnight = new Date(`${value}T00:00:00+07:00`).getTime();
+  return new Date(
+    midnight + (inclusiveEnd ? 24 * 60 * 60 * 1000 : 0),
+  ).toISOString();
+}
 
 function errorText(error: unknown, fallback: string) {
   if (!(error instanceof Error)) return fallback;
@@ -96,6 +105,10 @@ export function CatalogInventoryPage({
   const [movements, setMovements] = useState<InventoryMovement[] | null>(null);
   const [movementPage, setMovementPage] = useState(1);
   const [movementTotalPages, setMovementTotalPages] = useState(1);
+  const [movementFilters, setMovementFilters] =
+    useState<MovementFilters>(emptyMovementFilters);
+  const [appliedMovementFilters, setAppliedMovementFilters] =
+    useState<MovementFilters>(emptyMovementFilters);
   const [loadedPair, setLoadedPair] = useState<{
     key: string;
     item: InventoryItem | null;
@@ -386,7 +399,10 @@ export function CatalogInventoryPage({
     setQuantity(item ? String(item.quantity) : "");
   }
 
-  async function showMovements(nextPage = movementPage) {
+  async function showMovements(
+    nextPage = 1,
+    filters = appliedMovementFilters,
+  ) {
     if (!warehouseId || !productId) return;
     setBusy(true);
     setError("");
@@ -394,7 +410,14 @@ export function CatalogInventoryPage({
       const response = await catalogApi.listMovements(
         warehouseId,
         productId,
-        nextPage,
+        {
+          page: nextPage,
+          movement_type: filters.movementType || undefined,
+          from: filters.from
+            ? movementDateBoundary(filters.from, false)
+            : undefined,
+          to: filters.to ? movementDateBoundary(filters.to, true) : undefined,
+        },
       );
       setMovements(response.items);
       setMovementPage(response.pagination.page);
@@ -408,6 +431,27 @@ export function CatalogInventoryPage({
     } finally {
       setBusy(false);
     }
+  }
+
+  function applyMovementFilters(event: FormEvent) {
+    event.preventDefault();
+    if (
+      movementFilters.from &&
+      movementFilters.to &&
+      movementFilters.from > movementFilters.to
+    ) {
+      setError("Ngày bắt đầu không được sau ngày kết thúc.");
+      return;
+    }
+    const filters = { ...movementFilters };
+    setAppliedMovementFilters(filters);
+    void showMovements(1, filters);
+  }
+
+  function clearMovementFilters() {
+    setMovementFilters(emptyMovementFilters);
+    setAppliedMovementFilters(emptyMovementFilters);
+    void showMovements(1, emptyMovementFilters);
   }
 
   return (
@@ -1105,11 +1149,84 @@ export function CatalogInventoryPage({
             {movements && (
               <div className="movement-list">
                 <h3>Lịch sử biến động tồn kho</h3>
+                <form
+                  className="ops-grid ops-grid--2"
+                  aria-label="Lọc lịch sử biến động"
+                  onSubmit={applyMovementFilters}
+                >
+                  <label>
+                    Loại biến động
+                    <select
+                      aria-label="Loại biến động"
+                      value={movementFilters.movementType}
+                      onChange={(event) =>
+                        setMovementFilters((current) => ({
+                          ...current,
+                          movementType: event.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">Tất cả loại</option>
+                      {Object.entries(MOVEMENT_TYPE_LABELS).map(
+                        ([type, label]) => (
+                          <option key={type} value={type}>
+                            {label}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                  <label>
+                    Từ ngày
+                    <input
+                      aria-label="Từ ngày"
+                      type="date"
+                      value={movementFilters.from}
+                      onChange={(event) =>
+                        setMovementFilters((current) => ({
+                          ...current,
+                          from: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label>
+                    Đến ngày
+                    <input
+                      aria-label="Đến ngày"
+                      type="date"
+                      value={movementFilters.to}
+                      onChange={(event) =>
+                        setMovementFilters((current) => ({
+                          ...current,
+                          to: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <div className="ops-card__footer-end">
+                    <button
+                      className="primary-button compact"
+                      type="submit"
+                      disabled={busy}
+                    >
+                      Lọc lịch sử
+                    </button>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={clearMovementFilters}
+                    >
+                      Xóa bộ lọc
+                    </button>
+                  </div>
+                </form>
                 {movements.length === 0 ? (
                   <EmptyState
                     compact
-                    title="Chưa phát sinh biến động"
-                    description="Các phiếu khởi tạo, điều chỉnh, giữ hàng và xuất kho sẽ hiển thị tại đây."
+                    title="Không có biến động phù hợp"
+                    description="Thử đổi khoảng ngày hoặc loại biến động."
                   />
                 ) : (
                   movements.map((movement) => (
@@ -1149,7 +1266,9 @@ export function CatalogInventoryPage({
                 <div className="pagination">
                   <button
                     disabled={busy || movementPage <= 1}
-                    onClick={() => void showMovements(movementPage - 1)}
+                    onClick={() =>
+                      void showMovements(movementPage - 1, appliedMovementFilters)
+                    }
                   >
                     ← Mới hơn
                   </button>
@@ -1158,7 +1277,9 @@ export function CatalogInventoryPage({
                   </span>
                   <button
                     disabled={busy || movementPage >= movementTotalPages}
-                    onClick={() => void showMovements(movementPage + 1)}
+                    onClick={() =>
+                      void showMovements(movementPage + 1, appliedMovementFilters)
+                    }
                   >
                     Cũ hơn →
                   </button>

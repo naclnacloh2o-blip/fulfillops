@@ -1093,7 +1093,7 @@ export function TransportPage({ role }: { role: Role }) {
                     }
                   />
                   <h2>{selectedTrip.trip_code}</h2>
-                  <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+                  <p style={{ margin: 0, fontSize: "13px", color: "var(--muted)" }}>
                     Kho {selectedTrip.warehouse_code} · Xe{" "}
                     {selectedTrip.vehicle_code} ({selectedTrip.plate_number}) ·
                     Tài xế {selectedTrip.driver_name}

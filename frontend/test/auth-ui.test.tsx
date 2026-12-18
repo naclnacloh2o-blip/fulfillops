@@ -38,6 +38,9 @@ afterEach(() => {
   cleanup();
   window.history.replaceState(null, "", "/");
   document.cookie = "fulfillops_csrf=; Max-Age=0; path=/";
+  window.localStorage.removeItem("fulfillops-theme");
+  delete document.documentElement.dataset.theme;
+  document.documentElement.style.colorScheme = "";
 });
 
 test("giao diện login → workspace đúng role → logout với CSRF", async () => {
@@ -82,6 +85,32 @@ test("giao diện login → workspace đúng role → logout với CSRF", async 
   fireEvent.click(screen.getByRole("button", { name: /đăng xuất/i }));
   assert.ok(await screen.findByLabelText("Tên đăng nhập"));
   assert.equal(logoutCsrf, "test-csrf");
+});
+
+test("dark mode follows the saved choice across app reloads", async () => {
+  globalThis.fetch = async (input) => {
+    const path = String(input);
+    if (path === "/api/auth/me") return json(session);
+    if (path === "/api/health" || path === "/api/health/database")
+      return json({ status: "ok" });
+    throw new Error(`unexpected request ${path}`);
+  };
+
+  render(<App />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Chuyển sang giao diện tối" }),
+  );
+  await waitFor(() =>
+    assert.equal(document.documentElement.dataset.theme, "dark"),
+  );
+  assert.equal(window.localStorage.getItem("fulfillops-theme"), "dark");
+
+  cleanup();
+  render(<App />);
+  assert.ok(
+    await screen.findByRole("button", { name: "Chuyển sang giao diện sáng" }),
+  );
+  assert.equal(document.documentElement.dataset.theme, "dark");
 });
 
 test("TC-038: workspace reports the API and database states independently", async () => {

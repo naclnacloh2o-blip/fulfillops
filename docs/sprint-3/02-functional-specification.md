@@ -323,18 +323,20 @@ Theo dõi minh bạch tồn thực tế, tồn đang giữ và tồn khả dụn
 - **Mã:** `UC-10`
 - **Tên:** Tra cứu lịch sử biến động tồn kho
 - **Feature sở hữu:** `FEAT-05` — Quản lý tồn kho
-- **Mục tiêu:** Cho phép `COORDINATOR` đối soát toàn bộ lịch sử thay đổi tồn thực tế và tồn giữ của hệ thống theo thời gian và loại nghiệp vụ nguồn.
+- **Mục tiêu:** Cho phép `COORDINATOR` đối soát lịch sử thay đổi tồn thực tế và tồn giữ của một cặp kho–sản phẩm được chọn, có lọc thời gian và loại biến động.
 - **Actor:** `COORDINATOR`
 - **Điều kiện trước:** Người dùng đăng nhập với vai trò `COORDINATOR`.
 - **Luồng chính:**
-  1. `COORDINATOR` lọc và tra cứu lịch sử biến động tồn kho theo sản phẩm, kho hàng, khoảng thời gian và loại biến động (`INIT`, `ADJUST`, `RESERVE`, `RELEASE`, `DEDUCT`, `RETURN`).
+  1. `COORDINATOR` chọn kho và sản phẩm trên màn hình tồn kho, sau đó lọc lịch sử của cặp đã chọn theo khoảng ngày và loại biến động (`INIT`, `ADJUST`, `RESERVE`, `RELEASE`, `DEDUCT`, `RETURN`).
   2. Hệ thống trả danh sách phân trang hiển thị rõ từng bản ghi gồm: sản phẩm, kho hàng, số lượng trước, số lượng biến động, số lượng sau (phân biệt rõ phần biến động trên tồn thực tế và phần biến động trên tồn giữ), loại biến động, người thực hiện, thời điểm, lý do và tham chiếu nghiệp vụ nguồn liên quan.
+  3. UI chuyển ngày bắt đầu thành mốc UTC bao gồm đầu ngày `Asia/Ho_Chi_Minh`; ngày kết thúc được tính bao gồm cả ngày bằng cách gửi mốc UTC đầu ngày kế tiếp làm giới hạn loại trừ. Bỏ trống bộ lọc nào thì không áp dụng điều kiện đó.
 - **Luồng thay thế và ngoại lệ:**
   - *Vai trò khác `COORDINATOR` truy cập sổ biến động hoặc yêu cầu sửa/xóa bản ghi lịch sử:* Đều bị từ chối; sổ biến động hoàn toàn bất biến và chỉ đọc.
+  - *Ngày bắt đầu sau ngày kết thúc:* UI không gửi truy vấn và hiển thị lỗi xác thực.
 - **Điều kiện sau:** Dữ liệu tồn kho và lịch sử biến động không bị thay đổi.
 - **BR liên quan:** `BR-02`, `BR-09`
 - **AC liên quan:**
-  - `AC-10.1`: `COORDINATOR` lọc và tra cứu được lịch sử biến động tồn kho theo sản phẩm, kho hàng, thời gian và đủ 6 loại biến động (`INIT`, `ADJUST`, `RESERVE`, `RELEASE`, `DEDUCT`, `RETURN`), hiển thị đầy đủ số trước/biến động/sau (tách biệt tồn thực tế và tồn giữ), người thực hiện, thời điểm, lý do và nghiệp vụ nguồn.
+  - `AC-10.1`: `COORDINATOR` tra cứu được lịch sử của cặp kho–sản phẩm đã chọn, lọc tùy chọn theo loại và khoảng ngày bao gồm cả hai ngày theo múi giờ `Asia/Ho_Chi_Minh`, phân trang nhất quán theo bộ lọc, và xem đủ 6 loại biến động (`INIT`, `ADJUST`, `RESERVE`, `RELEASE`, `DEDUCT`, `RETURN`) cùng số trước/biến động/sau, người thực hiện, thời điểm, lý do và nghiệp vụ nguồn. Truy vấn dùng endpoint lịch sử hiện có; không thêm endpoint hoặc thay đổi dữ liệu.
   - `AC-10.2`: Lịch sử biến động tồn kho chỉ cho phép `COORDINATOR` tra cứu, không thể bị chỉnh sửa hay xóa trực tiếp bởi bất kỳ vai trò nào.
 
 ---

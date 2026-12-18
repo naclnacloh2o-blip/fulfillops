@@ -223,3 +223,95 @@ test("TC-036 inventory: phân biệt 0/unknown và gửi optimistic version", as
   });
   assert.ok(await screen.findByText(/chưa ghi nhận tồn kho/i));
 });
+
+test("TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọc khi phân trang", async () => {
+  const movementPaths: string[] = [];
+  globalThis.fetch = async (input) => {
+    const path = String(input);
+    if (path.includes("/movements?")) {
+      movementPaths.push(path);
+      const requestUrl = new URL(path, "http://localhost");
+      const requestedPage = Number(requestUrl.searchParams.get("page") ?? 1);
+      return json({
+        items: [{
+          id: "m1",
+          movement_type: "ADJUST",
+          before_on_hand: 10,
+          delta_on_hand: 2,
+          after_on_hand: 12,
+          before_reserved: 0,
+          delta_reserved: 0,
+          after_reserved: 0,
+          reason: "Kiểm kê",
+          actor_id: "u1",
+          created_at: "2026-03-01T10:00:00.000Z",
+          reference_type: "MANUAL",
+        }],
+        pagination: {
+          page: requestedPage,
+          page_size: 20,
+          total_items: 21,
+          total_pages: 2,
+        },
+      });
+    }
+    if (path.startsWith("/api/warehouses?"))
+      return json(page([{
+        id: "w1", warehouse_code: "KHO-01", name: "Kho chính",
+        address: "Hà Nội", active: true,
+      }]));
+    if (path.startsWith("/api/products"))
+      return json(page([{
+        id: "p1", product_code: "SP-01", name: "Bàn phím", unit: "cai",
+        current_unit_price_vnd: "250000", unit_weight_kg: null, active: true,
+      }]));
+    return json({
+      ...page([{
+        id: "i1", warehouse_id: "w1", product_id: "p1",
+        product_code: "SP-01", product_name: "Bàn phím", unit: "cai",
+        quantity: 12, reserved_quantity: 0, version: 2,
+      }]),
+      inventory_status: "KNOWN",
+    });
+  };
+
+  render(<CatalogInventoryPage mode="inventory" role="COORDINATOR" />);
+  fireEvent.change(await screen.findByLabelText("Sản phẩm cần cập nhật"), {
+    target: { value: "p1" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Xem lịch sử biến động" }));
+  assert.ok(await screen.findByText(/Ghi chú: Kiểm kê/));
+
+  fireEvent.change(screen.getByLabelText("Loại biến động"), {
+    target: { value: "ADJUST" },
+  });
+  fireEvent.change(screen.getByLabelText("Từ ngày"), {
+    target: { value: "2026-03-03" },
+  });
+  fireEvent.change(screen.getByLabelText("Đến ngày"), {
+    target: { value: "2026-03-02" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Lọc lịch sử" }));
+  assert.ok(await screen.findByText("Ngày bắt đầu không được sau ngày kết thúc."));
+  assert.equal(movementPaths.length, 1);
+
+  fireEvent.change(screen.getByLabelText("Từ ngày"), {
+    target: { value: "2026-03-01" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Lọc lịch sử" }));
+
+  await waitFor(() => assert.equal(movementPaths.length, 2));
+  const appliedUrl = new URL(movementPaths[1], "http://localhost");
+  assert.equal(appliedUrl.searchParams.get("movement_type"), "ADJUST");
+  assert.equal(appliedUrl.searchParams.get("from"), "2026-02-28T17:00:00.000Z");
+  assert.equal(appliedUrl.searchParams.get("to"), "2026-03-02T17:00:00.000Z");
+
+  fireEvent.click(screen.getByRole("button", { name: "Cũ hơn →" }));
+  await waitFor(() => assert.equal(movementPaths.length, 3));
+  const nextPageUrl = new URL(movementPaths[2], "http://localhost");
+  assert.equal(nextPageUrl.searchParams.get("page"), "2");
+  assert.equal(nextPageUrl.searchParams.get("movement_type"), "ADJUST");
+  assert.equal(nextPageUrl.searchParams.get("from"), "2026-02-28T17:00:00.000Z");
+  assert.equal(nextPageUrl.searchParams.get("to"), "2026-03-02T17:00:00.000Z");
+});
+

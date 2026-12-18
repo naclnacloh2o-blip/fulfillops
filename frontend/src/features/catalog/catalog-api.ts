@@ -113,8 +113,23 @@ export const catalogApi = {
       `/api/warehouses/${encodeURIComponent(warehouseId)}/inventory/${encodeURIComponent(productId)}`,
       { method: "PUT", body: JSON.stringify(payload) },
     ),
-  listMovements: (warehouseId: string, productId: string, page = 1) =>
+  listMovements: (
+    warehouseId: string,
+    productId: string,
+    params: {
+      page?: number;
+      movement_type?: string;
+      from?: string;
+      to?: string;
+    } = {},
+  ) =>
     request<Page<InventoryMovement>>(
-      `/api/warehouses/${encodeURIComponent(warehouseId)}/inventory/${encodeURIComponent(productId)}/movements?page=${page}&page_size=20`,
+      `/api/warehouses/${encodeURIComponent(warehouseId)}/inventory/${encodeURIComponent(productId)}/movements?${query({
+        page: params.page ?? 1,
+        page_size: 20,
+        movement_type: params.movement_type,
+        from: params.from,
+        to: params.to,
+      })}`,
     ),
 };

@@ -60,6 +60,12 @@ Compose công bố cổng trên loopback. Migration, seed và bootstrap Admin ch
 
 ```mermaid
 classDiagram
+    class InventoryController {
+        +listMovements(warehouseId, productId, query)
+    }
+    class InventoryService {
+        +listMovements(warehouseId, productId, query)
+    }
     class OrdersService {
         +confirmOrder()
         +reallocateOrder()
@@ -86,6 +92,8 @@ classDiagram
     }
     class PrismaClient
     DatabaseService --|> PrismaClient
+    InventoryController ..> InventoryService
+    InventoryService ..> DatabaseService : read-only movement queries
     OrdersService ..> DatabaseService
     FulfillmentService ..> DatabaseService
     CarrierShipmentService ..> DatabaseService
@@ -326,6 +334,29 @@ sequenceDiagram
 
 Khi đối tác từ chối hoặc phát hiện sai lệch, điều phối viên ghi lý do qua `POST /api/carrier-demo/shipments/:id/handover-rejections`. Vận đơn giữ `DRAFT`. Với lô đủ hàng đang `READY`, hệ thống ghi audit và giữ tác vụ `READY`. Với số đếm lệch trên lô `HELD`, tác vụ `READY` hoặc `IN_PROGRESS` chuyển `BLOCKED`. Hai nhánh đều giữ số dư tồn. [Controller](../../backend/src/modules/transport/carrier-shipment.controller.ts) · [Giao dịch bàn giao](../../backend/src/modules/transport/carrier-shipment.service.ts)
 
+### 2.3-A. Tra cứu có lọc lịch sử biến động (`UC-10`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor CO as Coordinator
+    participant UI as CatalogInventoryPage
+    participant API as InventoryController
+    participant SVC as InventoryService
+    participant DB as PostgreSQL
+
+    CO->>UI: Chọn kho–sản phẩm, loại và ngày tùy chọn
+    UI->>API: GET /api/warehouses/:warehouseId/inventory/:productId/movements?page=&page_size=&movement_type=&from=&to=
+    API->>SVC: listMovements(warehouseId, productId, query)
+    SVC->>DB: SELECT movements + count theo cặp và filter
+    DB-->>SVC: newest-first page, total
+    SVC-->>API: items + pagination
+    API-->>UI: Movement page
+    UI-->>CO: Hiển thị lịch sử và giữ filter khi chuyển trang
+```
+
+`from` là mốc UTC bao gồm; `to` là mốc UTC loại trừ. Ngày kết thúc trên UI được đổi thành đầu ngày kế tiếp theo `Asia/Ho_Chi_Minh`. Luồng chỉ đọc endpoint sẵn có, không ghi nghiệp vụ và không thay đổi ERD, bảng hay migration.
+
 ---
 
 ## 3. Rà soát và Thiết kế Trạng thái Nghiệp vụ Mục tiêu
@@ -395,6 +426,8 @@ erDiagram
     USER ||--o{ AUDIT_LOG : performs
 ```
 
+Bộ lọc UC-10 chỉ truy vấn các bản ghi `INVENTORY_MOVEMENT` hiện có; không thêm entity, quan hệ, cột, bảng hoặc migration.
+
 ---
 
 ## 5. Nhóm Giao diện Lập trình (API) ở Mức Thiết kế Dự kiến
@@ -405,7 +438,7 @@ erDiagram
 | **1** | Quản trị tài khoản (`/api/admin/users*`) | `ADMIN` | Tra cứu, tạo, sửa, đặt lại mật khẩu, khóa/mở khóa, đổi vai trò (thu hồi phiên, bảo vệ `ADMIN` cuối, kiểm nhiệm vụ mở khi đổi role khỏi Staff). |
 | **1** | Quản trị đối tác (`/api/admin/carriers*`) | `ADMIN` | Tra cứu, tạo, sửa thông tin, ngừng/kích hoạt đối tác (mã bất biến, không còn `daily_lot_limit`). |
 | **2** | Danh mục sản phẩm & kho (`/api/products*`, `/api/warehouses*`) | `COORDINATOR` (đọc/ghi), `WAREHOUSE_STAFF` (đọc theo phạm vi) | Staff xem toàn bộ sản phẩm ẩn giá và chỉ xem kho được gán; Coordinator sửa được mã SP/kho, cảnh báo khi ngừng hoạt động hoặc đổi đơn vị tính. |
-| **2** | Tồn kho & lịch sử biến động (`/api/inventory*`) | `COORDINATOR` (đọc/ghi/lịch sử), `WAREHOUSE_STAFF` (đọc kho mình) | Hiển thị tồn thực tế/giữ/khả dụng, `KNOWN(0)` vs `UNKNOWN`; chỉnh tồn kèm lý do (kể cả kho/SP `inactive`, cấm `< reserved`); lọc sổ biến động theo SP/kho/thời gian/loại. |
+| **2** | Tồn kho & lịch sử biến động (`/api/warehouses/:warehouseId/inventory/...`) | `COORDINATOR` (đọc/ghi/lịch sử), `WAREHOUSE_STAFF` (đọc kho mình) | Hiển thị tồn thực tế/giữ/khả dụng, `KNOWN(0)` vs `UNKNOWN`; chỉnh tồn kèm lý do (kể cả kho/SP `inactive`, cấm `< reserved`); lọc read-only theo ngày/loại trên lịch sử của cặp kho–sản phẩm đã chọn bằng endpoint hiện có. |
 | **3** | Tiếp nhận, đánh giá & vòng đời đơn (`/api/orders*`, `/api/order-imports/csv`) | `COORDINATOR` (toàn quyền), `WAREHOUSE_STAFF` (tra cứu giới hạn theo kho) | Tạo đơn nháp/CSV không giữ tồn, cho chỉnh đơn giá trước xác nhận; hiển thị các kho đủ 100% để điều phối viên chọn; xác nhận nguyên tử cùng giữ tồn 1 kho; sau xác nhận chỉ sửa SĐT/địa chỉ đến trước lần bàn giao thành công đầu tiên; hủy đơn trước bàn giao. |
 | **4** | Phân bổ, nhân sự & nhiệm vụ kho (`/api/fulfillment*`) | `COORDINATOR`, `WAREHOUSE_STAFF` (soạn hàng) | Phân bổ ban đầu 1 kho & phân bổ lại trước bàn giao; gán/chuyển/gỡ kho nhân sự; phân công/chuyển giao/gỡ `BLOCKED` nhiệm vụ; Staff soạn hàng tới `READY` không trừ tồn. |
 | **5** | Vận đơn, bàn giao & giả lập giao (`/api/carrier-demo/*` hoặc `/api/shipments*`) | `COORDINATOR` | Lập/sửa/hủy vận đơn cho lô hợp lệ không đổi tồn (không slot); xác nhận bàn giao đủ 100% nguyên lô khi `READY` đồng thời trừ tồn `DEDUCT`; giả lập kết quả giao theo dòng (hỗ trợ `PARTIAL` cho lô nhiều dòng lượng `1`). |
@@ -427,6 +460,8 @@ Các mức P0/P1/P2 dưới đây là ưu tiên khi lập kế hoạch ở mốc
 | **P1 (Cao)** | **Loại bỏ hạn mức slot, thu hồi trước bàn giao & tín hiệu hoàn riêng (`transport`, `admin`, `prisma`)** | `Carrier` có `daily_lot_limit`, kiểm đếm/khóa slot theo ngày và chặn bàn giao khác ngày kế hoạch (`HANDOVER_BUSINESS_DATE_PASSED`). Nhánh thử nghiệm có API `recall` trước bàn giao và `simulator/return-expected`. | Gỡ bỏ kiểm tra hạn mức/slot ngày trên đối tác và vận đơn (`UC-04, UC-20, UC-21`), gỡ bỏ chức năng thu hồi trước bàn giao và kích hoạt `return-expected` riêng. |
 | **P1 (Cao)** | **Giả lập `PARTIAL` & Giao bổ sung (`transport`, `fulfillment`)** | Trên nhánh thử nghiệm, `Simulator` từ chối kịch bản `PARTIAL` nếu lô không có dòng nào số lượng `>= 2`; giao bổ sung đang bị chặn bởi `MAX_DELIVERY_RETRIES = 2` và dùng luồng riêng. | Cập nhật `Simulator` (`UC-22`) cho phép `PARTIAL` trên lô có nhiều dòng số lượng `1` (một số dòng giao `1`, dòng khác giao `0`); bỏ giới hạn cứng `MAX_DELIVERY_RETRIES` và đồng bộ công thức kiểm soát số lượng giao bổ sung (`UC-24`) tái sử dụng chu trình `UC-16`. |
 | **P2 (Trung bình)** | **Bộ lọc lịch sử biến động & Dọn module cũ (`inventory`, `transport`, `control`)** | `listMovements` mới tra theo từng cặp `(warehouseId, productId)` chưa lọc theo thời gian/loại biến động; code vẫn còn các controller/service `Trip`, `Vehicle`, `Driver`, `Alert`, `Recommendation`, `Dashboard`. | Mở rộng bộ lọc tra cứu lịch sử biến động (`UC-10`); vô hiệu hóa hoặc gỡ bỏ an toàn các route ghi của mô hình vận tải nội bộ, cảnh báo/đề xuất và dashboard cũ sau khi đối chiếu dữ liệu lịch sử. |
+
+**Cập nhật UC-10:** mô tả P2 ở trên là ảnh chụp kế hoạch lịch sử, không còn phản ánh đầy đủ mã nguồn hiện tại: endpoint `listMovements` đã nhận filter thời gian/loại; thay đổi hiện tại chỉ đưa các filter đó lên UI theo cặp kho–sản phẩm đang chọn. Phần dọn module/route cũ là việc riêng ngoài phạm vi này; không kích hoạt lại bất kỳ API hay nghiệp vụ legacy nào.
 
 ---
 

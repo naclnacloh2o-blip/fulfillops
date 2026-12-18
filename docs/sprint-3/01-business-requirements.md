@@ -83,7 +83,7 @@ Các PBI dưới đây là lớp truy vết giữa mục tiêu nghiệp vụ và
 | :--- | :--- | :--- | :--- |
 | `PBI-01` · Định danh và quyền truy cập | Là `ADMIN`, tôi muốn quản trị tài khoản và thu hồi phiên theo đúng vai trò để quyền truy cập thay đổi có hiệu lực ngay. | `BP-01`; `BO-02`, `BO-08`; `BR-01..03` | `UC-01..03` |
 | `PBI-02` · Danh mục đối tác | Là `ADMIN`, tôi muốn quản lý trạng thái đối tác vận chuyển để ngăn dùng đối tác ngừng hoạt động cho lô mới mà vẫn xử lý được lịch sử. | `BP-02`, `BP-07`; `BO-01`, `BO-06`, `BO-08`; `BR-04` | `UC-04` |
-| `PBI-03` · Danh mục và tồn kho | Là `COORDINATOR`, tôi muốn quản lý sản phẩm, kho và số dư có truy vết để biết chính xác hàng thực tế, hàng giữ và hàng khả dụng. | `BP-02`, `BP-03`; `BO-01`, `BO-03`, `BO-08`; `BR-05..09` | `UC-05..10` |
+| `PBI-03` · Danh mục và tồn kho | Là `COORDINATOR`, tôi muốn quản lý sản phẩm, kho và số dư có truy vết để biết chính xác hàng thực tế, hàng giữ và hàng khả dụng; lọc lịch sử biến động của cặp kho–sản phẩm theo loại và ngày. | `BP-02`, `BP-03`; `BO-01`, `BO-03`, `BO-08`; `BR-05..09` | `UC-05..10` |
 | `PBI-04` · Tiếp nhận đơn | Là `COORDINATOR`, tôi muốn tạo hoặc nhập nguyên tử các đơn nháp để dữ liệu sai không làm phát sinh đơn dở dang. | `BP-04`; `BO-01`, `BO-08`; `BR-10`, `BR-11` | `UC-11..13` |
 | `PBI-05` · Xác nhận và giữ đủ hàng | Là `COORDINATOR`, tôi muốn xác nhận đơn cùng lúc giữ đủ hàng tại một kho để không hứa giao vượt tồn khả dụng. | `BP-03`, `BP-05`; `BO-03..05`; `BR-12..16` | `UC-14..16` |
 | `PBI-06` · Thực thi tại kho | Là `WAREHOUSE_STAFF`, tôi muốn nhận đúng nhiệm vụ tại kho của mình và chuẩn bị hàng tới `READY` để bàn giao có kiểm soát mà chưa trừ tồn thực tế. | `BP-01`, `BP-06`; `BO-02`, `BO-03`, `BO-05`; `BR-17`, `BR-18` | `UC-17..19` |

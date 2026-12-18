@@ -121,7 +121,7 @@ function setup(after) {
         {
           method: "PUT",
           session: co,
-          body: { quantity },
+          body: { quantity, reason: "Khởi tạo tồn kho fixture" },
         },
       );
       warehouses.push(warehouse);

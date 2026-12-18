@@ -2072,6 +2072,15 @@ pre {
   gap: 12px;
 }
 
+.alert-inbox {
+  margin-top: 20px;
+}
+
+.alert-inbox__list {
+  display: grid;
+  gap: 10px;
+}
+
 .control-alert {
   border: 1px solid var(--line);
   border-left-width: 4px;

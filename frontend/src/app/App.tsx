@@ -591,7 +591,7 @@ function Workspace({
           ) : path === "/control" && currentFeature ? (
             <ReconciliationPage role={session.user.role} />
           ) : path === "/notifications" && currentFeature ? (
-            <NotificationsPage navigate={navigate} />
+            <NotificationsPage />
           ) : path === "/admin/carriers" && currentFeature ? (
             <PartnerAdminPage />
           ) : path === "/admin/users" && currentFeature ? (

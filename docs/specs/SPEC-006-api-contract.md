@@ -61,27 +61,9 @@ interface OperationalAlert {
 | `GET /api/control/alerts` | Query `status,severity,rule_code,entity_type,entity_id,page,page_size` | Paginated `OperationalAlert` |
 | `PATCH /api/control/alerts/:id` | `{expected_version, action:"ACKNOWLEDGE"|"RESOLVE", reason}` | `200 OperationalAlert` |
 
-## 2.1 Notification center
+## 2.1 24-A · Alert inbox tối giản
 
-Notification được tạo cùng transaction khi một Alert occurrence mới được mở sau khi triển khai, gửi tới mọi Coordinator đang active tại thời điểm đó. Không backfill alert đang mở trước thời điểm triển khai. Việc đánh dấu đã đọc chỉ áp dụng cho tài khoản hiện tại; evaluator refresh không tạo notification lặp.
-
-```ts
-interface UserNotification {
-  id: string;
-  created_at: string;
-  read_at: string | null;
-  alert: Pick<OperationalAlert,
-    "id" | "rule_code" | "entity_type" | "entity_id" |
-    "severity" | "status" | "first_detected_at">;
-}
-```
-
-| Endpoint | Request | Response |
-|---|---|---|
-| `GET /api/control/notifications` | Query `page,page_size` | Paginated notification list with `unread_count` |
-| `GET /api/control/notifications/unread-count` | None | `{unread_count}` |
-| `PATCH /api/control/notifications/:id/read` | None | Updated `UserNotification`; idempotent |
-| `POST /api/control/notifications/read-all` | None | `{updated_count}` |
+Trang Thông báo chỉ đọc danh sách `OperationalAlert` qua `GET /api/control/alerts`. Đây là inbox dùng chung trạng thái Alert hiện có, không tạo bản ghi notification, trạng thái đọc theo user, bảng database hoặc endpoint notification mới. `AlertInboxModule` chỉ đăng ký route GET này; các route thuộc `ControlModule` cũ như evaluator command, chuyển trạng thái Alert, Recommendation, Dashboard và Control ReturnReceipt không được đăng ký. Các module/API đã có trên `main` như Fulfillment, Transport và Reconciliation không bị thay đổi bởi PR này.
 
 ## 3. Recommendation và candidate
 

@@ -10,7 +10,7 @@ import { FulfillmentModule } from "./modules/fulfillment/fulfillment.module";
 import { TransportModule } from "./modules/transport/transport.module";
 import { ReconciliationModule } from "./modules/reconciliation/reconciliation.module";
 import { AdminModule } from "./modules/admin/admin.module";
-import { ControlModule } from "./modules/control/control.module";
+import { AlertInboxModule } from "./modules/control/alert-inbox.module";
 
 @Module({
   imports: [
@@ -25,7 +25,7 @@ import { ControlModule } from "./modules/control/control.module";
     FulfillmentModule,
     TransportModule,
     ReconciliationModule,
-    ControlModule,
+    AlertInboxModule,
   ],
 })
 export class AppModule {}

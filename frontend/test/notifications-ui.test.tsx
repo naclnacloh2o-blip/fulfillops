@@ -33,58 +33,47 @@ function json(body: unknown, status = 200) {
   });
 }
 
-test("notification center loads alerts, tracks per-user read state, and opens control", async () => {
-  const readIds = new Set<string>();
-  const allIds = ["notification-1", "notification-2"];
-  const navigation: string[] = [];
-
-  globalThis.fetch = async (input, init) => {
+test("notification center reuses the alert feed and filters by alert status", async () => {
+  const requests: string[] = [];
+  globalThis.fetch = async (input) => {
     const url = String(input);
-    if (url.startsWith("/api/control/notifications?")) {
-      const items = allIds.map((id, index) => ({
-        id,
-        created_at: "2026-12-01T10:00:00.000Z",
-        read_at: readIds.has(id) ? "2026-12-01T11:00:00.000Z" : null,
-        alert: {
-          id: `alert-${index + 1}`,
-          rule_code: index === 0 ? "TASK_BLOCKED" : "TASK_OVERDUE",
-          entity_type: "WAREHOUSE_TASK",
-          entity_id: `task-${index + 1}`,
-          severity: "HIGH",
-          status: "OPEN",
-          first_detected_at: "2026-12-01T10:00:00.000Z",
-        },
-      }));
-      return json({
-        items,
-        page: 1,
-        page_size: 20,
-        total: items.length,
-        unread_count: items.filter((item) => item.read_at === null).length,
-      });
-    }
-    if (url.endsWith("/read-all") && init?.method === "POST") {
-      allIds.forEach((id) => readIds.add(id));
-      return json({ updated_count: allIds.length });
-    }
-    if (url.endsWith("/read") && init?.method === "PATCH") {
-      const parts = url.split("/");
-      readIds.add(parts[parts.length - 2]);
-      return json({});
-    }
-    throw new Error(`Unexpected fetch ${url} ${init?.method ?? "GET"}`);
+    requests.push(url);
+    const status = new URL(url, "http://localhost").searchParams.get("status");
+    const items = status === "OPEN" ? [{
+      id: "alert-1",
+      rule_code: "TASK_BLOCKED",
+      entity_type: "WAREHOUSE_TASK",
+      entity_id: "task-1",
+      severity: "HIGH",
+      status: "OPEN",
+      evidence: { reason: "Thiếu hàng" },
+      first_detected_at: "2026-12-01T10:00:00.000Z",
+      last_detected_at: "2026-12-01T10:00:00.000Z",
+      acknowledged_by: null,
+      acknowledged_at: null,
+      resolved_by: null,
+      resolved_at: null,
+      resolution_reason: null,
+      previous_occurrence_id: null,
+      version: 1,
+    }] : [];
+    return json({
+      items,
+      page: 1,
+      page_size: 20,
+      total: items.length,
+    });
   };
 
-  render(<NotificationsPage navigate={(path) => navigation.push(path)} />);
+  render(<NotificationsPage />);
   assert.ok(await screen.findByText("Nhiệm vụ kho bị chặn"));
-  assert.ok(screen.getByText("Chưa đọc: 2"));
+  assert.ok(screen.getByText("1 cảnh báo"));
+  assert.ok(screen.getByText(/Thiếu hàng/));
 
-  fireEvent.click(screen.getAllByRole("button", { name: "Đánh dấu đã đọc" })[0]);
-  await waitFor(() => assert.ok(screen.getByText("Chưa đọc: 1")));
-
-  fireEvent.click(screen.getByRole("button", { name: "Đánh dấu tất cả đã đọc" }));
-  await waitFor(() => assert.ok(screen.getByText("Chưa đọc: 0")));
-
-  fireEvent.click(screen.getAllByRole("button", { name: "Xem cảnh báo" })[0]);
-  await waitFor(() => assert.deepEqual(navigation, ["/control"]));
+  fireEvent.change(screen.getByLabelText("Lọc trạng thái cảnh báo"), {
+    target: { value: "RESOLVED" },
+  });
+  await waitFor(() => assert.ok(screen.getByText("Không có cảnh báo phù hợp.")));
+  assert.ok(requests.some((url) => url.includes("status=RESOLVED")));
+  assert.equal(screen.queryByText("Đánh dấu đã đọc"), null);
 });

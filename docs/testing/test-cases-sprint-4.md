@@ -219,3 +219,9 @@ TC-092 bổ sung chuyển toàn bộ lô từ một chuyến chưa khởi hành 
 - **AC:** NFR-012, AC-FR049-01.
 - **Bước:** Dựng S1 có đơn/tồn lịch sử, chạy tất cả migration trên schema thử độc lập.
 - **Kỳ vọng:** Snapshot, nguồn đơn đã biết, nguồn không xác minh được và số dư vẫn đúng. Có sổ tồn mở sổ có chủ đích, không tự sinh chuyến, phiếu trả hoặc cảnh báo cho lịch sử thiếu căn cứ.
+
+### `TC-101-A` — Alert inbox không đăng ký Control Plane cũ
+
+- **AC:** `AC-FR040-A-01`.
+- **Bước:** Coordinator đọc `GET /api/control/alerts`; Warehouse Staff gọi cùng endpoint; thử gọi Control evaluator, Recommendation và ReturnReceipt routes.
+- **Kỳ vọng:** Coordinator nhận danh sách phân trang; Warehouse Staff nhận `403`; các endpoint ghi/evaluator/Recommendation/ReturnReceipt không được đăng ký (`404`). Không tạo bảng notification hoặc trạng thái đọc theo user.

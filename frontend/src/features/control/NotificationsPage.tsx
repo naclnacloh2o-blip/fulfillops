@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../shared/api/client";
-import { controlApi, type UserNotification } from "./control-api";
+import { controlApi, type OperationalAlert } from "./control-api";
 
 const ruleLabels: Record<string, string> = {
   ORDER_ALLOCATION_SHORTAGE: "Đơn thiếu tồn để phân bổ",
@@ -14,9 +14,7 @@ const ruleLabels: Record<string, string> = {
 
 function errorText(error: unknown) {
   if (error instanceof ApiError) return error.message;
-  return error instanceof Error
-    ? error.message
-    : "Không thể tải thông báo.";
+  return error instanceof Error ? error.message : "Không thể tải cảnh báo.";
 }
 
 function formatTime(value: string) {
@@ -27,34 +25,32 @@ function formatTime(value: string) {
   }).format(new Date(value));
 }
 
-export function NotificationsPage({
-  navigate,
-}: {
-  navigate: (path: string) => void;
-}) {
-  const [items, setItems] = useState<UserNotification[]>([]);
+export function NotificationsPage() {
+  const [items, setItems] = useState<OperationalAlert[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [status, setStatus] = useState("OPEN");
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async (targetPage: number, quiet = false) => {
     if (!quiet) setLoading(true);
     setError("");
     try {
-      const result = await controlApi.listNotifications(targetPage);
+      const result = await controlApi.listAlerts({
+        status,
+        page: targetPage,
+        page_size: 20,
+      });
       setItems(result.items);
       setPage(result.page);
       setTotal(result.total);
-      setUnreadCount(result.unread_count);
     } catch (err) {
       setError(errorText(err));
     } finally {
       if (!quiet) setLoading(false);
     }
-  }, []);
+  }, [status]);
 
   useEffect(() => {
     void load(page);
@@ -62,37 +58,9 @@ export function NotificationsPage({
     return () => window.clearInterval(timer);
   }, [load, page]);
 
-  async function markRead(notification: UserNotification): Promise<boolean> {
-    if (notification.read_at) return true;
-    setBusy(true);
-    setError("");
-    try {
-      await controlApi.markNotificationRead(notification.id);
-      await load(page, true);
-      return true;
-    } catch (err) {
-      setError(errorText(err));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function markAllRead() {
-    setBusy(true);
-    setError("");
-    try {
-      await controlApi.markAllNotificationsRead();
-      await load(page, true);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function openAlert(notification: UserNotification) {
-    if (await markRead(notification)) navigate("/control");
+  function changeStatus(value: string) {
+    setStatus(value);
+    setPage(1);
   }
 
   return (
@@ -104,29 +72,36 @@ export function NotificationsPage({
           </div>
           <h1>Thông báo</h1>
           <p>
-            Cảnh báo vận hành mới được gửi tới các điều phối viên đang hoạt
-            động.
+            Danh sách cảnh báo vận hành hiện có, tự làm mới mỗi 30 giây.
           </p>
         </div>
         <span className="role-pill" aria-live="polite">
-          Chưa đọc: {unreadCount}
+          {total} cảnh báo
         </span>
       </div>
 
-      <section className="ops-card notification-center">
+      <section className="ops-card alert-inbox">
         <div className="section-heading">
           <div>
-            <h2>Cảnh báo mới</h2>
-            <p>Trạng thái đã đọc được lưu riêng cho tài khoản của bạn.</p>
+            <h2>Cảnh báo vận hành</h2>
+            <p>
+              Dùng chung trạng thái cảnh báo hiện có; không lưu trạng thái đã
+              đọc riêng cho từng tài khoản.
+            </p>
           </div>
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={busy || unreadCount === 0}
-            onClick={() => void markAllRead()}
-          >
-            Đánh dấu tất cả đã đọc
-          </button>
+          <label>
+            Trạng thái
+            <select
+              aria-label="Lọc trạng thái cảnh báo"
+              value={status}
+              onChange={(event) => changeStatus(event.target.value)}
+            >
+              <option value="OPEN">Đang mở</option>
+              <option value="ACKNOWLEDGED">Đang xử lý</option>
+              <option value="RESOLVED">Đã xử lý</option>
+              <option value="">Tất cả</option>
+            </select>
+          </label>
         </div>
 
         {error && (
@@ -137,52 +112,34 @@ export function NotificationsPage({
 
         {loading ? (
           <div className="empty-state" role="status">
-            Đang tải thông báo…
+            Đang tải cảnh báo…
           </div>
         ) : items.length === 0 ? (
-          <div className="empty-state">Chưa có thông báo.</div>
+          <div className="empty-state">Không có cảnh báo phù hợp.</div>
         ) : (
-          <div className="notification-list">
-            {items.map((notification) => {
-              const { alert } = notification;
-              return (
-                <article
-                  key={notification.id}
-                  className={`notification-item${notification.read_at ? "" : " notification-item--unread"}`}
-                >
-                  <div className="notification-item__content">
+          <div className="alert-inbox__list">
+            {items.map((alert) => (
+              <article
+                key={alert.id}
+                className={`control-alert severity-${alert.severity.toLowerCase()}`}
+              >
+                <header>
+                  <div>
                     <strong>
                       {ruleLabels[alert.rule_code] ?? alert.rule_code}
                     </strong>
-                    <p>
+                    <small>
                       {alert.severity} · {alert.status} · {alert.entity_type} ·{" "}
                       {alert.entity_id}
-                    </p>
-                    <small>{formatTime(notification.created_at)}</small>
+                    </small>
                   </div>
-                  <div className="notification-item__actions">
-                    {!notification.read_at && (
-                      <button
-                        type="button"
-                        className="secondary-button compact"
-                        disabled={busy}
-                        onClick={() => void markRead(notification)}
-                      >
-                        Đánh dấu đã đọc
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="primary-button compact"
-                      disabled={busy}
-                      onClick={() => void openAlert(notification)}
-                    >
-                      Xem cảnh báo
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+                  <small>
+                    Cập nhật: {formatTime(alert.last_detected_at)}
+                  </small>
+                </header>
+                <pre>{JSON.stringify(alert.evidence, null, 2)}</pre>
+              </article>
+            ))}
           </div>
         )}
 
@@ -197,7 +154,7 @@ export function NotificationsPage({
               Trang trước
             </button>
             <span>
-              Trang {page} · {total} thông báo
+              Trang {page} · {total} cảnh báo
             </span>
             <button
               type="button"

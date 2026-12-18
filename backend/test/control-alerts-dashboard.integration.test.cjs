@@ -15,11 +15,9 @@ const {
   patch,
   rows,
   stock,
-  fixture,
   scenario,
   hold,
   block,
-  makeAccount,
   issueOrder,
   deliver,
   trip,
@@ -234,112 +232,6 @@ test("TC-082 TC-084 TC-085: alert occurrences are atomic, scoped, audited and re
         event.after_state.status === "RESOLVED" &&
         event.reason === "Kiểm tra đóng cảnh báo",
     ),
-  );
-});
-
-test("notifications fan out once per new alert to active coordinators and keep read state private", async () => {
-  const context = await fixture([7]);
-  context.staff = await makeAccount("warehouse01");
-  const {
-    co,
-    staff,
-    product,
-    warehouses: [warehouse],
-  } = context;
-  const peerCoordinator = await makeAccount("coordinator01");
-  const order = await post("/orders", co, {
-    order_code: "qa-" + randomUUID().slice(0, 8),
-    recipient_name: "Người nhận QA",
-    recipient_phone: "0900000420",
-    delivery_address: "Địa chỉ thử nghiệm",
-    items: [{ product_id: product.id, quantity: 2 }],
-  });
-  await post(
-    "/orders/" + order.id + "/confirm",
-    co,
-    { warehouse_id: warehouse.id },
-    200,
-  );
-  const {
-    items: [allocation],
-  } = await get("/fulfillment?order_id=" + order.id, co);
-  await block(context, allocation);
-  await evaluate(co, at(5));
-
-  const [alert] = await getAlert(co, "TASK_BLOCKED", allocation.task.id);
-  assert.ok(alert);
-  const recipients = await rows(
-    "SELECT user_id FROM user_notifications WHERE alert_id=$1 ORDER BY user_id",
-    [alert.id],
-  );
-  const activeCoordinators = await rows(
-    "SELECT id FROM users WHERE role='COORDINATOR' AND active=true ORDER BY id",
-  );
-  assert.deepEqual(
-    recipients.map((row) => row.user_id),
-    activeCoordinators.map((row) => row.id),
-  );
-
-  const ownNotifications = await get(
-    "/control/notifications?page=1&page_size=100",
-    co,
-  );
-  const peerNotifications = await get(
-    "/control/notifications?page=1&page_size=100",
-    peerCoordinator,
-  );
-  const ownNotification = ownNotifications.items.find(
-    (item) => item.alert.id === alert.id,
-  );
-  const peerNotification = peerNotifications.items.find(
-    (item) => item.alert.id === alert.id,
-  );
-  assert.ok(ownNotification);
-  assert.ok(peerNotification);
-  assert.equal(ownNotification.read_at, null);
-  assert.equal(peerNotification.read_at, null);
-  assert.equal(ownNotifications.unread_count >= 1, true);
-
-  await evaluate(co, at(6));
-  assert.equal(
-    (
-      await rows(
-        "SELECT id FROM user_notifications WHERE alert_id=$1",
-        [alert.id],
-      )
-    ).length,
-    activeCoordinators.length,
-  );
-
-  const read = await patch(
-    `/control/notifications/${ownNotification.id}/read`,
-    co,
-    {},
-  );
-  assert.ok(read.read_at);
-  const peerAfterRead = await get(
-    "/control/notifications?page=1&page_size=100",
-    peerCoordinator,
-  );
-  assert.equal(
-    peerAfterRead.items.find((item) => item.alert.id === alert.id).read_at,
-    null,
-  );
-  assert.equal(
-    (await get("/control/notifications/unread-count", staff, 403)).code,
-    "FORBIDDEN",
-  );
-  const peerReadAll = await post(
-    "/control/notifications/read-all",
-    peerCoordinator,
-    {},
-    200,
-  );
-  assert.ok(peerReadAll.updated_count >= 1);
-  assert.equal(
-    (await get("/control/notifications/unread-count", peerCoordinator))
-      .unread_count,
-    0,
   );
 });
 

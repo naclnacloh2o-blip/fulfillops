@@ -41,22 +41,6 @@ export interface OperationalAlert {
   version: number;
 }
 
-export interface UserNotification {
-  id: string;
-  created_at: string;
-  read_at: string | null;
-  alert: Pick<
-    OperationalAlert,
-    | "id"
-    | "rule_code"
-    | "entity_type"
-    | "entity_id"
-    | "severity"
-    | "status"
-    | "first_detected_at"
-  >;
-}
-
 export interface RecommendationCandidate {
   id: string;
   rank: number;
@@ -167,26 +151,6 @@ export const controlApi = {
     page?: number;
     page_size?: number;
   }) => request<Page<OperationalAlert>>(`/api/control/alerts${query(params)}`),
-  listNotifications: (page = 1, pageSize = 20) =>
-    request<
-      Page<UserNotification> & {
-        unread_count: number;
-      }
-    >(
-      `/api/control/notifications${query({
-        page,
-        page_size: pageSize,
-      })}`,
-    ),
-  markNotificationRead: (id: string) =>
-    request<UserNotification>(
-      `/api/control/notifications/${encodeURIComponent(id)}/read`,
-      { method: "PATCH" },
-    ),
-  markAllNotificationsRead: () =>
-    request<{ updated_count: number }>("/api/control/notifications/read-all", {
-      method: "POST",
-    }),
   updateAlert: (
     id: string,
     payload: {

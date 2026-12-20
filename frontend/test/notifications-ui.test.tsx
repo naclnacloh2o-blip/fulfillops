@@ -19,7 +19,7 @@ Object.defineProperty(globalThis, "navigator", {
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
-const { render, screen, fireEvent, cleanup, waitFor } =
+const { render, screen, fireEvent, cleanup, waitFor, act } =
   await import("@testing-library/react");
 const { NotificationsPage } =
   await import("../src/features/control/NotificationsPage");
@@ -76,4 +76,109 @@ test("notification center reuses the alert feed and filters by alert status", as
   await waitFor(() => assert.ok(screen.getByText("Không có cảnh báo phù hợp.")));
   assert.ok(requests.some((url) => url.includes("status=RESOLVED")));
   assert.equal(screen.queryByText("Đánh dấu đã đọc"), null);
+});
+
+function controlledFeed() {
+  const pending: { url: URL; resolve: (response: Response) => void }[] = [];
+  globalThis.fetch = (input) => new Promise<Response>((resolve) => {
+    pending.push({ url: new URL(String(input), "http://localhost"), resolve });
+  });
+  return pending;
+}
+
+function feed(status: string, page = 1, total = 1) {
+  return json({
+    items: [{
+      id: `${status}-${page}`, rule_code: "TASK_BLOCKED", severity: "HIGH",
+      status, entity_type: "WAREHOUSE_TASK", entity_id: `task-${status}-${page}`,
+      evidence: {}, last_detected_at: "2026-12-01T10:00:00.000Z",
+    }],
+    page, page_size: 20, total,
+  });
+}
+
+test("late OPEN response cannot replace RESOLVED items or total", async () => {
+  const pending = controlledFeed();
+  render(<NotificationsPage />);
+  fireEvent.change(screen.getByLabelText("Lọc trạng thái cảnh báo"), {
+    target: { value: "RESOLVED" },
+  });
+  assert.equal(pending[1].url.searchParams.get("status"), "RESOLVED");
+  await act(async () => pending[1].resolve(feed("RESOLVED")));
+  await act(async () => pending[0].resolve(feed("OPEN", 1, 3)));
+  assert.equal((screen.getByLabelText("Lọc trạng thái cảnh báo") as HTMLSelectElement).value, "RESOLVED");
+  assert.ok(screen.getByText(/task-RESOLVED-1/));
+  assert.equal(screen.queryByText(/task-OPEN/), null);
+  assert.ok(screen.getByText("1 cảnh báo"));
+});
+
+test("obsolete failure cannot end current loading or display an error", async () => {
+  const pending = controlledFeed();
+  render(<NotificationsPage />);
+  fireEvent.change(screen.getByLabelText("Lọc trạng thái cảnh báo"), {
+    target: { value: "RESOLVED" },
+  });
+  await act(async () => pending[0].resolve(json({ message: "Lỗi yêu cầu cũ" }, 500)));
+  assert.ok(screen.getByText("Đang tải cảnh báo…"));
+  assert.equal(screen.queryByRole("alert"), null);
+  await act(async () => pending[1].resolve(feed("RESOLVED")));
+  assert.ok(screen.getByText(/task-RESOLVED-1/));
+});
+
+test("current failure is shown but a later obsolete failure is ignored", async () => {
+  const pending = controlledFeed();
+  render(<NotificationsPage />);
+  fireEvent.change(screen.getByLabelText("Lọc trạng thái cảnh báo"), {
+    target: { value: "RESOLVED" },
+  });
+  await act(async () => pending[1].resolve(json({ message: "Lỗi hiện tại" }, 500)));
+  assert.match(screen.getByRole("alert").textContent ?? "", /Lỗi hiện tại/);
+  await act(async () => pending[0].resolve(json({ message: "Lỗi yêu cầu cũ" }, 500)));
+  assert.match(screen.getByRole("alert").textContent ?? "", /Lỗi hiện tại/);
+});
+
+test("overlapping automatic refreshes keep the newest response", async () => {
+  const originalInterval = window.setInterval;
+  let refresh: () => void = () => { throw new Error("Missing refresh timer"); };
+  window.setInterval = ((callback: () => void) => {
+    refresh = callback;
+    return 1;
+  }) as typeof window.setInterval;
+  try {
+    const pending = controlledFeed();
+    render(<NotificationsPage />);
+    await act(async () => pending[0].resolve(feed("OPEN")));
+    act(() => refresh());
+    act(() => refresh());
+    await act(async () => pending[2].resolve(feed("OPEN", 1, 2)));
+    await act(async () => pending[1].resolve(feed("OPEN", 1, 3)));
+    assert.ok(screen.getByText("2 cảnh báo"));
+  } finally {
+    cleanup();
+    window.setInterval = originalInterval;
+  }
+});
+
+test("old page refresh cannot reset the current page", async () => {
+  const originalInterval = window.setInterval;
+  let refresh: () => void = () => { throw new Error("Missing refresh timer"); };
+  window.setInterval = ((callback: () => void) => {
+    refresh = callback;
+    return 1;
+  }) as typeof window.setInterval;
+  try {
+    const pending = controlledFeed();
+    render(<NotificationsPage />);
+    await act(async () => pending[0].resolve(feed("OPEN", 1, 40)));
+    act(() => refresh());
+    fireEvent.click(screen.getByText("Trang sau"));
+    assert.equal(pending[2].url.searchParams.get("page"), "2");
+    await act(async () => pending[2].resolve(feed("OPEN", 2, 40)));
+    await act(async () => pending[1].resolve(feed("OPEN", 1, 40)));
+    assert.ok(screen.getByText("Trang 2 · 40 cảnh báo"));
+    assert.ok(screen.getByText(/task-OPEN-2/));
+  } finally {
+    cleanup();
+    window.setInterval = originalInterval;
+  }
 });

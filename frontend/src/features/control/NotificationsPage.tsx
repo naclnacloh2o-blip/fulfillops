@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ApiError } from "../../shared/api/client";
 import { controlApi, type OperationalAlert } from "./control-api";
 
@@ -33,30 +33,39 @@ export function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = useCallback(async (targetPage: number, quiet = false) => {
-    if (!quiet) setLoading(true);
-    setError("");
-    try {
-      const result = await controlApi.listAlerts({
-        status,
-        page: targetPage,
-        page_size: 20,
-      });
-      setItems(result.items);
-      setPage(result.page);
-      setTotal(result.total);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      if (!quiet) setLoading(false);
-    }
-  }, [status]);
-
   useEffect(() => {
-    void load(page);
-    const timer = window.setInterval(() => void load(page, true), 30_000);
-    return () => window.clearInterval(timer);
-  }, [load, page]);
+    let active = true;
+    let latestRequest = 0;
+
+    async function load(quiet = false) {
+      const request = ++latestRequest;
+      if (!quiet) setLoading(true);
+      setError("");
+      try {
+        const result = await controlApi.listAlerts({
+          status,
+          page,
+          page_size: 20,
+        });
+        if (!active || request !== latestRequest) return;
+        setItems(result.items);
+        setPage(result.page);
+        setTotal(result.total);
+      } catch (err) {
+        if (!active || request !== latestRequest) return;
+        setError(errorText(err));
+      } finally {
+        if (active && request === latestRequest) setLoading(false);
+      }
+    }
+
+    void load();
+    const timer = window.setInterval(() => void load(true), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [status, page]);
 
   function changeStatus(value: string) {
     setStatus(value);

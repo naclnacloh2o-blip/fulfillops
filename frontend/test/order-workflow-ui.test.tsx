@@ -7,7 +7,7 @@ const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http:
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, location: dom.window.location, Event: dom.window.Event });
 Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator, configurable: true });
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const { render, screen, fireEvent, cleanup, waitFor } = await import("@testing-library/react");
+const { render, screen, fireEvent, cleanup, waitFor, act } = await import("@testing-library/react");
 const { OrderCsvImportPage } = await import("../src/features/orders/OrderCsvImportPage");
 const { OrdersPage } = await import("../src/features/orders/OrdersPage");
 
@@ -189,92 +189,145 @@ test("QD-01 ẩn thao tác sửa liên hệ sau khi đã bàn giao", async () =>
   await screen.findByText("Đang vận chuyển");
 });
 
-test("Mã đơn: gợi ý đến muộn không ghi đè mã người dùng đã nhập", async () => {
-  let resolveSuggestion!: (response: Response) => void;
-  const suggestionResponse = new Promise<Response>((resolve) => {
-    resolveSuggestion = resolve;
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
   });
+}
 
+function mockCodeSuggestions(detail?: Record<string, unknown>) {
+  const pending: Array<(response: Response) => void> = [];
   globalThis.fetch = async (input) => {
     const url = String(input);
     if (url === "/api/products?page=1&page_size=100") {
-      return new Response(JSON.stringify({
+      return json({
         items: [],
         pagination: { page: 1, page_size: 100, total_items: 0, total_pages: 0 },
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
+      });
     }
     if (url === "/api/orders?page=1&page_size=20") {
-      return new Response(JSON.stringify({
-        items: [],
-        pagination: { page: 1, page_size: 20, total_items: 0, total_pages: 0 },
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
+      const items = detail ? [detail] : [];
+      return json({
+        items,
+        pagination: {
+          page: 1,
+          page_size: 20,
+          total_items: items.length,
+          total_pages: items.length ? 1 : 0,
+        },
+      });
     }
     if (url === "/api/orders/suggest-code") {
-      return suggestionResponse;
+      return new Promise<Response>((resolve) => pending.push(resolve));
+    }
+    if (detail && url === `/api/orders/${String(detail.id)}`) {
+      return json(detail);
     }
     throw new Error(`Unexpected request: ${url}`);
   };
 
+  // Wait for React to apply each response before checking the input.
+  return async (index: number, response: Response) => {
+    await waitFor(() => assert.ok(pending[index]));
+    await act(async () => pending[index](response));
+  };
+}
+
+function codeInput() {
+  return screen.getByLabelText(/Mã đơn hàng/) as HTMLInputElement;
+}
+
+test("Mã đơn: gợi ý đến muộn không ghi đè mã người dùng đã nhập", async () => {
+  const respond = mockCodeSuggestions();
   render(<OrdersPage role="COORDINATOR" />);
   fireEvent.click(await screen.findByRole("button", { name: "+ Tạo đơn thủ công" }));
+  fireEvent.change(codeInput(), { target: { value: "qa-user-entered" } });
 
-  const codeInput = screen.getByLabelText(/Mã đơn hàng/) as HTMLInputElement;
-  fireEvent.change(codeInput, { target: { value: "qa-user-entered" } });
-  resolveSuggestion(new Response(
-    JSON.stringify({ order_code: "dh-late-suggestion" }),
-    { status: 200, headers: { "Content-Type": "application/json" } },
-  ));
-
-  await waitFor(() => assert.equal(codeInput.value, "qa-user-entered"));
+  await respond(0, json({ order_code: "dh-late-suggestion" }));
+  assert.equal(codeInput().value, "qa-user-entered");
 });
 
 test("Mã đơn: phản hồi cũ không áp dụng sau khi đóng và mở lại form", async () => {
-  const suggestionResolvers: Array<(response: Response) => void> = [];
-  let suggestionRequestCount = 0;
-
-  globalThis.fetch = async (input) => {
-    const url = String(input);
-    if (url === "/api/products?page=1&page_size=100") {
-      return new Response(JSON.stringify({
-        items: [],
-        pagination: { page: 1, page_size: 100, total_items: 0, total_pages: 0 },
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
-    }
-    if (url === "/api/orders?page=1&page_size=20") {
-      return new Response(JSON.stringify({
-        items: [],
-        pagination: { page: 1, page_size: 20, total_items: 0, total_pages: 0 },
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
-    }
-    if (url === "/api/orders/suggest-code") {
-      suggestionRequestCount += 1;
-      return new Promise<Response>((resolve) => suggestionResolvers.push(resolve));
-    }
-    throw new Error(`Unexpected request: ${url}`);
-  };
-
+  const respond = mockCodeSuggestions();
   render(<OrdersPage role="COORDINATOR" />);
   fireEvent.click(await screen.findByRole("button", { name: "+ Tạo đơn thủ công" }));
-  await waitFor(() => assert.equal(suggestionRequestCount, 1));
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  fireEvent.click(screen.getByRole("button", { name: "+ Tạo đơn thủ công" }));
+
+  await respond(0, json({ order_code: "dh-old-request" }));
+  assert.equal(codeInput().value, "");
+  await respond(1, json({ order_code: "dh-new-request" }));
+  assert.equal(codeInput().value, "dh-new-request");
+});
+
+test("Mã đơn: form tạo mới xóa mã cũ ngay cả khi gợi ý mới gặp lỗi", async () => {
+  const respond = mockCodeSuggestions();
+  render(<OrdersPage role="COORDINATOR" />);
+  fireEvent.click(await screen.findByRole("button", { name: "+ Tạo đơn thủ công" }));
+  await respond(0, json({ order_code: "dh-initial" }));
+  fireEvent.change(codeInput(), { target: { value: "qa-previous" } });
   fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
 
   fireEvent.click(screen.getByRole("button", { name: "+ Tạo đơn thủ công" }));
-  await waitFor(() => assert.equal(suggestionRequestCount, 2));
-  suggestionResolvers[0](new Response(
-    JSON.stringify({ order_code: "dh-old-request" }),
-    { status: 200, headers: { "Content-Type": "application/json" } },
-  ));
-  await waitFor(() => assert.equal(
-    (screen.getByLabelText(/Mã đơn hàng/) as HTMLInputElement).value,
-    "",
-  ));
+  assert.equal(codeInput().value, "");
+  fireEvent.change(codeInput(), { target: { value: "qa-keep-on-error" } });
+  await respond(1, json({ message: "Gợi ý tạm lỗi" }, 500));
+  assert.equal(codeInput().value, "qa-keep-on-error");
+});
 
-  suggestionResolvers[1](new Response(
-    JSON.stringify({ order_code: "dh-new-request" }),
-    { status: 200, headers: { "Content-Type": "application/json" } },
-  ));
-  await waitFor(() => assert.equal(
-    (screen.getByLabelText(/Mã đơn hàng/) as HTMLInputElement).value,
-    "dh-new-request",
-  ));
+test("Mã đơn: không giữ gợi ý trả về khi đang xem chi tiết đơn khác", async () => {
+  const detail = {
+    id: "33333333-3333-4333-8333-333333333333",
+    order_code: "DH-DETAIL",
+    recipient_name: "Khách xem chi tiết",
+    delivery_address: "Hà Nội",
+    recipient_phone: null,
+    expected_delivery_at: null,
+    status: "DRAFT",
+    created_by: "coordinator-1",
+    confirmed_at: null,
+    cancelled_at: null,
+    created_at: "2026-12-20T01:00:00.000Z",
+    updated_at: "2026-12-20T01:00:00.000Z",
+    version: 1,
+    item_type_count: 0,
+    order_total_vnd: "0",
+    items: [],
+  };
+  const respond = mockCodeSuggestions(detail);
+  render(<OrdersPage role="COORDINATOR" />);
+  fireEvent.click(await screen.findByRole("button", { name: "+ Tạo đơn thủ công" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Chi tiết" }));
+  await screen.findByText("Mã đơn: DH-DETAIL");
+  await respond(0, json({ order_code: "dh-from-closed-form" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "+ Tạo đơn thủ công" }));
+  assert.equal(codeInput().value, "");
+  await respond(1, json({ order_code: "dh-next" }));
+  assert.equal(codeInput().value, "dh-next");
+});
+
+test("Mã đơn: thử lại sau lỗi gợi ý và giữ mã nhập trong lúc chờ", async () => {
+  const respond = mockCodeSuggestions();
+  render(<OrdersPage role="COORDINATOR" />);
+  fireEvent.click(await screen.findByRole("button", { name: "+ Tạo đơn thủ công" }));
+  await respond(0, json({ order_code: "dh-auto" }));
+  assert.equal(codeInput().value, "dh-auto");
+
+  const suggest = screen.getByRole("button", { name: "Gợi ý mã" });
+  fireEvent.click(suggest);
+  await respond(1, json({ message: "Gợi ý tạm lỗi" }, 500));
+  assert.match(screen.getByRole("alert").textContent ?? "", /Gợi ý tạm lỗi/);
+  assert.equal(codeInput().value, "dh-auto");
+
+  fireEvent.click(suggest);
+  await respond(2, json({ order_code: "dh-retry" }));
+  assert.equal(codeInput().value, "dh-retry");
+  assert.equal(Boolean(screen.queryByRole("alert")), false);
+
+  fireEvent.click(suggest);
+  fireEvent.change(codeInput(), { target: { value: "qa-after-manual-click" } });
+  await respond(3, json({ order_code: "dh-manual-late" }));
+  assert.equal(codeInput().value, "qa-after-manual-click");
 });

@@ -151,12 +151,18 @@ export function OrdersPage({
     }
   }, [isCoordinator]);
 
+  function closeOrderForm() {
+    ++codeSuggestionSessionRef.current;
+    codeInputEditedRef.current = false;
+    setFormMode("closed");
+  }
+
   async function openOrderDetail(id: string) {
     setLoadingDetail(true);
     setDetailError("");
     setActionNotice("");
     setAvailability(null);
-    setFormMode("closed");
+    closeOrderForm();
     setAuditItems(null);
     setCancelReason("");
     setProgress(null);
@@ -246,6 +252,7 @@ export function OrdersPage({
   async function openCreateForm() {
     const suggestionSession = ++codeSuggestionSessionRef.current;
     codeInputEditedRef.current = false;
+    setFormOrderCode("");
     setFormMode("create");
     setFormError("");
     setActionNotice("");
@@ -299,6 +306,7 @@ export function OrdersPage({
   async function handleSuggestCode() {
     const suggestionSession = ++codeSuggestionSessionRef.current;
     codeInputEditedRef.current = false;
+    setFormError("");
     try {
       const suggested = await ordersApi.suggestCode();
       if (
@@ -341,8 +349,7 @@ export function OrdersPage({
         setSelectedOrder(created);
         setProgress(null);
         setAvailability(null);
-        ++codeSuggestionSessionRef.current;
-        setFormMode("closed");
+        closeOrderForm();
         setActionNotice("Đã tạo đơn hàng nháp (DRAFT) thành công.");
         await fetchOrders();
       } else if (formMode === "edit" && selectedOrder) {
@@ -375,8 +382,7 @@ export function OrdersPage({
         setSelectedOrder(updated);
         setProgress(null);
         setAvailability(null);
-        ++codeSuggestionSessionRef.current;
-        setFormMode("closed");
+        closeOrderForm();
         setActionNotice(
           contactOnly
             ? "Đã cập nhật địa chỉ và điện thoại trước khi bàn giao cho bên vận chuyển."
@@ -474,11 +480,7 @@ export function OrdersPage({
             <button
               type="button"
               className="logout-button"
-              onClick={() => {
-                ++codeSuggestionSessionRef.current;
-                codeInputEditedRef.current = false;
-                setFormMode("closed");
-              }}
+              onClick={closeOrderForm}
             >
               Đóng
             </button>

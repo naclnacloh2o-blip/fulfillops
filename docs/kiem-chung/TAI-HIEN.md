@@ -1,6 +1,6 @@
 # Tái hiện hai phản hồi đến muộn
 
-[Nhận việc](README.md) · [Mã đơn](lam-ngay/02-ma-don.md) · [Thông báo](lam-ngay/04-thong-bao.md)
+**Hai lỗi phần A đã sửa.** [Xem kết quả và việc phần B](README.md) · [Mã đơn](lam-ngay/02-ma-don.md) · [Thông báo](lam-ngay/04-thong-bao.md)
 
 Thử trên máy cục bộ với dữ liệu giả. Dùng [hướng dẫn khởi tạo](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/README.md#L17-L46) trên project và DB riêng. Khi test tự động có ghi dữ liệu, dùng tên DB bắt đầu bằng `fulfillops_test` và các biến theo [workflow CI](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/.github/workflows/ci.yml#L11-L63). Không chạy thử trên DB đang dùng để demo.
 

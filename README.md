@@ -1,6 +1,6 @@
-> **Nhóm 14 · [Chọn việc đợt đầu · CSV mẫu, Mã đơn, Hàng hoàn hoặc Thông báo](docs/kiem-chung/README.md)**
+> **Nhóm 14 · [Đang nhận việc phần B](docs/kiem-chung/README.md)** · Phần A đã ghép đủ 4/4 vào [main tại a788df6](https://github.com/naclnacloh2o-blip/fulfillops/commit/a788df6b0b62165816a952363ab12e7c2a77076e).
 >
-> Nhánh này chỉ chia sẻ việc và bằng chứng. Lấy nhánh sửa lỗi từ main. [Xem kết quả ở d8889fe](docs/kiem-chung/KET-QUA.md). Các số liệu trong README gốc bên dưới thuộc đợt nghiệm thu trước.
+> Nhánh này dùng để đọc checklist. Tạo nhánh sửa từ main mới nhất. [Xem cách nhận việc và prompt](docs/kiem-chung/PROMPT.md). Các số liệu trong README gốc bên dưới thuộc đợt nghiệm thu trước.
 
 # FulfillOps — Hệ thống điều phối thực hiện đơn hàng
 

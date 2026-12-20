@@ -1,6 +1,6 @@
 # Hàng hoàn
 
-[Phần A · Chọn việc](../README.md) · [Prompt](../PROMPT.md) · [Kết quả đã kiểm](../KET-QUA.md) · [Dữ liệu đối chứng](../minh-chung/doi-chieu.json)
+**Phần A đã ghép.** [Xem kết quả và nhận việc phần B](../README.md) · [Kết quả trước khi sửa](../KET-QUA.md) · [Dữ liệu đối chứng](../minh-chung/doi-chieu.json)
 
 ## Kiểm tra hàng tốt và hàng hỏng trên cùng một dòng
 

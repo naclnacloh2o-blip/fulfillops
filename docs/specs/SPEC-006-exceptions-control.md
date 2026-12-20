@@ -15,12 +15,15 @@
 
 Tài liệu này đặc tả Control Plane đọc workflow hiện hành, tạo Alert/Recommendation và gọi command của module sở hữu khi được phê duyệt. Alert/Recommendation không phải SSOT thay thế Allocation, WarehouseTask, Trip, Delivery hay Inventory.
 
+**Ranh giới tích hợp hiện tại:** PR #9 chỉ đăng ký Alert inbox đọc-only tại mục `24-A`; các luồng Control Plane còn lại trong tài liệu là thiết kế/thử nghiệm tham chiếu, không được bật bằng PR này.
+
 ## 2. Phạm vi và nguyên tắc an toàn
 
 ### 2.1 Trong phạm vi
 
 - Phát hiện các ngoại lệ từ trạng thái hiện tại: task `BLOCKED`, task quá mốc suy ra `effective_task_due_at`, Trip quá giờ khởi hành, Order quá `expected_delivery_at`, delivery `FAILED`/còn partial, dữ liệu bắt buộc cho vận chuyển bị thiếu.
 - Vòng đời Alert `OPEN → ACKNOWLEDGED → RESOLVED` và `OPEN → RESOLVED`, có actor, reason, evidence và audit.
+- Inbox chỉ đọc cho Coordinator, tái sử dụng danh sách `OperationalAlert`; không thêm trạng thái đọc theo user, bảng hoặc API notification.
 - Sinh/xếp hạng Recommendation offline, deterministic, giải thích được và không có side effect.
 - Coordinator phê duyệt thay toàn bộ kế hoạch Allocation **trước issue** trong một transaction.
 - Coordinator phê duyệt đổi resource/schedule/membership Trip **trước departure** mà không mutation Inventory.
@@ -318,5 +321,27 @@ Manual Order contact/deadline extension dùng **duy nhất** contract đã khóa
 | `BP-012` | `UC-029` | `FEAT-014`, `US-033` | `FR-045`, `AC-FR045-01..02` | `TC-092..093` |
 | `BP-012` | `UC-030` | `FEAT-014`, `US-034` | `FR-046..047`, `AC-FR046-01..AC-FR047-01` | `TC-094..096` |
 | `BP-013` | `UC-030` | `FEAT-015`, `US-035` | `FR-048..049`, `AC-FR048-01..AC-FR049-01` | `TC-097..099` |
+| `BP-011` | `UC-026-A` | `FEAT-013`, `US-029-A` | `FR-040-A`, `AC-FR040-A-01` | `TC-101-A` |
 
 Bằng chứng nghiệm thu Sprint 4 phải gồm: deterministic ranking fixtures; DB hậu điều kiện cho reallocation/return/membership/inventory/audit; concurrency thật trên PostgreSQL; kiểm tra không có side effect khi chỉ sinh recommendation; UI role flow; đối soát KPI với fixture nguồn; build/typecheck/lint và kết quả test mới chạy.
+
+## 24-A. Phạm vi Alert Inbox tích hợp
+
+PR #9 chỉ tích hợp phần inbox đọc cảnh báo. `AlertInboxModule` đăng ký `GET /api/control/alerts` và dùng `AlertsService` hiện có; scheduler tiếp tục ghi nhận Alert occurrence vào bảng `operational_alerts` đã có. Không tạo `UserNotification`, migration, hoặc read/unread per-user.
+
+Module này không đăng ký evaluator command, chuyển trạng thái Alert, Recommendation, Dashboard hay Control ReturnReceipt controller. Các API Fulfillment, Transport và Reconciliation vốn đã được đăng ký trên `main` không bị thay đổi bởi PR này; inbox không thêm API hay mutation cho các nghiệp vụ đó.
+
+### `UC-026-A` — Theo dõi cảnh báo qua inbox chỉ đọc
+
+- **Actor:** `COORDINATOR`.
+- **Trigger:** Mở trang Thông báo.
+- **Main flow:** UI gọi `GET /api/control/alerts`, hiển thị danh sách có phân trang và lọc trạng thái; trang tự làm mới định kỳ.
+- **Alternative:** Coordinator xem Alert đã xử lý bằng bộ lọc trạng thái.
+- **Exception:** Vai trò khác nhận `403`; API ghi Alert và các API Control Plane không thuộc inbox không được đăng ký.
+- **Postconditions:** Không thay đổi Alert hoặc workflow nguồn khi xem inbox.
+
+| FR / AC | Tiêu chí nghiệm thu | Bằng chứng |
+|---|---|---|
+| `FR-040-A`, `AC-FR040-A-01` | Inbox dùng danh sách Alert có sẵn; chỉ Coordinator đọc được; không có bảng notification/read-state hoặc API evaluator/transition/recommendation/return được bật qua module này. | `TC-101-A` |
+
+`UC-026-A` không mở rộng ERD mục tiêu. ERD, class diagram và sequence diagram bổ sung theo dạng overlay ở [DOC-06 § 24-A](../sprint-3/06-system-design.md#24-a-alert-inbox-tối-giản).

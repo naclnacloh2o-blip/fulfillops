@@ -61,6 +61,10 @@ interface OperationalAlert {
 | `GET /api/control/alerts` | Query `status,severity,rule_code,entity_type,entity_id,page,page_size` | Paginated `OperationalAlert` |
 | `PATCH /api/control/alerts/:id` | `{expected_version, action:"ACKNOWLEDGE"|"RESOLVE", reason}` | `200 OperationalAlert` |
 
+## 2.1 24-A · Alert inbox tối giản
+
+Trang Thông báo chỉ đọc danh sách `OperationalAlert` qua `GET /api/control/alerts`. Đây là inbox dùng chung trạng thái Alert hiện có, không tạo bản ghi notification, trạng thái đọc theo user, bảng database hoặc endpoint notification mới. `AlertInboxModule` chỉ đăng ký route GET này; các route thuộc `ControlModule` cũ như evaluator command, chuyển trạng thái Alert, Recommendation, Dashboard và Control ReturnReceipt không được đăng ký. Các module/API đã có trên `main` như Fulfillment, Transport và Reconciliation không bị thay đổi bởi PR này.
+
 ## 3. Recommendation và candidate
 
 ```ts

@@ -179,7 +179,6 @@ model User {
   generatedRecommendations Recommendation[]    @relation("RecommendationGeneratedBy")
   decidedRecommendations   Recommendation[]    @relation("RecommendationDecidedBy")
   confirmedReturns         ReturnReceipt[]     @relation("ReturnReceiptConfirmedBy")
-
   @@index([warehouseId])
   @@map("users")
 }

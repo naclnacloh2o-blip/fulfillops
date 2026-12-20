@@ -474,3 +474,76 @@ Trong trường hợp nâng cấp trên cơ sở dữ liệu đã phát sinh d�
 3. **Bảo toàn lịch sử phân bổ đa kho và chuyến cũ:** Các đơn lịch sử đã từng phân bổ qua nhiều kho hoặc đi qua `Trip` cũ được giữ nguyên để đọc và đối soát tiến độ (`UC-13`), không xóa cứng và không viết lại dữ liệu lịch sử để giả vờ chúng được tạo theo quy tắc 1 kho mới.
 4. **Bảo toàn tuyệt đối chứng từ kiểm toán:** Giữ nguyên toàn bộ `AuditLog`, `InventoryMovement` và snapshot `OrderItem` đã lưu; các cột cũ không còn dùng trong luồng mới (như `daily_lot_limit`, `recall_requested_at`, `retry_no`) chỉ ngừng sử dụng ở tầng nghiệp vụ hoặc xử lý migration không phá hủy sau khi đã kiểm kê dữ liệu thật.
 5. **Kiểm kê trạng thái trung gian trước khi chuyển đổi:** Trước khi áp dụng mã nguồn Backend mới lên một cơ sở dữ liệu đang chạy, phải kiểm kê các lô đang ở trạng thái trung gian (`HELD`, `ISSUED` chưa bàn giao, vận đơn `DRAFT` hoặc `HANDED_OVER`) để xử lý chuyển tiếp nhất quán, không áp đặt máy móc quy tắc mới làm kẹt các lô dở dang.
+
+## 24-A. Alert inbox tối giản
+
+Phần tích hợp này là overlay chỉ đọc trên Alert đã có trong schema thử nghiệm; không thay đổi Target ERD chính thức, không tạo `UserNotification` hoặc bảng mới. `AlertInboxModule` chỉ đăng ký danh sách Alert cho Coordinator. Các controller ghi Alert, Recommendation, Dashboard và Control ReturnReceipt không được đăng ký cùng module. API Fulfillment, Transport và Reconciliation có sẵn trên `main` không bị thay đổi bởi PR này.
+
+### ERD overlay — tái sử dụng Alert
+
+```mermaid
+erDiagram
+    USER o|--o{ OPERATIONAL_ALERT : acknowledges
+    USER o|--o{ OPERATIONAL_ALERT : resolves
+
+    OPERATIONAL_ALERT {
+      uuid id PK
+      string rule_code
+      string entity_type
+      uuid entity_id
+      enum severity
+      enum status
+      json evidence
+      timestamptz first_detected_at
+      timestamptz last_detected_at
+      uuid acknowledged_by FK nullable
+      uuid resolved_by FK nullable
+    }
+```
+
+`entity_id` là tham chiếu logic tới record nguồn, không thêm FK hoặc mutation vào Allocation, Trip hay ReturnReceipt. Inbox không ghi bảng riêng để theo dõi đã đọc.
+
+### Class diagram
+
+```mermaid
+classDiagram
+    class AlertInboxController {
+        +list(query)
+    }
+    class AlertInboxModule
+    class AlertsService {
+        +list(query)
+        +evaluate()
+        +scheduledEvaluation()
+    }
+    class DatabaseService
+    AlertInboxModule --> AlertInboxController
+    AlertInboxModule --> AlertsService
+    AlertInboxController ..> AlertsService : read-only list
+    AlertsService ..> DatabaseService : existing alert queries
+```
+
+### Sequence diagram
+
+```mermaid
+sequenceDiagram
+    participant Timer as Alert scheduler
+    participant Service as AlertsService
+    participant DB as PostgreSQL
+    participant User as Coordinator
+    participant API as AlertInboxController
+    participant UI as NotificationsPage
+
+    Timer->>Service: scheduledEvaluation()
+    Service->>DB: đọc workflow và upsert OperationalAlert
+    DB-->>Service: Alert occurrences hiện có
+    User->>UI: Mở trang Thông báo
+    UI->>API: GET /api/control/alerts
+    API->>Service: list(query)
+    Service->>DB: đọc OperationalAlert
+    DB-->>Service: trang Alert
+    Service-->>API: {items, page, page_size, total}
+    API-->>UI: danh sách chỉ đọc
+```
+
+Ma trận kiểm tra quyền và route được ghi tại [TC-101-A](../testing/test-cases-sprint-4.md#tc-101-a--alert-inbox-không-đăng-ký-control-plane-cũ).

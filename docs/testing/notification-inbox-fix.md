@@ -1,7 +1,7 @@
 # Kiểm chứng sửa Thông báo
 
 Nhánh `fix-thong-bao`, nền `d8889feab624292869a56acdcfad4ab735f9bc15`.
-Kết quả dưới đây áp dụng cho bản sửa được lưu cùng tài liệu này.
+Các kết quả ban đầu gắn với commit `d564873`. Hai ca kiểm tra bổ sung bên dưới đối chiếu trực tiếp với commit này.
 
 ## Căn cứ và thay đổi
 
@@ -9,11 +9,22 @@ Kết quả dưới đây áp dụng cho bản sửa được lưu cùng tài li
 - [TC-101-A](test-cases-sprint-4.md#tc-101-a--alert-inbox-không-đăng-ký-control-plane-cũ): điều phối viên được đọc, nhân viên kho nhận 403, ba route Control Plane cũ nhận 404.
 - Việc A.4 trong `docs/kiem-chung/README.md` trên nhánh `qa/doi-chieu-sprint-3` yêu cầu chặn phản hồi đến muộn và đưa test quyền API vào CI.
 
-`NotificationsPage.tsx` vô hiệu hóa các yêu cầu của effect cũ khi đổi trạng thái, đổi trang hoặc rời trang. Trong cùng effect, chỉ yêu cầu bắt đầu gần nhất được cập nhật danh sách, tổng, trang, lỗi và trạng thái tải. Cách này cũng xử lý hai lượt tự làm mới trả về ngược thứ tự.
+`NotificationsPage.tsx` bỏ qua phản hồi của trang hoặc bộ lọc cũ. Khi đổi trang hoặc bộ lọc, màn hình xóa danh sách và tổng cũ trước khi tải. Nếu lần tải mới gặp lỗi, màn hình báo lỗi và không hiện kết quả của bộ lọc trước.
+
+Với cùng trang và bộ lọc, mỗi lượt tải có một số thứ tự. Màn hình chỉ bỏ qua kết quả khi đã áp dụng kết quả của một lượt mới hơn. Vì vậy, lượt tự làm mới sau 30 giây vẫn cho phép phản hồi đang chờ hoàn tất. Nếu tự làm mới gặp lỗi, màn hình giữ dữ liệu đã tải thành công của chính trang đó và xóa thông báo lỗi khi tải lại thành công.
 
 `backend/package.json` thêm `test/alert-inbox.integration.test.cjs` vào `test:sprint3`. Đường gọi CI là `.github/workflows/ci.yml` → `test:release` → `test:sprint3` → bài quyền API sẵn có.
 
-## Tái hiện và kết quả
+## Hai ca bổ sung sau khi rà soát
+
+Chạy cùng tệp `frontend/test/notifications-ui.test.tsx` trên hai phiên bản của `NotificationsPage.tsx` bằng Node 26.0.0 và React/JSDOM. Kết quả tại `d564873` là 6/8, sau khi sửa là 8/8. Các mốc thời gian dưới đây được mô phỏng bằng cách chủ động gọi bộ hẹn giờ rồi thả từng phản hồi.
+
+| Tình huống | Tại `d564873` | Sau khi sửa |
+| --- | --- | --- |
+| Tải 3 cảnh báo OPEN, đổi sang RESOLVED rồi cho yêu cầu mới trả HTTP 500 | Hiện lỗi cùng 3 cảnh báo OPEN | Chỉ báo lỗi, không còn thẻ và tổng cũ |
+| Tự làm mới ở giây 30, 60, 90. Trả kết quả lần lượt ở giây 31, 61, 91 | Vẫn hiện “Đang tải cảnh báo…” | Hiện kết quả sau từng phản hồi. Cùng bộ lọc, nếu lần tiếp theo lỗi thì giữ dữ liệu và hết báo lỗi khi tải lại thành công |
+
+## Kết quả ban đầu tại `d564873`
 
 Môi trường: Windows, Node 24.21.0, PostgreSQL 17 Alpine trong container riêng, DB `fulfillops_test_notifications` trên loopback cổng 55439. CI dùng PostgreSQL 16; lần chạy local này dùng image 17 đã có trên máy.
 
@@ -44,7 +55,7 @@ npm run lint
 npm run build --workspace=@fulfillops/frontend
 ```
 
-Kết quả: test thông báo **6/6 đạt** (bản gốc 1 đạt, 5 thất bại); frontend chung **47 đạt, 1 bỏ qua**, gồm 4 bài API và 43 bài TS/React đạt. Bài bỏ qua là luồng React DOM kết nối API/DB thật vì không bật `AUTH_UI_REAL_BASE_URL` trong lượt frontend. Check, lint và build frontend đạt; build backend đạt.
+Ở lần chạy ban đầu tại `d564873`, 6/6 bài thông báo đạt (bản gốc 1 đạt, 5 thất bại). Bộ frontend có 47 bài đạt, gồm 4 bài API và 43 bài TS/React. Một bài React DOM kết nối API/DB thật được bỏ qua vì chưa bật `AUTH_UI_REAL_BASE_URL`. Kiểm tra kiểu, lint và build frontend, backend đều đạt.
 
 Để chạy API: dùng DB local thử riêng có tên bắt đầu `fulfillops_test`, migrate và seed tài khoản bằng hai lệnh trong workflow. Khởi động backend với `DATABASE_URL` trỏ đến DB thử, `AUTH_CSRF_SECRET` ngẫu nhiên, `AUTH_COOKIE_SECURE=false`, `AUTH_ALLOWED_ORIGINS=http://localhost:5173`. Sau đó đặt:
 

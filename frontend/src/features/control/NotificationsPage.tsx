@@ -35,32 +35,37 @@ export function NotificationsPage() {
 
   useEffect(() => {
     let active = true;
-    let latestRequest = 0;
+    let nextRequest = 0;
+    let lastApplied = 0;
 
-    async function load(quiet = false) {
-      const request = ++latestRequest;
-      if (!quiet) setLoading(true);
-      setError("");
+    // Only a newer result for this filter and page can supersede a slow response.
+    async function load() {
+      const request = ++nextRequest;
       try {
         const result = await controlApi.listAlerts({
           status,
           page,
           page_size: 20,
         });
-        if (!active || request !== latestRequest) return;
+        if (!active || request < lastApplied) return;
+        setError("");
         setItems(result.items);
         setPage(result.page);
         setTotal(result.total);
       } catch (err) {
-        if (!active || request !== latestRequest) return;
+        if (!active || request < lastApplied) return;
         setError(errorText(err));
-      } finally {
-        if (active && request === latestRequest) setLoading(false);
       }
+      lastApplied = request;
+      setLoading(false);
     }
 
+    setItems([]);
+    setTotal(0);
+    setError("");
+    setLoading(true);
     void load();
-    const timer = window.setInterval(() => void load(true), 30_000);
+    const timer = window.setInterval(() => void load(), 30_000);
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -124,7 +129,7 @@ export function NotificationsPage() {
             Đang tải cảnh báo…
           </div>
         ) : items.length === 0 ? (
-          <div className="empty-state">Không có cảnh báo phù hợp.</div>
+          !error && <div className="empty-state">Không có cảnh báo phù hợp.</div>
         ) : (
           <div className="alert-inbox__list">
             {items.map((alert) => (

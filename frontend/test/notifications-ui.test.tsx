@@ -182,3 +182,55 @@ test("old page refresh cannot reset the current page", async () => {
     window.setInterval = originalInterval;
   }
 });
+
+test("failed filter change hides the previous alert list and total", async () => {
+  const pending = controlledFeed();
+  render(<NotificationsPage />);
+  await act(async () => pending[0].resolve(feed("OPEN", 1, 3)));
+  assert.ok(screen.getByText(/task-OPEN-1/));
+  assert.ok(screen.getByText("3 cảnh báo"));
+
+  fireEvent.change(screen.getByLabelText("Lọc trạng thái cảnh báo"), {
+    target: { value: "RESOLVED" },
+  });
+  assert.equal(pending[1].url.searchParams.get("status"), "RESOLVED");
+  await act(async () => pending[1].resolve(json({ message: "RESOLVED unavailable" }, 500)));
+  assert.match(screen.getByRole("alert").textContent ?? "", /RESOLVED unavailable/);
+  assert.equal(Boolean(screen.queryByText(/task-OPEN-1/)), false);
+  assert.equal(Boolean(screen.queryByText("3 cảnh báo")), false);
+  assert.equal(Boolean(screen.queryByText("Không có cảnh báo phù hợp.")), false);
+});
+
+test("a valid response can finish loading when each refresh takes over 30 seconds", async () => {
+  const originalInterval = window.setInterval;
+  let refresh: () => void = () => { throw new Error("Missing refresh timer"); };
+  window.setInterval = ((callback: () => void, ms: number) => {
+    assert.equal(ms, 30_000);
+    refresh = callback;
+    return 1;
+  }) as typeof window.setInterval;
+  try {
+    const pending = controlledFeed();
+    render(<NotificationsPage />);
+    // At t=30, 60, 90 the timer fires just before the preceding response.
+    for (let i = 0; i < 3; i++) {
+      act(() => refresh());
+      assert.equal(pending.length, i + 2);
+      await act(async () => pending[i].resolve(feed("OPEN", 1, i + 1)));
+      assert.equal(Boolean(screen.queryByText("Đang tải cảnh báo…")), false);
+      assert.ok(screen.getByText(/task-OPEN-1/));
+      assert.ok(screen.getByText(`${i + 1} cảnh báo`));
+    }
+    // A failed refresh can keep data only for this same status and page.
+    await act(async () => pending[3].resolve(json({ message: "Refresh failed" }, 500)));
+    assert.match(screen.getByRole("alert").textContent ?? "", /Refresh failed/);
+    assert.ok(screen.getByText("3 cảnh báo"));
+    act(() => refresh());
+    await act(async () => pending[4].resolve(feed("OPEN", 1, 4)));
+    assert.equal(Boolean(screen.queryByRole("alert")), false);
+    assert.ok(screen.getByText("4 cảnh báo"));
+  } finally {
+    cleanup();
+    window.setInterval = originalInterval;
+  }
+});

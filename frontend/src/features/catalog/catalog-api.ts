@@ -55,6 +55,7 @@ export interface InventoryMovement {
   actor_id: string | null;
   created_at: string;
   reference_type: string | null;
+  reference_id: string | null;
 }
 
 function query(params: Record<string, string | number | undefined>) {

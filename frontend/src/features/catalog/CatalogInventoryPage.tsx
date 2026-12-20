@@ -103,6 +103,7 @@ export function CatalogInventoryPage({
   >(null);
   const [editWarehouseId, setEditWarehouseId] = useState<string | null>(null);
   const [movements, setMovements] = useState<InventoryMovement[] | null>(null);
+  const [movementLoadFailed, setMovementLoadFailed] = useState(false);
   const [movementPage, setMovementPage] = useState(1);
   const [movementTotalPages, setMovementTotalPages] = useState(1);
   const [movementFilters, setMovementFilters] =
@@ -143,6 +144,7 @@ export function CatalogInventoryPage({
     setPage(1);
     setProductId("");
     setMovements(null);
+    setMovementLoadFailed(false);
   }, [mode]);
 
   const loadProducts = useCallback(
@@ -422,7 +424,12 @@ export function CatalogInventoryPage({
       setMovements(response.items);
       setMovementPage(response.pagination.page);
       setMovementTotalPages(Math.max(1, response.pagination.total_pages));
+      setMovementLoadFailed(false);
     } catch (err) {
+      setMovements([]);
+      setMovementPage(1);
+      setMovementTotalPages(1);
+      setMovementLoadFailed(true);
       setError(
         err instanceof Error
           ? err.message
@@ -1053,6 +1060,7 @@ export function CatalogInventoryPage({
                       setLoadedPair(null);
                       setProductId(e.target.value);
                       setMovements(null);
+                      setMovementLoadFailed(false);
                       setMovementPage(1);
                     }}
                   >
@@ -1222,68 +1230,93 @@ export function CatalogInventoryPage({
                     </button>
                   </div>
                 </form>
-                {movements.length === 0 ? (
-                  <EmptyState
-                    compact
-                    title="Không có biến động phù hợp"
-                    description="Thử đổi khoảng ngày hoặc loại biến động."
-                  />
-                ) : (
-                  movements.map((movement) => (
-                    <article key={movement.id}>
-                      <div className="badge-group">
-                        <StatusBadge
-                          tone={
-                            movement.delta_on_hand > 0
-                              ? "success"
-                              : movement.delta_on_hand < 0
-                                ? "warning"
-                                : "info"
-                          }
-                          label={
-                            MOVEMENT_TYPE_LABELS[movement.movement_type] ??
-                            "Biến động tồn"
-                          }
-                        />
-                        <span className="code-tag">
-                          {movement.movement_type}
-                        </span>
-                        <span>
-                          Tồn {movement.before_on_hand ?? "Chưa khai báo"} →{" "}
+                {!movementLoadFailed &&
+                  (movements.length === 0 ? (
+                    <EmptyState
+                      compact
+                      title="Không có biến động phù hợp"
+                      description="Thử đổi khoảng ngày hoặc loại biến động."
+                    />
+                  ) : (
+                    movements.map((movement) => (
+                      <article key={movement.id}>
+                        <div className="badge-group">
+                          <StatusBadge
+                            tone={
+                              movement.delta_on_hand > 0
+                                ? "success"
+                                : movement.delta_on_hand < 0
+                                  ? "warning"
+                                  : "info"
+                            }
+                            label={
+                              MOVEMENT_TYPE_LABELS[movement.movement_type] ??
+                              "Biến động tồn"
+                            }
+                          />
+                          <span className="code-tag">
+                            {movement.movement_type}
+                          </span>
+                        </div>
+                        <div>
+                          Tồn thực tế:{" "}
+                          {movement.before_on_hand ?? "Chưa khai báo"} →{" "}
                           <strong>{movement.after_on_hand}</strong> (
                           {movement.delta_on_hand >= 0 ? "+" : ""}
                           {movement.delta_on_hand})
-                        </span>
-                      </div>
-                      <small>
-                        {new Date(movement.created_at).toLocaleString("vi-VN")}{" "}
-                        · Người thực hiện: {movement.actor_id}
-                        {movement.reason ? ` · Ghi chú: ${movement.reason}` : ""}
-                      </small>
-                    </article>
-                  ))
+                        </div>
+                        <div>
+                          Tồn giữ:{" "}
+                          {movement.before_reserved ?? "Chưa khai báo"} →{" "}
+                          <strong>{movement.after_reserved}</strong> (
+                          {movement.delta_reserved >= 0 ? "+" : ""}
+                          {movement.delta_reserved})
+                        </div>
+                        <small>
+                          {new Date(movement.created_at).toLocaleString("vi-VN")}{" "}
+                          · Người thực hiện: {movement.actor_id}
+                          {movement.reason
+                            ? ` · Ghi chú: ${movement.reason}`
+                            : ""}
+                          {movement.reference_type
+                            ? ` · Nghiệp vụ nguồn: ${movement.reference_type}`
+                            : ""}
+                          {movement.reference_id
+                            ? ` · Mã: ${movement.reference_id}`
+                            : ""}
+                        </small>
+                      </article>
+                    ))
+                  ))}
+                {!movementLoadFailed && (
+                  <div className="pagination">
+                    <button
+                      disabled={busy || movementPage <= 1}
+                      onClick={() =>
+                        void showMovements(
+                          movementPage - 1,
+                          appliedMovementFilters,
+                        )
+                      }
+                    >
+                      ← Mới hơn
+                    </button>
+                    <span>
+                      Trang {movementPage}/{movementTotalPages}
+                    </span>
+                    <button
+                      disabled={busy || movementPage >= movementTotalPages}
+                      onClick={() =>
+                        void showMovements(
+                          movementPage + 1,
+                          appliedMovementFilters,
+                        )
+                      }
+                    >
+                      Cũ hơn →
+                    </button>
+                  </div>
                 )}
-                <div className="pagination">
-                  <button
-                    disabled={busy || movementPage <= 1}
-                    onClick={() =>
-                      void showMovements(movementPage - 1, appliedMovementFilters)
-                    }
-                  >
-                    ← Mới hơn
-                  </button>
-                  <span>
-                    Trang {movementPage}/{movementTotalPages}
-                  </span>
-                  <button
-                    disabled={busy || movementPage >= movementTotalPages}
-                    onClick={() =>
-                      void showMovements(movementPage + 1, appliedMovementFilters)
-                    }
-                  >
-                    Cũ hơn →
-                  </button>
-                </div>
               </div>
             )}
           </section>

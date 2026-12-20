@@ -276,10 +276,19 @@ test("TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọ
   };
 
   render(<CatalogInventoryPage mode="inventory" role="COORDINATOR" />);
-  fireEvent.change(await screen.findByLabelText("Sản phẩm cần cập nhật"), {
-    target: { value: "p1" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Xem lịch sử biến động" }));
+  const productSelect = await screen.findByLabelText("Sản phẩm cần cập nhật");
+  await screen.findByRole("columnheader", { name: "Đang giữ cho đơn" });
+  await waitFor(() =>
+    assert.equal((productSelect as HTMLSelectElement).disabled, false),
+  );
+  fireEvent.change(productSelect, { target: { value: "p1" } });
+  await waitFor(() =>
+    assert.equal((productSelect as HTMLSelectElement).value, "p1"),
+  );
+  await screen.findByText(/Tồn đã ghi nhận: 12/);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Xem lịch sử biến động" }),
+  );
   assert.ok(await screen.findByText(/Ghi chú: Kiểm kê/));
 
   fireEvent.change(screen.getByLabelText("Loại biến động"), {
@@ -313,5 +322,235 @@ test("TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọ
   assert.equal(nextPageUrl.searchParams.get("movement_type"), "ADJUST");
   assert.equal(nextPageUrl.searchParams.get("from"), "2026-02-28T17:00:00.000Z");
   assert.equal(nextPageUrl.searchParams.get("to"), "2026-03-02T17:00:00.000Z");
+});
+
+test("TC-024 inventory: hiển thị riêng tồn giữ và nghiệp vụ nguồn", async () => {
+  const rows = [
+    {
+      id: "m-reserve-10",
+      movement_type: "RESERVE",
+      before_on_hand: 100,
+      delta_on_hand: 0,
+      after_on_hand: 100,
+      before_reserved: 0,
+      delta_reserved: 10,
+      after_reserved: 10,
+      reason: "Giữ đơn A",
+      actor_id: "coordinator-qa",
+      created_at: "2026-03-01T10:00:00.000Z",
+      reference_type: "ALLOCATION",
+      reference_id: "allocation-qa-10",
+    },
+    {
+      id: "m-reserve-5",
+      movement_type: "RESERVE",
+      before_on_hand: 100,
+      delta_on_hand: 0,
+      after_on_hand: 100,
+      before_reserved: 10,
+      delta_reserved: 5,
+      after_reserved: 15,
+      reason: "Giữ đơn B",
+      actor_id: "coordinator-qa",
+      created_at: "2026-03-01T10:01:00.000Z",
+      reference_type: "ALLOCATION",
+      reference_id: "allocation-qa-5",
+    },
+  ];
+  globalThis.fetch = async (input) => {
+    const path = String(input);
+    if (path.includes("/movements?"))
+      return json({
+        items: rows,
+        pagination: {
+          page: 1,
+          page_size: 20,
+          total_items: rows.length,
+          total_pages: 1,
+        },
+      });
+    if (path.startsWith("/api/warehouses?"))
+      return json(page([{
+        id: "w1", warehouse_code: "KHO-01", name: "Kho chính",
+        address: "Hà Nội", active: true,
+      }]));
+    if (path.startsWith("/api/products"))
+      return json(page([{
+        id: "p1", product_code: "SP-01", name: "Bàn phím", unit: "cai",
+        current_unit_price_vnd: "250000", unit_weight_kg: null, active: true,
+      }]));
+    return json({
+      ...page([{
+        id: "i1", warehouse_id: "w1", product_id: "p1",
+        product_code: "SP-01", product_name: "Bàn phím", unit: "cai",
+        quantity: 100, reserved_quantity: 0, version: 1,
+      }]),
+      inventory_status: "KNOWN",
+    });
+  };
+
+  render(<CatalogInventoryPage mode="inventory" role="COORDINATOR" />);
+  const productSelect = await screen.findByLabelText("Sản phẩm cần cập nhật");
+  await screen.findByRole("columnheader", { name: "Đang giữ cho đơn" });
+  await waitFor(() =>
+    assert.equal((productSelect as HTMLSelectElement).disabled, false),
+  );
+  fireEvent.change(productSelect, { target: { value: "p1" } });
+  await waitFor(() =>
+    assert.equal((productSelect as HTMLSelectElement).value, "p1"),
+  );
+  await screen.findByText(/Tồn đã ghi nhận: 100/);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Xem lịch sử biến động" }),
+  );
+
+  await waitFor(() => assert.equal(screen.getAllByRole("article").length, 2));
+  const cards = screen.getAllByRole("article");
+  assert.match(cards[0].textContent ?? "", /Tồn thực tế: 100 → 100 \(\+0\)/);
+  assert.match(cards[0].textContent ?? "", /Tồn giữ: 0 → 10 \(\+10\)/);
+  assert.match(cards[0].textContent ?? "", /Nghiệp vụ nguồn: ALLOCATION/);
+  assert.match(cards[0].textContent ?? "", /Mã: allocation-qa-10/);
+  assert.match(cards[1].textContent ?? "", /Tồn giữ: 10 → 15 \(\+5\)/);
+  assert.match(cards[1].textContent ?? "", /Mã: allocation-qa-5/);
+});
+
+test("TC-024 inventory: xóa kết quả cũ khi lọc lỗi và nạp lại khi thử lại", async () => {
+  const movementPaths: string[] = [];
+  let releaseAttempts = 0;
+  const reserveRows = [
+    {
+      id: "m-reserve-10",
+      movement_type: "RESERVE",
+      before_on_hand: 100,
+      delta_on_hand: 0,
+      after_on_hand: 100,
+      before_reserved: 0,
+      delta_reserved: 10,
+      after_reserved: 10,
+      reason: "Giữ đơn A",
+      actor_id: "coordinator-qa",
+      created_at: "2026-03-01T10:00:00.000Z",
+      reference_type: "ALLOCATION",
+      reference_id: "allocation-qa-10",
+    },
+    {
+      id: "m-reserve-5",
+      movement_type: "RESERVE",
+      before_on_hand: 100,
+      delta_on_hand: 0,
+      after_on_hand: 100,
+      before_reserved: 10,
+      delta_reserved: 5,
+      after_reserved: 15,
+      reason: "Giữ đơn B",
+      actor_id: "coordinator-qa",
+      created_at: "2026-03-01T10:01:00.000Z",
+      reference_type: "ALLOCATION",
+      reference_id: "allocation-qa-5",
+    },
+  ];
+  globalThis.fetch = async (input) => {
+    const path = String(input);
+    if (path.includes("/movements?")) {
+      movementPaths.push(path);
+      const requestUrl = new URL(path, "http://localhost");
+      const movementType = requestUrl.searchParams.get("movement_type");
+      if (movementType === "RELEASE") {
+        releaseAttempts += 1;
+        if (releaseAttempts === 1)
+          return json({ code: "TEMPORARY_FAILURE", message: "API thử nghiệm tạm lỗi" }, 500);
+        return json({
+          items: [{
+            id: "m-release-3",
+            movement_type: "RELEASE",
+            before_on_hand: 100,
+            delta_on_hand: 0,
+            after_on_hand: 100,
+            before_reserved: 15,
+            delta_reserved: -3,
+            after_reserved: 12,
+            reason: "Nhả lô bù",
+            actor_id: "coordinator-qa",
+            created_at: "2026-03-01T10:02:00.000Z",
+            reference_type: "ALLOCATION",
+            reference_id: "allocation-qa-release-3",
+          }],
+          pagination: {
+            page: 1,
+            page_size: 20,
+            total_items: 1,
+            total_pages: 1,
+          },
+        });
+      }
+      return json({
+        items: reserveRows,
+        pagination: {
+          page: 1,
+          page_size: 20,
+          total_items: 21,
+          total_pages: 2,
+        },
+      });
+    }
+    if (path.startsWith("/api/warehouses?"))
+      return json(page([{
+        id: "w1", warehouse_code: "KHO-01", name: "Kho chính",
+        address: "Hà Nội", active: true,
+      }]));
+    if (path.startsWith("/api/products"))
+      return json(page([{
+        id: "p1", product_code: "SP-01", name: "Bàn phím", unit: "cai",
+        current_unit_price_vnd: "250000", unit_weight_kg: null, active: true,
+      }]));
+    return json({
+      ...page([{
+        id: "i1", warehouse_id: "w1", product_id: "p1",
+        product_code: "SP-01", product_name: "Bàn phím", unit: "cai",
+        quantity: 100, reserved_quantity: 10, version: 1,
+      }]),
+      inventory_status: "KNOWN",
+    });
+  };
+
+  render(<CatalogInventoryPage mode="inventory" role="COORDINATOR" />);
+  const productSelect = await screen.findByLabelText("Sản phẩm cần cập nhật");
+  await screen.findByRole("columnheader", { name: "Đang giữ cho đơn" });
+  await waitFor(() =>
+    assert.equal((productSelect as HTMLSelectElement).disabled, false),
+  );
+  fireEvent.change(productSelect, { target: { value: "p1" } });
+  await waitFor(() =>
+    assert.equal((productSelect as HTMLSelectElement).value, "p1"),
+  );
+  await screen.findByText(/Tồn đã ghi nhận: 100/);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Xem lịch sử biến động" }),
+  );
+  assert.equal((await screen.findAllByText("RESERVE")).length, 2);
+  assert.ok(screen.getByText("Trang 1/2"));
+
+  const movementType = screen.getByLabelText("Loại biến động");
+  const filterButton = screen.getByRole("button", { name: "Lọc lịch sử" });
+  await waitFor(() => assert.equal(filterButton.hasAttribute("disabled"), false));
+  fireEvent.change(movementType, { target: { value: "RELEASE" } });
+  fireEvent.click(filterButton);
+  const alert = await screen.findByRole("alert");
+  assert.match(alert.textContent ?? "", /API thử nghiệm tạm lỗi/);
+  assert.equal((movementType as HTMLSelectElement).value, "RELEASE");
+  assert.equal(screen.queryAllByText("RESERVE").length, 0);
+  assert.equal(Boolean(screen.queryByText("Trang 1/2")), false);
+
+  await waitFor(() => assert.equal(filterButton.hasAttribute("disabled"), false));
+  fireEvent.click(filterButton);
+  await screen.findByText("RELEASE");
+  assert.equal(screen.queryAllByText("RESERVE").length, 0);
+  assert.equal(screen.getAllByText("Trang 1/1").length, 2);
+  const releaseCard = screen.getByRole("article");
+  assert.match(releaseCard.textContent ?? "", /Tồn giữ: 15 → 12 \(-3\)/);
+  assert.match(releaseCard.textContent ?? "", /Mã: allocation-qa-release-3/);
+  assert.equal(movementPaths.length, 3);
+  assert.equal(new URL(movementPaths[1], "http://localhost").searchParams.get("movement_type"), "RELEASE");
+  assert.equal(new URL(movementPaths[2], "http://localhost").searchParams.get("movement_type"), "RELEASE");
 });
 

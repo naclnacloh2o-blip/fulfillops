@@ -367,6 +367,61 @@ test("TC-054/058/059: damaged return does not increase stock and physically reco
   );
 });
 
+test("TC-054: mixed-condition return on one line only restores eligible stock", async () => {
+  const context = await makeHandedOverLot({ quantity: 10, onHandAfterHandover: 90 });
+  const { warehouse, product, order } = context.ids;
+  const result = await recordResult(context, 6);
+  assert.equal(result.status, 201);
+  assert.equal(result.data.outcome, "PARTIAL");
+  assert.equal((await stock(warehouse, product)).quantity, 90);
+
+  const attemptId = result.data.delivery_attempt_id;
+  const first = await recordReturn(context, attemptId, `return-${randomUUID()}`, {
+    eligible_quantity: 2,
+    damaged_quantity: 0,
+  });
+  assert.equal(first.status, 201, JSON.stringify(first.data));
+  assert.equal((await stock(warehouse, product)).quantity, 92);
+
+  const damageReason = "Vỡ bao bì";
+  const second = await recordReturn(context, attemptId, `return-${randomUUID()}`, {
+    eligible_quantity: 1,
+    damaged_quantity: 1,
+    damage_reason: damageReason,
+  });
+  assert.equal(second.status, 201, JSON.stringify(second.data));
+
+  const finalStock = await stock(warehouse, product);
+  assert.equal(finalStock.quantity, 93, "Damaged goods must not increase on-hand stock");
+  assert.equal(finalStock.reserved_quantity, 0);
+  assert.deepEqual(
+    await rows(
+      `SELECT reference_id, before_on_hand, delta_on_hand, after_on_hand, delta_reserved
+       FROM inventory_movements
+       WHERE warehouse_id=$1 AND product_id=$2 AND movement_type='RETURN'
+       ORDER BY before_on_hand`,
+      [warehouse, product],
+    ),
+    [
+      { reference_id: first.data.return_receipt_id, before_on_hand: 90, delta_on_hand: 2, after_on_hand: 92, delta_reserved: 0 },
+      { reference_id: second.data.return_receipt_id, before_on_hand: 92, delta_on_hand: 1, after_on_hand: 93, delta_reserved: 0 },
+    ],
+  );
+
+  const progress = await get(`/reconciliation/orders/${order}`, context.coordinator);
+  assert.equal(progress.items[0].delivered_quantity, 6);
+  const line = progress.lots[0].lines[0];
+  assert.equal(line.returned_total_quantity, 4);
+  assert.equal(line.returned_eligible_quantity, 3);
+  assert.equal(line.returned_damaged_quantity, 1);
+  const mixedReceipt = line.return_receipts.find(
+    (receipt) => receipt.return_receipt_id === second.data.return_receipt_id,
+  );
+  assert.equal(mixedReceipt?.eligible_quantity, 1);
+  assert.equal(mixedReceipt?.damaged_quantity, 1);
+  assert.equal(mixedReceipt?.damage_reason, damageReason);
+});
+
 test("TC-054/055: origin return stays open after supplemental delivery and remains idempotent under concurrent over-return", async () => {
   const origin = await makeHandedOverLot({ quantity: 4, onHandAfterHandover: 12 });
   const failed = await recordResult(origin, 0);

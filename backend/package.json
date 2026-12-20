@@ -17,7 +17,7 @@
     "test:auth": "npm run build && node --test test/auth-security.test.cjs",
     "test:auth:integration": "node --test test/auth-api.integration.test.cjs",
     "test:database": "node --test test/database.integration.test.cjs",
-    "test:sprint3": "node --test --test-concurrency=1 test/auth-api.integration.test.cjs test/migration-upgrade.integration.test.cjs test/sprint3-*.integration.test.cjs test/reconciliation.integration.test.cjs test/sprint3-catalog-inventory-http.cjs"
+    "test:sprint3": "node --test --test-concurrency=1 test/auth-api.integration.test.cjs test/migration-upgrade.integration.test.cjs test/sprint3-*.integration.test.cjs test/reconciliation.integration.test.cjs test/sprint3-catalog-inventory-http.cjs test/alert-inbox.integration.test.cjs"
   },
   "dependencies": {
     "@nestjs/common": "12.3.2",

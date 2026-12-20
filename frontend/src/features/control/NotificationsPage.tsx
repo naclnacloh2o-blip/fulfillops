@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ApiError } from "../../shared/api/client";
 import { controlApi, type OperationalAlert } from "./control-api";
 
@@ -33,30 +33,44 @@ export function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = useCallback(async (targetPage: number, quiet = false) => {
-    if (!quiet) setLoading(true);
-    setError("");
-    try {
-      const result = await controlApi.listAlerts({
-        status,
-        page: targetPage,
-        page_size: 20,
-      });
-      setItems(result.items);
-      setPage(result.page);
-      setTotal(result.total);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      if (!quiet) setLoading(false);
-    }
-  }, [status]);
-
   useEffect(() => {
-    void load(page);
-    const timer = window.setInterval(() => void load(page, true), 30_000);
-    return () => window.clearInterval(timer);
-  }, [load, page]);
+    let active = true;
+    let nextRequest = 0;
+    let lastApplied = 0;
+
+    // Only a newer result for this filter and page can supersede a slow response.
+    async function load() {
+      const request = ++nextRequest;
+      try {
+        const result = await controlApi.listAlerts({
+          status,
+          page,
+          page_size: 20,
+        });
+        if (!active || request < lastApplied) return;
+        setError("");
+        setItems(result.items);
+        setPage(result.page);
+        setTotal(result.total);
+      } catch (err) {
+        if (!active || request < lastApplied) return;
+        setError(errorText(err));
+      }
+      lastApplied = request;
+      setLoading(false);
+    }
+
+    setItems([]);
+    setTotal(0);
+    setError("");
+    setLoading(true);
+    void load();
+    const timer = window.setInterval(() => void load(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [status, page]);
 
   function changeStatus(value: string) {
     setStatus(value);
@@ -115,7 +129,7 @@ export function NotificationsPage() {
             Đang tải cảnh báo…
           </div>
         ) : items.length === 0 ? (
-          <div className="empty-state">Không có cảnh báo phù hợp.</div>
+          !error && <div className="empty-state">Không có cảnh báo phù hợp.</div>
         ) : (
           <div className="alert-inbox__list">
             {items.map((alert) => (

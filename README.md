@@ -1,3 +1,7 @@
+> **Nhóm 14 · [Mở bảng nhận việc và cách kiểm chứng](docs/kiem-chung/README.md)**
+>
+> Nhánh này chỉ chia sẻ việc và bằng chứng. Lấy nhánh sửa lỗi từ main. [Xem kết quả ở d8889fe](docs/kiem-chung/KET-QUA.md). Các số liệu trong README gốc bên dưới thuộc đợt nghiệm thu trước.
+
 # FulfillOps — Hệ thống điều phối thực hiện đơn hàng
 
 Hệ thống hỗ trợ doanh nghiệp bán hàng đa kho tiếp nhận đơn hàng, kiểm tra khả năng đáp ứng theo tồn khả dụng, giữ hàng nguyên tử tại một kho, điều phối soạn hàng, bàn giao cho đối tác vận chuyển và đối soát các trường hợp giao thiếu hoặc hoàn hàng.

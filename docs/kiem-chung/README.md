@@ -1,28 +1,46 @@
-# Nhóm 14 · Nhận việc kiểm chứng FulfillOps
+# FulfillOps · Các vấn đề còn tồn đọng
 
-**Chọn mã việc, báo trong nhóm rồi làm trên nhánh cá nhân từ `main`.** Ví dụ “Mình nhận A1 và A3”. Ai đã nhận phần nào thì ghi lại để tránh sửa cùng file. Không có chỉ tiêu số việc hay số commit. Nhánh này chỉ để đọc, không dùng làm nhánh gốc cho PR sửa lỗi.
+## A. Chọn một trong bốn việc có thể làm xong ngay
 
-[Prompt dùng chung và mẫu báo kết quả](PROMPT.md) · [Kết quả chạy và bằng chứng](KET-QUA.md) · [Tài liệu Sprint 3](../sprint-3/README.md)
+Nhắn tên việc vào nhóm, ví dụ **“Mình nhận Mã đơn”**. Bốn việc có thể làm song song. Bấm vào tên việc để xem cách tái hiện hoặc mở [prompt và tên nhánh gợi ý](PROMPT.md).
 
-## Những việc đã có bằng chứng
-
-| Mảng | Mã nên nhận | Vấn đề và kết quả cần nộp |
+| Việc | Sửa gì | Thử thế nào để biết đã xong |
 |---|---|---|
-| [A · Đơn hàng](A.md) | **A1** · A2 · A3 | Mã tự gợi ý ghi đè chữ vừa gõ. Chi tiết còn thiếu tiến độ từng dòng và danh sách thiếu hai bộ lọc. Gửi ảnh, phản hồi API và test hồi quy. |
-| [B · Tồn kho](B.md) | **B1** · B2 | Lịch sử chỉ hiện biến động tồn thực, thiếu lượng giữ và nguồn. B2 phối hợp với [PR #11](https://github.com/naclnacloh2o-blip/fulfillops/pull/11) đã có bộ lọc riêng. |
-| [C · Nhật ký](C.md) | **C1** · C4 | Sáu bản ghi xác nhận, sửa và bàn giao có lý do trống. Phân biệt lý do nghiệp vụ với thao tác tự động. |
-| [D · CSV và nghiệm thu](D.md) | **D1** · D2 · D5 · D6 | CSV trong README lỗi trên danh mục mẫu. Lỗi lưu giữa lô được hoàn tác nhưng trả thông báo chung. Còn thiếu bằng chứng ngoại tuyến và cần đồng bộ số liệu. |
-| [E · Hàng hoàn](E.md) | **E1** | Đưa ca hoàn tốt và hỏng cùng dòng vào bộ test chính thức. Chương trình hiện tính đúng 93, bộ test vẫn bỏ lọt bản cố ý tính sai 94. |
-| [F · Thông báo và phiên](F.md) | **F6** · F7 · F1 | Cảnh báo đang mở hiện dưới bộ lọc “Đã xử lý”. Test API của #9 đang nằm ngoài CI. Câu chữ về CSRF khi đăng nhập cần nhóm chốt. |
-| [G · Test case và truy vết](G.md) | **G3** · G1 · G6 | Tách số dư trước và sau bàn giao ở TC-037. Sửa nhãn test gây hiểu nhầm và rà 6 chỗ tham chiếu khác nhau. |
+| **1. [CSV mẫu](D.md#d1)** · Dữ liệu | Đổi hai mã sản phẩm trong `order_import.csv` cho khớp danh mục có sẵn. | Sau khi khởi tạo dữ liệu mẫu, nhập file từ README. Từ lỗi 422 chuyển thành 2 đơn nháp, 3 dòng, chưa giữ hàng. Thử lại với mã lạ vẫn phải bị từ chối. |
+| **2. [Mã đơn](A.md#a1)** · Giao diện | Sửa lỗi gợi ý đến muộn ghi đè mã vừa gõ trong màn hình tạo đơn. | Gõ mã trước khi gợi ý trả về. Mã trên màn hình, trong yêu cầu gửi đi và trong đơn đã lưu phải trùng nhau. Nếu chưa gõ gì thì vẫn nhận được gợi ý. |
+| **3. [Hàng hoàn](E.md#e1)** · Kiểm thử API | Bổ sung ca TC-054 có cả hàng tốt và hàng hỏng trên cùng một dòng. Giữ nguyên cách tính tồn đang đúng. | Tồn từ 90 lên 92 rồi 93. Test mới phải đạt trên bản gốc và báo sai khi bản thử cộng cả hàng hỏng thành 94. |
+| **4. [Thông báo](F.md#f6)** · Giao diện và CI | Sửa lỗi chọn “Đã xử lý” nhưng vẫn hiện cảnh báo “Đang mở”. Đưa [test quyền API đã có](F.md#f7) vào CI. | Cho phản hồi cũ về sau. Danh sách và tổng số vẫn khớp bộ lọc mới. Trong log CI phải tìm thấy bài kiểm tra quyền xem thông báo. |
 
-**Mốc thử** là [`d8889fe` sau khi merge #9](https://github.com/naclnacloh2o-blip/fulfillops/commit/d8889feab624292869a56acdcfad4ab735f9bc15). Mã việc được giữ từ bảng trước, nên có khoảng trống trong số thứ tự. F6, F7 phát sinh khi kiểm #9, thuộc phần bổ sung riêng. Các việc đã có bằng chứng đạt hoặc chưa thấy vi phạm được tách sang [danh sách đối chứng](DOI-CHIEU.md). Không mở thêm tính năng hay số lượng PR cho đủ đầu việc.
+**Thông báo có thể chia đôi** nếu hai bạn cùng nhận. Một bạn sửa bộ lọc và viết test giao diện, một bạn đưa bài API vào CI. Ai xong sớm có thể kiểm chéo việc của bạn khác.
 
-## Cách báo xong
+**Khi báo kết quả**, gửi tên việc, dòng tài liệu quy định, cách thử lại, kết quả trước và sau kèm ảnh hoặc log. Nếu dùng AI, chỉ ra tình huống làm test thất bại khi hành vi sai. Mỗi bạn cập nhật hướng dẫn liên quan đến phần mình sửa. Không cần tạo commit chỉ để báo đã kiểm.
 
-1. Đọc đoạn tài liệu dẫn trong việc đã chọn. Ghi vai trò, dữ liệu và kỳ vọng trước khi xem code. Nếu hai tài liệu mâu thuẫn, báo cả hai và chờ nhóm chốt đúng phần đó.
-2. Tái hiện trên DB thử. Ghi lệnh hoặc từng thao tác, kết quả thực tế và bằng chứng trước khi sửa. Nếu phiên bản mới đã đúng, chỉ gửi kết quả đối chứng.
-3. Sửa tối thiểu, chạy lại cùng dữ liệu và một ca lân cận. Nhờ một bạn khác làm lại theo hướng dẫn. Ghi rõ ai đã thử, chỗ nào chưa chạy. Che thông tin đăng nhập, cookie, token và dữ liệu cá nhân.
-4. Gửi mã việc, SHA, kết quả, link bằng chứng và phần còn vướng vào nhóm. Không cần commit nếu chỉ xác minh. Gom các thay đổi cùng phạm vi vào một PR, không tự merge.
+**Tối nay**, chỗ nào chưa rõ thì gửi Khôi phần tài liệu và kết quả thực tế đang vướng. Khôi tổng hợp phần còn lại để chia tiếp. Xong A mới chuyển sang B, sau khi ghép các bản sửa mới làm C.
 
-Khi trình bày trước cô, mỗi bạn chọn một ca có thể mở trực tiếp **yêu cầu → bước tái hiện → bằng chứng → kết luận**. Nếu AI viết cả code và test, giải thích thêm vì sao test đó sẽ thất bại khi hành vi sai.
+[Cách tái hiện hai lỗi giao diện](TAI-HIEN.md) · [Kết quả và bằng chứng](KET-QUA.md)
+
+<details>
+<summary><strong>B. Sau phần A · Những việc cần đối chiếu hoặc phối hợp trước khi sửa</strong></summary>
+
+| Nhóm việc | Làm trước | Sau khi thống nhất |
+|---|---|---|
+| Tài liệu và test | Tách kỳ vọng [TC-037 trước và sau bàn giao](G.md#g3). Đối chiếu [nhãn test](G.md#g1) với điều kiện thực sự được kiểm và [6 chỗ khác nhau giữa DOC-04 và DOC-05](G.md#g6). | Gửi một bảng gồm câu hiện tại, căn cứ và đề xuất sửa. Giữ nguyên mã TC. Phân biệt liên kết bổ sung có chủ đích với liên kết sai. |
+| Lịch sử tồn kho | [Kiểm bộ lọc](B.md#b2) ngay trên [PR #11 của Giao](https://github.com/naclnacloh2o-blip/fulfillops/pull/11). Thử loại biến động, ngày, phân trang và xóa bộ lọc. | Phối hợp với tác giả để [hiện cả số đang giữ và nghiệp vụ nguồn](B.md#b1). Kiểm hai lần giữ 10 và 5 cho ra 0 → 10 → 15. Tránh viết lại bộ lọc đã có. |
+| Đơn hàng | Sau khi ghép bản sửa Mã đơn, chốt các số cần hiển thị và cách hiểu hạn giao, kể cả đơn chưa có hạn. | Bổ sung [tiến độ từng dòng](A.md#a2) và [bộ lọc kết quả, hạn giao](A.md#a3). Chia lượt sửa vì cùng dùng `OrdersPage.tsx`. Kiểm lô bù đã hủy và phân trang. |
+| Nhật ký | [Đối chiếu NFR-06](C.md#c4) với dữ liệu đang lưu. Chốt thao tác nào cần lý do người nhập, thao tác nào đã có ngữ cảnh hệ thống. | [Kiểm lại ba thao tác có sáu bản ghi thiếu lý do](C.md#c1) sau sửa. Không điền lý do giả hoặc sửa dữ liệu lịch sử. |
+| Lỗi lưu CSV | [Đối chiếu AC-12.2](D.md#d2). Đã xác nhận cả lô được hoàn tác. Cần chốt cách báo lỗi lưu trữ khi chưa xác định được dòng lỗi. | Kiểm thông báo dễ hiểu, không lộ thông tin hệ thống và không lưu dở lô khi đơn thứ hai lỗi. |
+| Đăng nhập | [Đối chiếu DOC-02 và TC-004](F.md#f1) về yêu cầu trước và sau khi có phiên. | Gửi câu sửa cho từng trường hợp. Giữ cơ chế xác thực hiện tại trong lúc chờ duyệt. |
+
+</details>
+
+<details>
+<summary><strong>C. Sau khi ghép các bản sửa · Chạy lại và chốt hồ sơ</strong></summary>
+
+1. **[Kiểm thử bản đã ghép](D.md#d5)** — Khôi chốt cùng một mã commit cho cả nhóm. Chạy lại các ca đã sửa, bộ kiểm thử chung và demo ngoại tuyến. Ghi môi trường, lệnh, kết quả, ca bỏ qua và phần chưa thử được.
+2. **[Đồng bộ hồ sơ](D.md#d6)** — Từ kết quả trên, cập nhật đặc tả, ma trận truy vết, README, checklist và báo cáo. Với từng yêu cầu, một bạn khác phải tìm được ca kiểm thử, tự chạy lại và xem bằng chứng trên đúng phiên bản. Tách số bài tự động khỏi số ca nghiệp vụ đạt.
+
+</details>
+
+---
+
+Nhánh `qa/doi-chieu-sprint-3` dùng để đọc và nhận việc. Tạo nhánh sửa từ `main` mới nhất. [Mốc kiểm sau PR #9](https://github.com/naclnacloh2o-blip/fulfillops/commit/d8889feab624292869a56acdcfad4ab735f9bc15) · [Các ca đã đối chứng](DOI-CHIEU.md) · [Đặc tả Sprint 3](../sprint-3/README.md)

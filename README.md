@@ -1,4 +1,4 @@
-> **Nhóm 14 · [Mở bảng nhận việc và cách kiểm chứng](docs/kiem-chung/README.md)**
+> **Nhóm 14 · [Chọn việc đợt đầu · CSV mẫu, Mã đơn, Hàng hoàn hoặc Thông báo](docs/kiem-chung/README.md)**
 >
 > Nhánh này chỉ chia sẻ việc và bằng chứng. Lấy nhánh sửa lỗi từ main. [Xem kết quả ở d8889fe](docs/kiem-chung/KET-QUA.md). Các số liệu trong README gốc bên dưới thuộc đợt nghiệm thu trước.
 

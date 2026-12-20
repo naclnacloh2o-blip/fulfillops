@@ -1,12 +1,14 @@
 # Tái hiện hai phản hồi đến muộn
 
-[Nhận việc](README.md) · [A1](A.md) · [F6](F.md)
+> [Bảng nhận việc](README.md) chia theo thứ tự A → B → C. Các mã trong minh chứng dùng để tra cứu dữ liệu của lần kiểm trước.
+
+[Nhận việc](README.md) · [Mã đơn](A.md#a1) · [Thông báo](F.md#f6)
 
 Thử trên máy cục bộ với dữ liệu giả. Dùng [hướng dẫn khởi tạo](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/README.md#L17-L46) trên project và DB riêng. Khi test tự động có ghi dữ liệu, dùng tên DB bắt đầu bằng `fulfillops_test` và các biến theo [workflow CI](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/.github/workflows/ci.yml#L11-L63). Không chạy thử trên DB đang dùng để demo.
 
-Với trình duyệt thông thường, có thể thử A1 bằng mạng chậm rồi nhập mã ngay khi mở form. Để chủ động thứ tự và tránh phụ thuộc tốc độ gõ, dưới đây là hai đoạn dùng Playwright Python đồng bộ nếu máy đã có sẵn. `page` là tab đã đăng nhập điều phối viên trên Vite cục bộ. Chạy từng ca riêng. Nếu không có Playwright, có thể dùng một phản hồi chờ trong test giao diện hiện có rồi đối chiếu lại trên trình duyệt. Không ghi thông tin phiên ra log.
+Với trình duyệt thông thường, có thể thử lỗi mã đơn bằng mạng chậm rồi nhập mã ngay khi mở form. Để chủ động thứ tự và tránh phụ thuộc tốc độ gõ, dưới đây là hai đoạn dùng Playwright Python đồng bộ nếu máy đã có sẵn. `page` là tab đã đăng nhập điều phối viên trên Vite cục bộ. Chạy từng ca riêng. Nếu không có Playwright, có thể dùng một phản hồi chờ trong test giao diện hiện có rồi đối chiếu lại trên trình duyệt. Không ghi thông tin phiên ra log.
 
-## A1 · Tạm giữ gợi ý tới khi đã nhập
+## Mã đơn · Tạm giữ gợi ý tới khi đã nhập
 
 Đặt trước một sản phẩm hoạt động. Mở trang `/orders`, chờ tải xong. Mã đề xuất phải khác chuỗi thử. Hai dòng assert cuối chính là điều phải đạt sau sửa.
 
@@ -38,7 +40,7 @@ finally:
     page.unroute(pattern, hold)
 ```
 
-## F6 · Đổi trạng thái khi yêu cầu cũ đang chờ
+## Thông báo · Đổi trạng thái khi yêu cầu cũ đang chờ
 
 Mở `/notifications` có ít nhất một cảnh báo đang mở. Nếu dữ liệu trống, dùng nhân viên kho báo thiếu ở một nhiệm vụ đang soạn và chờ bộ quét tạo cảnh báo. Trước khi thử hãy xác nhận danh sách Đã xử lý trống hoặc khác danh sách Đang mở. Trong môi trường phát triển React có thể gửi hai yêu cầu khởi tạo.
 

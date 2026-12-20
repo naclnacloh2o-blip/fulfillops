@@ -1,5 +1,7 @@
 # Các mục đã kiểm hoặc chưa đủ căn cứ giao sửa
 
+> [Bảng nhận việc](README.md) chia theo thứ tự A → B → C. Các mã trong minh chứng dùng để tra cứu dữ liệu của lần kiểm trước.
+
 [Nhận việc](README.md) · [Bằng chứng](KET-QUA.md)
 
 Bảng cũ trộn ca hồi quy, thiếu bằng chứng và lỗi. Các mục dưới đây chỉ giao kiểm thêm khi có khoảng trống cụ thể hoặc ai đó tái hiện sai lệch trên phiên bản đang dùng. “Đã kiểm” chỉ áp dụng cho tình huống ghi trong bảng.

@@ -1,5 +1,7 @@
 # Bằng chứng đối chiếu sau khi ghép PR #9
 
+> [Bảng nhận việc](README.md) chia theo thứ tự A → B → C. Các mã trong minh chứng dùng để tra cứu dữ liệu của lần kiểm trước.
+
 [Nhận việc](README.md) · [Trích kết quả đã loại thông tin riêng](minh-chung/doi-chieu.json) · [Đếm trường nhật ký](minh-chung/audit.json) · [CI GitHub](https://github.com/naclnacloh2o-blip/fulfillops/actions/runs/50577253783)
 
 Mốc mã nguồn [d8889fe](https://github.com/naclnacloh2o-blip/fulfillops/tree/d8889feab624292869a56acdcfad4ab735f9bc15) gồm main 550fe91 và đầu #9 84cea3d. Node 26.0.0, PostgreSQL 16.14 tách biệt, Vite và Chromium. Các kịch bản kết hợp API thật, truy vấn DB và thao tác trình duyệt. Chỉ một số bước chạy trực tiếp trên giao diện. Dữ liệu đều là dữ liệu thử.
@@ -28,7 +30,7 @@ A2, B2 được đối chiếu thêm với UI, API và mã nguồn. D2 và F6 đ
 
 1. Lấy mốc trên hoặc ghi lại SHA mới. Dùng DB thử mới riêng cho mỗi nhóm ca. [Workflow](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/.github/workflows/ci.yml#L11-L63) ghi thứ tự cài, build, migrate, seed, khởi động API và giao diện. Chạy kiểm thử admin trên DB mới trước khi tạo quản trị viên khác.
 2. Chạy `npm run test:admin:integration --workspace=@fulfillops/backend`, sau đó `npm run test:release`. Test bổ sung của #9 dùng `node --test backend/test/alert-inbox.integration.test.cjs` với cùng cấu hình DB thử.
-3. Đối chiếu theo từng trang A–G. Với hành vi bất đồng bộ xem [cách tái hiện](TAI-HIEN.md). Dùng dữ liệu sạch cho D1. Với C1 và E1, so trạng thái DB ở đúng thời điểm, lưu ảnh hoặc số liệu đã loại thông tin nhạy cảm.
+3. Theo liên kết cho từng việc trong [bảng nhận việc](README.md). Với hành vi bất đồng bộ xem [cách tái hiện](TAI-HIEN.md). Dùng dữ liệu sạch cho D1. Với C1 và E1, so trạng thái DB ở đúng thời điểm, lưu ảnh hoặc số liệu đã loại thông tin nhạy cảm.
 4. Nhánh này chia sẻ trích đoạn, hướng dẫn và số liệu của lượt kiểm. Hai lệnh CI không chạy bộ 204 phép độc lập. Docker ngoại tuyến chưa được thử ở mốc này. Chưa kết luận đủ 60/60 TC.
 
 ## Minh họa F6

@@ -1,32 +1,26 @@
 # Prompt cho người nhận việc
 
-Thay `<mã>` bằng phần mình đã nhận, ví dụ `A1` hoặc `B1, B2`. Nếu dùng bản sao không truy cập được nhánh tài liệu, dán thêm nội dung của mục tương ứng bên dưới prompt.
+Thay `<tên việc>` bằng tên đã nhắn trong nhóm. Nếu chia đôi phần Thông báo, ghi rõ “Thông báo – bộ lọc” hoặc “Thông báo – CI”.
+
+| Việc ở [phần A](README.md) | Tên nhánh gợi ý | Phần cần xem |
+|---|---|---|
+| [CSV mẫu](D.md#d1) | `fix/csv-mau` | `docs/mau/order_import.csv` và danh mục trong `backend/prisma/seed-catalog.ts`. Thử lại bằng file lấy từ README. |
+| [Mã đơn](A.md#a1) | `fix/ma-don` | `OrdersPage.tsx` và `frontend/test/order-workflow-ui.test.tsx`. Cho gợi ý về muộn sau khi nhập. |
+| [Hàng hoàn](E.md#e1) | `test/hang-hoan` | `backend/test/reconciliation.integration.test.cjs`. Thêm test TC-054, giữ nguyên nghiệp vụ. |
+| [Thông báo](F.md#f6) | `fix/thong-bao` | `NotificationsPage.tsx`, `frontend/test/notifications-ui.test.tsx` và [bài kiểm tra quyền API](F.md#f7). Nếu có người thứ hai phụ trách riêng CI, dùng `test/quyen-thong-bao` cho phần đó. |
 
 ```text
-Tôi nhận <mã> của FulfillOps Nhóm 14. Chỉ làm các việc đã nhận. Tạm dừng phát triển tính năng mới.
+Tôi nhận <tên việc> của FulfillOps Nhóm 14. Chỉ xử lý phần tôi nhận.
 
-Tìm remote của naclnacloh2o-blip/fulfillops. Lấy main và qa/doi-chieu-sprint-3. Đọc bằng git show <remote>/qa/doi-chieu-sprint-3:docs/kiem-chung/README.md và file A.md đến G.md tương ứng chữ cái đầu của mã đã nhận, cùng KET-QUA.md. Không nhập nhánh tài liệu vào code. Đối chứng cũ là d8889feab624292869a56acdcfad4ab735f9bc15. Nếu main đã đổi, so phần liên quan và tái hiện trên SHA mới.
+Tìm remote của naclnacloh2o-blip/fulfillops. Lấy main và qa/doi-chieu-sprint-3. Đọc bảng qua git show <remote>/qa/doi-chieu-sprint-3:docs/kiem-chung/README.md. Theo liên kết đúng tên việc, chỉ đọc mục tương ứng và bằng chứng liên quan trong KET-QUA.md. Mốc đã kiểm là d8889fe. Nếu main đã đổi, kiểm lại trên phiên bản mới nhất.
 
-Kiểm tra git status. Tạo một nhánh cá nhân từ main mới nhất bằng git switch --no-track -c fix/<ten>-<ma> <remote>/main, tự điền tên, mã và remote. Nếu đã có nhánh đúng việc, dùng lại sau khi xác minh. Nếu có thay đổi dở dang ở nhánh khác, làm trên bản sao tách biệt. Không ghi đè việc người khác. Riêng B2 kiểm tra PR #11 trước, chỉ tác giả tiếp tục nhánh đó. Nếu không phải tác giả, gửi nhận xét và test cho người đang làm thay vì tạo bản triển khai song song.
-
-Đầu tiên ghi căn cứ tài liệu Sprint 3 và các QD đã chốt. Với thông báo #9, dùng SPEC-006 mục 24-A và TC-101-A. Viết trước điều kiện, vai trò, dữ liệu, hành động và kết quả kỳ vọng cho ca hợp lệ và ca bị từ chối. Tách chỗ tài liệu mâu thuẫn để nhóm chốt. Không tự thay đổi yêu cầu theo code.
-
-Dùng DB kiểm thử tách biệt, dữ liệu giả. Chứng minh sai lệch trên bản chưa sửa bằng test, ảnh, request/response hoặc dữ liệu trước/sau tùy nghiệp vụ. Nếu trình bày lỗi UI phải kiểm trên trình duyệt. Kiểm cả tác động ngoài ý muốn, tồn, log hoặc phiên liên quan. Không đưa bí mật, dữ liệu thật hay log thô vào Git.
-
-Nếu có lỗi đã xác nhận, viết hoặc dùng test tái hiện thất bại đúng nguyên nhân, sửa tối thiểu, chạy lại ca đó và hồi quy. Nếu phần mềm đã đúng thì nộp bằng chứng. Nếu thiếu test thì bổ sung test có assertion rõ và xác nhận nó được runner gọi. Nếu chỉ có mâu thuẫn tài liệu, đề xuất câu sửa và dẫn căn cứ. Không tự đổi nghiệp vụ, làm yếu test, thêm thư viện hay thiết kế lại hệ thống. Không tự commit, push, mở PR hoặc merge.
-
-Cuối cùng gửi tôi mã việc, SHA nền và diff, nguồn yêu cầu theo file/dòng, cách dựng dữ liệu sạch, lệnh hoặc thao tác chạy lại, kỳ vọng, thực tế trước/sau, đường dẫn bằng chứng, file thay đổi và giới hạn. Ghi rõ mock, API thật hay trình duyệt. Đưa hướng dẫn 60 giây để một bạn khác tự kiểm lại. Không xác nhận thay người chưa kiểm.
+1. Đọc yêu cầu trước khi xem cách cài đặt. Ghi file và dòng, vai trò, dữ liệu đầu vào, thao tác và kết quả phải đạt. Dùng tài liệu Sprint 3 và quyết định đã chốt. Riêng thông báo dùng SPEC-006 mục 24-A và TC-101-A. Ghi rõ mâu thuẫn để hỏi Khôi nếu có.
+2. Kiểm tra git status. Nếu cần sửa, tạo nhánh cá nhân từ main mới nhất bằng git switch --no-track -c <tên-nhánh> <remote>/main. Dùng lại nhánh của mình nếu đã có. Tách bản làm việc nếu đang có thay đổi dở. Không lấy nhánh giao việc làm gốc, không ghi đè việc người khác.
+3. Dùng DB thử riêng và dữ liệu giả. Tái hiện trước khi sửa. Với lỗi giao diện, kiểm trên trình duyệt và viết test chủ động điều khiển thứ tự phản hồi. Với CSV, thử cả mã hợp lệ và mã lạ trên dữ liệu sạch. Với hàng hoàn, chứng minh test mới phát hiện bản cố ý cộng sai trên bản sao riêng. Với CI, chứng minh bài kiểm tra thực sự được gọi.
+4. Sửa tối thiểu, chạy lại cùng ca và một ca liên quan. Nếu bản hiện tại đã đúng và test đã bao phủ, chỉ gửi bằng chứng. Cập nhật hướng dẫn liên quan nếu cần. Không sửa đặc tả cho khớp code, không làm yếu test, thêm thư viện hay mở tính năng mới. Không tự commit, push, mở PR hoặc merge.
+5. Trả lại tên việc, nhánh và SHA nền, file thay đổi, nguồn yêu cầu, cách dựng dữ liệu, lệnh hoặc thao tác để một bạn khác chạy lại, kỳ vọng, thực tế trước/sau, ảnh hoặc log và điều chưa kiểm. Nêu rõ dùng dữ liệu giả lập, API thật hay trình duyệt. Che bí mật và dữ liệu cá nhân.
 ```
 
-## Mẫu gửi nhóm
+**Ví dụ nhắn nhóm sau khi đã kiểm** — “CSV mẫu · [SHA] · DB mới đã seed, nhập file từ README · trước 422, sau 201 với 2 đơn nháp, 3 dòng, giữ 0 · [link bằng chứng] · [chỗ vướng nếu có]”.
 
-```text
-Mã việc / người nhận / nhánh / SHA đã chạy
-Căn cứ trong tài liệu và kết quả phải đạt
-Chuẩn bị dữ liệu và cách tái hiện
-Quan sát trước sửa → sau sửa
-Test nào bắt được sai lệch và test nào đã chạy qua CI
-Ảnh hoặc log đã che dữ liệu nhạy cảm
-Người kiểm tra chéo và kết quả thực tế nếu có
-Còn vướng / cần nhóm quyết định
-```
+Với phần B, chỉ làm bước đã được nhóm thống nhất. Khi rà tài liệu, gửi đề xuất và căn cứ trước khi sửa file chung. Với lịch sử tồn kho, kiểm tra [PR #11](https://github.com/naclnacloh2o-blip/fulfillops/pull/11) và phối hợp với tác giả. Phần C dùng cùng một phiên bản đã ghép để kiểm lại.

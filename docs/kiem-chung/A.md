@@ -1,8 +1,12 @@
-# A · Đơn hàng
+# Đơn hàng
 
 [Nhận việc](README.md) · [Prompt](PROMPT.md) · [Dữ liệu đối chứng](minh-chung/doi-chieu.json)
 
-## A1 · Mã người dùng nhập bị gợi ý đến muộn ghi đè
+<a name="a1"></a>
+
+## Mã đơn · Mã người dùng nhập bị gợi ý đến muộn ghi đè
+
+*Phần A · Mã đối chiếu `A1`*
 
 [UC-11, bước 1](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/docs/sprint-3/02-functional-specification.md#L354-L366) cho phép nhập mã riêng hoặc dùng gợi ý. [OrdersPage.tsx](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/frontend/src/features/orders/OrdersPage.tsx#L244-L263) ghi lại ô mã khi phản hồi về.
 
@@ -12,7 +16,13 @@
 
 **Đạt khi** mã đã gõ giữ nguyên cả trong ô, request tạo đơn và đơn lưu. Form chưa sửa vẫn được gợi ý. Thử đóng rồi mở form trước khi phản hồi cũ về và thử gợi ý lỗi. Giữ hành vi chủ động bấm “Gợi ý mã”.
 
-## A2 · Chi tiết tiến độ chưa đủ từng dòng
+Có thể thêm ca vào `frontend/test/order-workflow-ui.test.tsx`. Từ thư mục `frontend`, chạy `node --import tsx --test test/order-workflow-ui.test.tsx`. Đối chiếu thêm đơn lưu thật vì test giao diện dùng API giả lập.
+
+<a name="a2"></a>
+
+## Chi tiết tiến độ chưa đủ từng dòng
+
+*Phần B · Mã đối chiếu `A2`*
 
 [UC-13 và AC-13.1](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/docs/sprint-3/02-functional-specification.md#L404-L422) · [TC-029](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/docs/sprint-3/04-test-cases.md#L71) · [Giao diện](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/frontend/src/features/orders/OrdersPage.tsx#L1109-L1116) · [API tiến độ](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/backend/src/modules/transport/transport.service.ts#L816-L912).
 
@@ -20,7 +30,11 @@ Tạo đơn 5, xác nhận, soạn, bàn giao, giao 3, nhận hoàn 1 tốt, kha
 
 **Đạt khi** xem được số đặt, phân bổ, đang soạn/chờ, đã bàn giao, đã giao, thiếu, đang xử lý bù, hoàn và tình trạng đối soát theo từng dòng. Kiểm thêm nhiều sản phẩm và lô bù đã hủy để tránh cộng lặp. Dùng lại số liệu đối soát hiện có, giữ quyền nhân viên kho.
 
-## A3 · Thiếu lọc theo kết quả thực hiện và hạn giao
+<a name="a3"></a>
+
+## Thiếu lọc theo kết quả thực hiện và hạn giao
+
+*Phần B · Mã đối chiếu `A3`*
 
 [UC-13, bước 1](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/docs/sprint-3/02-functional-specification.md#L405-L407) nêu cả hai điều kiện. AC-13.1 và TC-029 chỉ nêu một phần bộ lọc. [Form](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/frontend/src/features/orders/OrdersPage.tsx#L752-L821) và [danh sách tham số được nhận](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/backend/src/modules/orders/orders.validation.ts#L80-L99) hiện chỉ hỗ trợ trạng thái đơn, từ khóa, mã lô và phân trang.
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState, type FormEvent } from "react";
+import React, { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Role } from "../auth/auth-api";
 import {
   AVAILABILITY_LABELS,
@@ -82,6 +82,8 @@ export function OrdersPage({
     "closed",
   );
   const [formOrderCode, setFormOrderCode] = useState("");
+  const codeInputEditedRef = useRef(false);
+  const codeSuggestionSessionRef = useRef(0);
   const [formRecipient, setFormRecipient] = useState("");
   const [formAddress, setFormAddress] = useState("");
   const [formPhone, setFormPhone] = useState("");
@@ -242,6 +244,8 @@ export function OrdersPage({
   }
 
   async function openCreateForm() {
+    const suggestionSession = ++codeSuggestionSessionRef.current;
+    codeInputEditedRef.current = false;
     setFormMode("create");
     setFormError("");
     setActionNotice("");
@@ -255,14 +259,26 @@ export function OrdersPage({
     ]);
     try {
       const suggested = await ordersApi.suggestCode();
-      setFormOrderCode(suggested.order_code);
+      if (
+        codeSuggestionSessionRef.current === suggestionSession &&
+        !codeInputEditedRef.current
+      ) {
+        setFormOrderCode(suggested.order_code);
+      }
     } catch {
-      setFormOrderCode("");
+      if (
+        codeSuggestionSessionRef.current === suggestionSession &&
+        !codeInputEditedRef.current
+      ) {
+        setFormOrderCode("");
+      }
     }
   }
 
   function openEditForm(order: OrderDetail) {
     if (!isCoordinatorOrder(order, role)) return;
+    ++codeSuggestionSessionRef.current;
+    codeInputEditedRef.current = true;
     setFormMode("edit");
     setFormError("");
     setActionNotice("");
@@ -281,13 +297,22 @@ export function OrdersPage({
   }
 
   async function handleSuggestCode() {
+    const suggestionSession = ++codeSuggestionSessionRef.current;
+    codeInputEditedRef.current = false;
     try {
       const suggested = await ordersApi.suggestCode();
-      setFormOrderCode(suggested.order_code);
+      if (
+        codeSuggestionSessionRef.current === suggestionSession &&
+        !codeInputEditedRef.current
+      ) {
+        setFormOrderCode(suggested.order_code);
+      }
     } catch (err) {
-      setFormError(
-        err instanceof Error ? err.message : "Không thể lấy mã gợi ý.",
-      );
+      if (codeSuggestionSessionRef.current === suggestionSession) {
+        setFormError(
+          err instanceof Error ? err.message : "Không thể lấy mã gợi ý.",
+        );
+      }
     }
   }
 
@@ -316,6 +341,7 @@ export function OrdersPage({
         setSelectedOrder(created);
         setProgress(null);
         setAvailability(null);
+        ++codeSuggestionSessionRef.current;
         setFormMode("closed");
         setActionNotice("Đã tạo đơn hàng nháp (DRAFT) thành công.");
         await fetchOrders();
@@ -349,6 +375,7 @@ export function OrdersPage({
         setSelectedOrder(updated);
         setProgress(null);
         setAvailability(null);
+        ++codeSuggestionSessionRef.current;
         setFormMode("closed");
         setActionNotice(
           contactOnly
@@ -447,7 +474,11 @@ export function OrdersPage({
             <button
               type="button"
               className="logout-button"
-              onClick={() => setFormMode("closed")}
+              onClick={() => {
+                ++codeSuggestionSessionRef.current;
+                codeInputEditedRef.current = false;
+                setFormMode("closed");
+              }}
             >
               Đóng
             </button>
@@ -491,7 +522,10 @@ export function OrdersPage({
                   <input
                     id="order-code-input"
                     value={formOrderCode}
-                    onChange={(e) => setFormOrderCode(e.target.value)}
+                    onChange={(e) => {
+                      codeInputEditedRef.current = true;
+                      setFormOrderCode(e.target.value);
+                    }}
                     placeholder="Ví dụ: dh-20261102-001"
                     required
                     maxLength={50}

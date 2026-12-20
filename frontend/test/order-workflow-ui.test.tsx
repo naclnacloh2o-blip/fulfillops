@@ -188,3 +188,93 @@ test("QD-01 ẩn thao tác sửa liên hệ sau khi đã bàn giao", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Tiến độ xử lý" }));
   await screen.findByText("Đang vận chuyển");
 });
+
+test("Mã đơn: gợi ý đến muộn không ghi đè mã người dùng đã nhập", async () => {
+  let resolveSuggestion!: (response: Response) => void;
+  const suggestionResponse = new Promise<Response>((resolve) => {
+    resolveSuggestion = resolve;
+  });
+
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/products?page=1&page_size=100") {
+      return new Response(JSON.stringify({
+        items: [],
+        pagination: { page: 1, page_size: 100, total_items: 0, total_pages: 0 },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url === "/api/orders?page=1&page_size=20") {
+      return new Response(JSON.stringify({
+        items: [],
+        pagination: { page: 1, page_size: 20, total_items: 0, total_pages: 0 },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url === "/api/orders/suggest-code") {
+      return suggestionResponse;
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+
+  render(<OrdersPage role="COORDINATOR" />);
+  fireEvent.click(await screen.findByRole("button", { name: "+ Tạo đơn thủ công" }));
+
+  const codeInput = screen.getByLabelText(/Mã đơn hàng/) as HTMLInputElement;
+  fireEvent.change(codeInput, { target: { value: "qa-user-entered" } });
+  resolveSuggestion(new Response(
+    JSON.stringify({ order_code: "dh-late-suggestion" }),
+    { status: 200, headers: { "Content-Type": "application/json" } },
+  ));
+
+  await waitFor(() => assert.equal(codeInput.value, "qa-user-entered"));
+});
+
+test("Mã đơn: phản hồi cũ không áp dụng sau khi đóng và mở lại form", async () => {
+  const suggestionResolvers: Array<(response: Response) => void> = [];
+  let suggestionRequestCount = 0;
+
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url === "/api/products?page=1&page_size=100") {
+      return new Response(JSON.stringify({
+        items: [],
+        pagination: { page: 1, page_size: 100, total_items: 0, total_pages: 0 },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url === "/api/orders?page=1&page_size=20") {
+      return new Response(JSON.stringify({
+        items: [],
+        pagination: { page: 1, page_size: 20, total_items: 0, total_pages: 0 },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url === "/api/orders/suggest-code") {
+      suggestionRequestCount += 1;
+      return new Promise<Response>((resolve) => suggestionResolvers.push(resolve));
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+
+  render(<OrdersPage role="COORDINATOR" />);
+  fireEvent.click(await screen.findByRole("button", { name: "+ Tạo đơn thủ công" }));
+  await waitFor(() => assert.equal(suggestionRequestCount, 1));
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "+ Tạo đơn thủ công" }));
+  await waitFor(() => assert.equal(suggestionRequestCount, 2));
+  suggestionResolvers[0](new Response(
+    JSON.stringify({ order_code: "dh-old-request" }),
+    { status: 200, headers: { "Content-Type": "application/json" } },
+  ));
+  await waitFor(() => assert.equal(
+    (screen.getByLabelText(/Mã đơn hàng/) as HTMLInputElement).value,
+    "",
+  ));
+
+  suggestionResolvers[1](new Response(
+    JSON.stringify({ order_code: "dh-new-request" }),
+    { status: 200, headers: { "Content-Type": "application/json" } },
+  ));
+  await waitFor(() => assert.equal(
+    (screen.getByLabelText(/Mã đơn hàng/) as HTMLInputElement).value,
+    "dh-new-request",
+  ));
+});

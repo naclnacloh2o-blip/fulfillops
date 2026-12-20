@@ -4,10 +4,10 @@ Thay `<tên việc>` bằng tên đã nhắn trong nhóm. Nếu chia đôi phầ
 
 | Việc ở [phần A](README.md) | Tên nhánh gợi ý | Phần cần xem |
 |---|---|---|
-| [CSV mẫu](D.md#d1) | `fix/csv-mau` | `docs/mau/order_import.csv` và danh mục trong `backend/prisma/seed-catalog.ts`. Thử lại bằng file lấy từ README. |
-| [Mã đơn](A.md#a1) | `fix/ma-don` | `OrdersPage.tsx` và `frontend/test/order-workflow-ui.test.tsx`. Cho gợi ý về muộn sau khi nhập. |
-| [Hàng hoàn](E.md#e1) | `test/hang-hoan` | `backend/test/reconciliation.integration.test.cjs`. Thêm test TC-054, giữ nguyên nghiệp vụ. |
-| [Thông báo](F.md#f6) | `fix/thong-bao` | `NotificationsPage.tsx`, `frontend/test/notifications-ui.test.tsx` và [bài kiểm tra quyền API](F.md#f7). Nếu có người thứ hai phụ trách riêng CI, dùng `test/quyen-thong-bao` cho phần đó. |
+| [CSV mẫu](lam-ngay/01-csv-mau.md) | `fix/csv-mau` | `docs/mau/order_import.csv` và danh mục trong `backend/prisma/seed-catalog.ts`. Thử lại bằng file lấy từ README. |
+| [Mã đơn](lam-ngay/02-ma-don.md) | `fix/ma-don` | `OrdersPage.tsx` và `frontend/test/order-workflow-ui.test.tsx`. Cho gợi ý về muộn sau khi nhập. |
+| [Hàng hoàn](lam-ngay/03-hang-hoan.md) | `test/hang-hoan` | `backend/test/reconciliation.integration.test.cjs`. Thêm test TC-054, giữ nguyên nghiệp vụ. |
+| [Thông báo](lam-ngay/04-thong-bao.md) | `fix/thong-bao` | `NotificationsPage.tsx`, `frontend/test/notifications-ui.test.tsx` và [bài kiểm tra quyền API](lam-ngay/04-thong-bao.md#quyen-api). Nếu có người thứ hai phụ trách riêng CI, dùng `test/quyen-thong-bao` cho phần đó. |
 
 ```text
 Tôi nhận <tên việc> của FulfillOps Nhóm 14. Chỉ xử lý phần tôi nhận.

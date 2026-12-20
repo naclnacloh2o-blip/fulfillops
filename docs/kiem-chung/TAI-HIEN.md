@@ -1,12 +1,12 @@
 # Tái hiện hai phản hồi đến muộn
 
-> [Bảng nhận việc](README.md) chia theo thứ tự A → B → C. Các mã trong minh chứng dùng để tra cứu dữ liệu của lần kiểm trước.
-
-[Nhận việc](README.md) · [Mã đơn](A.md#a1) · [Thông báo](F.md#f6)
+[Nhận việc](README.md) · [Mã đơn](lam-ngay/02-ma-don.md) · [Thông báo](lam-ngay/04-thong-bao.md)
 
 Thử trên máy cục bộ với dữ liệu giả. Dùng [hướng dẫn khởi tạo](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/README.md#L17-L46) trên project và DB riêng. Khi test tự động có ghi dữ liệu, dùng tên DB bắt đầu bằng `fulfillops_test` và các biến theo [workflow CI](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/.github/workflows/ci.yml#L11-L63). Không chạy thử trên DB đang dùng để demo.
 
 Với trình duyệt thông thường, có thể thử lỗi mã đơn bằng mạng chậm rồi nhập mã ngay khi mở form. Để chủ động thứ tự và tránh phụ thuộc tốc độ gõ, dưới đây là hai đoạn dùng Playwright Python đồng bộ nếu máy đã có sẵn. `page` là tab đã đăng nhập điều phối viên trên Vite cục bộ. Chạy từng ca riêng. Nếu không có Playwright, có thể dùng một phản hồi chờ trong test giao diện hiện có rồi đối chiếu lại trên trình duyệt. Không ghi thông tin phiên ra log.
+
+<a name="ma-don"></a>
 
 ## Mã đơn · Tạm giữ gợi ý tới khi đã nhập
 
@@ -39,6 +39,8 @@ try:
 finally:
     page.unroute(pattern, hold)
 ```
+
+<a name="thong-bao"></a>
 
 ## Thông báo · Đổi trạng thái khi yêu cầu cũ đang chờ
 

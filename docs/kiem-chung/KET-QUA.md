@@ -1,7 +1,5 @@
 # Bằng chứng đối chiếu sau khi ghép PR #9
 
-> [Bảng nhận việc](README.md) chia theo thứ tự A → B → C. Các mã trong minh chứng dùng để tra cứu dữ liệu của lần kiểm trước.
-
 [Nhận việc](README.md) · [Trích kết quả đã loại thông tin riêng](minh-chung/doi-chieu.json) · [Đếm trường nhật ký](minh-chung/audit.json) · [CI GitHub](https://github.com/naclnacloh2o-blip/fulfillops/actions/runs/50577253783)
 
 Mốc mã nguồn [d8889fe](https://github.com/naclnacloh2o-blip/fulfillops/tree/d8889feab624292869a56acdcfad4ab735f9bc15) gồm main 550fe91 và đầu #9 84cea3d. Node 26.0.0, PostgreSQL 16.14 tách biệt, Vite và Chromium. Các kịch bản kết hợp API thật, truy vấn DB và thao tác trình duyệt. Chỉ một số bước chạy trực tiếp trên giao diện. Dữ liệu đều là dữ liệu thử.
@@ -19,21 +17,21 @@ Mốc mã nguồn [d8889fe](https://github.com/naclnacloh2o-blip/fulfillops/tree
 
 ## Cách hiểu sáu phép không đạt
 
-- A1 có hai phép đo cùng điều kiện. Ở lượt đầu giá trị đã bị thay trước lúc đọc. Lượt thứ hai chủ động giữ yêu cầu, chứng minh trước là `qa-user-entered`, sau là `dh-20261220-002`. Dùng lượt thứ hai khi trình bày.
-- A3 và B1 có một phép kiểm mỗi việc. Bằng chứng còn gồm danh sách tham số, dữ liệu API và nội dung màn hình. Không kết luận chỉ từ hai tên query thử nghiệm hoặc một chuỗi giao diện.
-- C1 có một phép đếm thiếu lý do trên sáu bản ghi. Hai lần cập nhật đều thuộc đơn đầu tiên.
-- D1 có một phép nhập CSV mẫu. Đã chạy đối chứng riêng trên DB chỉ có dữ liệu seed.
+- [Mã đơn](lam-ngay/02-ma-don.md) có hai phép đo cùng điều kiện. Ở lượt đầu giá trị đã bị thay trước lúc đọc. Lượt thứ hai chủ động giữ yêu cầu, chứng minh trước là `qa-user-entered`, sau là `dh-20261220-002`. Dùng lượt thứ hai khi trình bày.
+- [Bộ lọc đơn](CAN-THONG-NHAT.md#loc-don) và [số đang giữ trong lịch sử tồn kho](CAN-THONG-NHAT.md#ton-dang-giu) có một phép kiểm mỗi việc. Bằng chứng còn gồm danh sách tham số, dữ liệu API và nội dung màn hình. Không kết luận chỉ từ hai tên query thử nghiệm hoặc một chuỗi giao diện.
+- [Kiểm tra nhật ký](CAN-THONG-NHAT.md#ly-do) phát hiện sáu bản ghi thiếu lý do trong một lần đếm. Hai lần cập nhật đều thuộc đơn đầu tiên.
+- [CSV mẫu](lam-ngay/01-csv-mau.md) có một lần nhập thất bại. Đã chạy đối chứng riêng trên DB chỉ có dữ liệu seed.
 
-A2, B2 được đối chiếu thêm với UI, API và mã nguồn. D2 và F6 được tái hiện riêng ngoài 204 phép. E1 thuộc bộ thử lỗi giả lập. Không cộng dồn thành số ca nghiệp vụ thất bại.
+Nhóm đã đối chiếu thêm [tiến độ đơn hàng](CAN-THONG-NHAT.md#tien-do) và [bộ lọc lịch sử tồn kho](CAN-THONG-NHAT.md#loc-ton-kho) với giao diện, API và mã nguồn. [Lỗi lưu CSV](CAN-THONG-NHAT.md#loi-luu-csv) và [bộ lọc thông báo](lam-ngay/04-thong-bao.md) được tái hiện riêng ngoài 204 phép. [Hàng hoàn](lam-ngay/03-hang-hoan.md) thuộc bộ thử lỗi giả lập. Không cộng dồn thành số ca nghiệp vụ thất bại.
 
 ## Cách kiểm lại
 
 1. Lấy mốc trên hoặc ghi lại SHA mới. Dùng DB thử mới riêng cho mỗi nhóm ca. [Workflow](https://github.com/naclnacloh2o-blip/fulfillops/blob/d8889feab624292869a56acdcfad4ab735f9bc15/.github/workflows/ci.yml#L11-L63) ghi thứ tự cài, build, migrate, seed, khởi động API và giao diện. Chạy kiểm thử admin trên DB mới trước khi tạo quản trị viên khác.
 2. Chạy `npm run test:admin:integration --workspace=@fulfillops/backend`, sau đó `npm run test:release`. Test bổ sung của #9 dùng `node --test backend/test/alert-inbox.integration.test.cjs` với cùng cấu hình DB thử.
-3. Theo liên kết cho từng việc trong [bảng nhận việc](README.md). Với hành vi bất đồng bộ xem [cách tái hiện](TAI-HIEN.md). Dùng dữ liệu sạch cho D1. Với C1 và E1, so trạng thái DB ở đúng thời điểm, lưu ảnh hoặc số liệu đã loại thông tin nhạy cảm.
+3. Theo liên kết cho từng việc trong [bảng nhận việc](README.md). Với hành vi bất đồng bộ xem [cách tái hiện](TAI-HIEN.md). Dùng dữ liệu sạch cho CSV mẫu. Với nhật ký và hàng hoàn, so trạng thái DB ở đúng thời điểm, lưu ảnh hoặc số liệu đã loại thông tin nhạy cảm.
 4. Nhánh này chia sẻ trích đoạn, hướng dẫn và số liệu của lượt kiểm. Hai lệnh CI không chạy bộ 204 phép độc lập. Docker ngoại tuyến chưa được thử ở mốc này. Chưa kết luận đủ 60/60 TC.
 
-## Minh họa F6
+## Minh họa lỗi bộ lọc thông báo
 
 **Trước khi cho phản hồi OPEN về**, màn hình đang lọc “Đã xử lý” và có 0 dòng.
 

@@ -13,7 +13,7 @@ const { OrdersPage } = await import("../src/features/orders/OrdersPage");
 
 afterEach(() => cleanup());
 
-test("TC-037 CSV: hiển thị import_batch_id và mở đúng danh sách đơn", async () => {
+test("Sprint 1 TC-037 CSV: hiển thị import_batch_id và mở đúng danh sách đơn", async () => {
   let selectedBatch: string | undefined;
   globalThis.fetch = async () => new Response(JSON.stringify({ created_order_count: 2, created_item_count: 3, status: "DRAFT", import_batch_id: "11111111-1111-4111-8111-111111111111" }), { status: 201, headers: { "Content-Type": "application/json" } });
   render(<OrderCsvImportPage onNavigateOrders={(batchId) => { selectedBatch = batchId; }} />);

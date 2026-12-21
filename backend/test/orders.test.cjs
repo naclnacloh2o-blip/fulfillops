@@ -408,7 +408,7 @@ test("projection ẩn hoàn toàn người nhận, địa chỉ và giá đối 
   assert.equal("recipient_name" in warehouseList, false);
 });
 
-test("TC-035: tổng tiền list luôn là chuỗi thập phân, không dùng ký hiệu mũ", () => {
+test("Sprint 1 TC-035: tổng tiền list luôn là chuỗi thập phân, không dùng ký hiệu mũ", () => {
   const summary = {
     id: SAMPLE_ORDER_ID,
     orderCode: "dh-large-total",
@@ -881,7 +881,7 @@ test("TC-024: cancelOrder lưu cancelledById, cancelReason và ghi AuditLog", as
   assert.equal(savedAudit.reason, "Khách đổi địa chỉ giao");
 });
 
-test("TC-035: batch filter, order version và audit history có contract truy vết", async () => {
+test("Sprint 1 TC-035: batch filter, order version và audit history có contract truy vết", async () => {
   const batchId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   assert.deepEqual(
     validateListOrdersQuery({ import_batch_id: batchId, page: "2" }),
@@ -972,7 +972,7 @@ test("TC-035: batch filter, order version và audit history có contract truy v�
   assert.deepEqual(auditIsolation, { isolationLevel: "RepeatableRead" });
 });
 
-test("TC-035: PATCH từ chối expected_version cũ và audit ghi đủ trường thay đổi", async () => {
+test("Sprint 1 TC-035: PATCH từ chối expected_version cũ và audit ghi đủ trường thay đổi", async () => {
   const existing = {
     id: SAMPLE_ORDER_ID,
     orderCode: "dh-version",
@@ -1115,7 +1115,7 @@ test("TC-028: after a CSV write conflict, the duplicate's actual row is reported
   assert.equal(reads, 2);
 });
 
-test("TC-031/UC-16: confirmOrder từ chối đơn khác DRAFT hoặc đơn không có mặt hàng", async () => {
+test("UC-16: confirmOrder từ chối đơn khác DRAFT hoặc đơn không có mặt hàng", async () => {
   for (const [status, items, expectedStatus, expectedCode] of [
     ["CONFIRMED", [{ id: "item-1", productId: SAMPLE_PRODUCT_1, quantity: 1 }], 409, "ORDER_STATE_CONFLICT"],
     ["DRAFT", [], 422, "ORDER_NOT_CONFIRMABLE"],
@@ -1147,7 +1147,7 @@ test("TC-031/UC-16: confirmOrder từ chối đơn khác DRAFT hoặc đơn khô
   }
 });
 
-test("TC-034/UC-16: reallocateOrder yêu cầu lý do hợp lệ trước khi mở giao dịch đổi kho", async () => {
+test("UC-16: reallocateOrder yêu cầu lý do hợp lệ trước khi mở giao dịch đổi kho", async () => {
   let txCalled = false;
   const service = new OrdersService({
     $transaction: async () => {

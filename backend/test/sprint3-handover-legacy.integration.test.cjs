@@ -5,7 +5,7 @@ const { setup } = require("./fulfillment-fixture.cjs");
 
 const api = setup(after);
 
-async function carrierLot({ legacy = false } = {}) {
+async function carrierLot({ legacy = false, initial = 10, quantity = 4, multi = false } = {}) {
   const co = await api.login("coordinator01");
   const code = "s3-lot-" + randomUUID().slice(0, 10);
   const product = await api.post("/products", co, {
@@ -15,11 +15,21 @@ async function carrierLot({ legacy = false } = {}) {
     warehouse_code: code, name: "Kho thử bàn giao", address: "Địa chỉ kiểm thử",
   });
   await api.request(`/warehouses/${warehouse.id}/inventory/${product.id}`, 200, {
-    method: "PUT", session: co, body: { quantity: 10, reason: "Kiểm kê thử nghiệm" },
+    method: "PUT", session: co, body: { quantity: initial, reason: "Kiểm kê thử nghiệm" },
   });
+  const items = [{ product_id: product.id, quantity }];
+  if (multi) {
+    const extra = await api.post("/products", co, {
+      product_code: code + "-b", name: "Sản phẩm thứ hai", unit: "cai", current_unit_price_vnd: "500",
+    });
+    await api.request(`/warehouses/${warehouse.id}/inventory/${extra.id}`, 200, {
+      method: "PUT", session: co, body: { quantity: 8, reason: "Kiểm kê thử nghiệm" },
+    });
+    items.push({ product_id: extra.id, quantity: 2 });
+  }
   const order = await api.post("/orders", co, {
     order_code: code, recipient_name: "Người nhận thử", recipient_phone: "0900002211",
-    delivery_address: "Địa chỉ giao kiểm thử", items: [{ product_id: product.id, quantity: 4 }],
+    delivery_address: "Địa chỉ giao kiểm thử", items,
   });
   await api.post(`/orders/${order.id}/confirm`, co, { warehouse_id: warehouse.id }, 200);
   const { items: [allocation] } = await api.get(`/fulfillment?order_id=${order.id}`, co);
@@ -61,7 +71,7 @@ async function carrierLot({ legacy = false } = {}) {
     [allocation.id, type],
   );
   const stock = () => api.stock(warehouse.id, product.id);
-  return { co, staff, order, allocation, shipment, shipmentPath, payload, movement, stock };
+  return { product, co, staff, order, allocation, shipment, shipmentPath, payload, movement, stock };
 }
 
 test("TC-060: lô ISSUED trước nâng cấp có DEDUCT đi bàn giao mà tồn giữ nguyên", async () => {
@@ -222,4 +232,63 @@ test("TC-035: sửa liên hệ và bàn giao cùng lúc không thể cùng thàn
   assert.equal(after.can_edit_contact, edit.status === 200);
   assert.equal(after.recipient_phone, edit.status === 200 ? "0911002222" : before.recipient_phone);
   assert.equal((await lot.movement("DEDUCT")).length, handover.status === 200 ? 1 : 0);
+});
+
+async function snapshot() {
+  const tables = ["inventories", "orders", "order_items", "allocations", "allocation_items",
+    "warehouse_tasks", "carrier_shipments", "inventory_movements", "audit_logs"];
+  return Promise.all(tables.map(table =>
+    api.rows(`SELECT md5(jsonb_agg(t ORDER BY id)::text) AS digest FROM ${table} t`)));
+}
+
+// Only called with a generated UUID or a generated CSV code on the disposable test database.
+async function rejectInsert(table, condition, attempt) {
+  const name = "b14_" + randomUUID().replaceAll("-", "");
+  await api.rows(`CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN IF ${condition} THEN RAISE EXCEPTION 'b14 injected failure'; END IF; RETURN NEW; END $$`);
+  try {
+    await api.rows(`CREATE TRIGGER ${name} BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION ${name}()`);
+    await attempt();
+  } finally {
+    await api.rows(`DROP TRIGGER IF EXISTS ${name} ON ${table}`);
+    await api.rows(`DROP FUNCTION ${name}()`);
+  }
+}
+
+test("B14 TC-035: lỗi audit hoàn tác sửa đơn và vận đơn nháp", async () => {
+  const lot = await carrierLot();
+  const path = "/orders/" + lot.order.id;
+  const { version } = await api.get(path, lot.co);
+  const before = await snapshot();
+  await rejectInsert("audit_logs", `NEW.action='ORDER_UPDATED' AND NEW.entity_id='${lot.order.id}'`, async () => {
+    await api.patch(path, lot.co, { expected_version: version, delivery_address: "Địa chỉ thử lỗi" }, 500);
+  });
+  assert.deepEqual(await snapshot(), before);
+});
+
+test("B14 TC-037: 409 giữ nguyên cả hai kho, phân bổ, nhiệm vụ và sổ", async () => {
+  const lot = await carrierLot({ initial: 100, quantity: 10 });
+  const target = await api.post("/warehouses", lot.co, {
+    warehouse_code: "b14-" + randomUUID().slice(0,8), name: "Kho đích", address: "Địa chỉ thử",
+  });
+  await api.request(`/warehouses/${target.id}/inventory/${lot.product.id}`, 200, {
+    method: "PUT", session: lot.co, body: { quantity: 4, reason: "Thử thiếu hàng" },
+  });
+  async function denied(code, expected) {
+    const before = await snapshot();
+    const balance = await lot.stock();
+    assert.deepEqual([balance.quantity, balance.reserved_quantity, (await lot.movement("DEDUCT")).length], expected);
+    const error = await api.post(`/orders/${lot.order.id}/reallocate`, lot.co, {
+      warehouse_id: target.id, allocation_id: lot.allocation.id, reason: "Đổi kho thử",
+    }, 409);
+    assert.equal(error.code, code);
+    assert.deepEqual(await snapshot(), before);
+  }
+  await denied("INSUFFICIENT_AVAILABLE_STOCK", [100,10,0]);
+  await api.rows("UPDATE inventories SET quantity=20 WHERE warehouse_id=$1", [target.id]);
+  await api.rows("UPDATE warehouses SET active=false WHERE id=$1", [target.id]);
+  await denied("WAREHOUSE_INACTIVE", [100,10,0]);
+  await api.rows("UPDATE warehouses SET active=true WHERE id=$1", [target.id]);
+  await api.post(lot.shipmentPath + "/handover", lot.co, lot.payload(lot.shipment.version), 200);
+  await denied("ORDER_ALREADY_HANDED_OVER", [90,0,1]);
 });

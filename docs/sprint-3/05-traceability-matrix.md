@@ -94,8 +94,8 @@ Mỗi liên kết dưới đây phản ánh đúng quan hệ giải quyết vấ
 | `NFR-01` | Bảo mật thông tin xác thực và bí mật | `TC-001`, `TC-002`, `TC-008` |
 | `NFR-02` | Bảo vệ phiên đăng nhập, chống dò tài khoản và chống giả mạo yêu cầu | `TC-001`, `TC-002`, `TC-003`, `TC-004`, `TC-010` |
 | `NFR-03` | Thực thi phân quyền và cô lập dữ liệu tại Backend | `TC-005`, `TC-006`, `TC-007`, `TC-055` |
-| `NFR-04` | Tính nguyên tử và toàn vẹn giao dịch (All-or-Nothing) | `TC-020`, `TC-027`, `TC-028`, `TC-033`, `TC-034`, `TC-036`, `TC-037`, `TC-038`, `TC-049`, `TC-050` |
-| `NFR-05` | Kiểm soát đồng thời và bảo toàn bất biến số lượng | `TC-009`, `TC-022`, `TC-034`, `TC-045`, `TC-050`, `TC-053`, `TC-055`, `TC-057` |
+| `NFR-04` | Tính nguyên tử và toàn vẹn giao dịch (All-or-Nothing) | `TC-020`, `TC-027`, `TC-028`, `TC-033`, `TC-034`, `TC-035`, `TC-036`, `TC-037`, `TC-038`, `TC-049`, `TC-050` |
+| `NFR-05` | Kiểm soát đồng thời và bảo toàn bất biến số lượng | `TC-009`, `TC-022`, `TC-034`, `TC-035`, `TC-045`, `TC-050`, `TC-053`, `TC-055`, `TC-057` |
 | `NFR-06` | Khả năng truy vết và tính bất biến của lịch sử | `TC-008`, `TC-010`, `TC-012`, `TC-017`, `TC-020`, `TC-024`, `TC-049`, `TC-059` |
 | `NFR-07` | Hiệu năng xử lý trong quy mô dự án | `TC-060` |
 | `NFR-08` | Giới hạn tài nguyên và kiểm soát đầu vào | `TC-025`, `TC-028`, `TC-060` |
@@ -144,7 +144,7 @@ Mỗi liên kết dưới đây phản ánh đúng quan hệ giải quyết vấ
 | `TC-032` | `AC-15.3` | `UC-15` | `FEAT-08` |
 | `TC-033` | `AC-14.2`, `AC-16.1`, `NFR-04` | `UC-14`, `UC-16` | `FEAT-07`, `FEAT-09` |
 | `TC-034` | `AC-14.2`, `AC-16.2`, `NFR-04`, `NFR-05` | `UC-14`, `UC-16` | `FEAT-07`, `FEAT-09` |
-| `TC-035` | `AC-14.3` | `UC-14` | `FEAT-07` |
+| `TC-035` | `AC-14.3`, `NFR-04`, `NFR-05` | `UC-14` | `FEAT-07` |
 | `TC-036` | `AC-16.3`, `NFR-04` | `UC-16` | `FEAT-09` |
 | `TC-037` | `AC-16.4`, `NFR-04` | `UC-16` | `FEAT-09` |
 | `TC-038` | `AC-14.4`, `AC-14.5`, `NFR-04` | `UC-14` | `FEAT-07` |

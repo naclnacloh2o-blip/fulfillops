@@ -12,9 +12,9 @@ not ok 1 - TC-008: bootstrap is idempotent, account operations are Admin-only an
   failureType: 'hookFailed'
   error: |-
     Use a fresh disposable test database without existing Admin accounts.
-    
+
     3 !== 0
-    
+
   code: 'ERR_ASSERTION'
   name: 'AssertionError'
   expected: 0
@@ -34,9 +34,9 @@ not ok 2 - TC-001/003: Admin can restore its session and log out only the curren
   failureType: 'hookFailed'
   error: |-
     Use a fresh disposable test database without existing Admin accounts.
-    
+
     3 !== 0
-    
+
   code: 'ERR_ASSERTION'
   name: 'AssertionError'
   expected: 0
@@ -56,9 +56,9 @@ not ok 3 - TC-006: warehouse staff can read products but price is omitted from l
   failureType: 'hookFailed'
   error: |-
     Use a fresh disposable test database without existing Admin accounts.
-    
+
     3 !== 0
-    
+
   code: 'ERR_ASSERTION'
   name: 'AssertionError'
   expected: 0
@@ -78,9 +78,9 @@ not ok 4 - TC-010: password reset, role change and disable each revoke every pri
   failureType: 'hookFailed'
   error: |-
     Use a fresh disposable test database without existing Admin accounts.
-    
+
     3 !== 0
-    
+
   code: 'ERR_ASSERTION'
   name: 'AssertionError'
   expected: 0
@@ -100,9 +100,9 @@ not ok 5 - TC-011: staff with open work can be disabled and must hand off before
   failureType: 'hookFailed'
   error: |-
     Use a fresh disposable test database without existing Admin accounts.
-    
+
     3 !== 0
-    
+
   code: 'ERR_ASSERTION'
   name: 'AssertionError'
   expected: 0
@@ -122,9 +122,9 @@ not ok 6 - TC-009: the last active Admin is protected even during simultaneous c
   failureType: 'hookFailed'
   error: |-
     Use a fresh disposable test database without existing Admin accounts.
-    
+
     3 !== 0
-    
+
   code: 'ERR_ASSERTION'
   name: 'AssertionError'
   expected: 0

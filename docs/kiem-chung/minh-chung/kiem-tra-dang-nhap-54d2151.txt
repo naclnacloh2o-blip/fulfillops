@@ -1,0 +1,35 @@
+KIỂM TRA LẠI PR #18 TRÊN BẢN CODE SẠCH
+
+SHA mã thử: 54d21510a45804109d53afae3865a8ed77e9db80
+Hệ điều hành: macOS
+Node.js: v24.22.2
+npm: 11.12.1
+PostgreSQL: 16.14
+Múi giờ: Asia/Ho_Chi_Minh
+
+Chuẩn bị và kiểm tra tĩnh:
+  npm ci --offline
+  npm run setup
+  npm run check
+  npm run lint
+  npm run build
+Kết quả: tất cả hoàn tất thành công.
+
+Chạy test bằng một PostgreSQL cục bộ dùng một lần:
+  bash "$R/qa/docs/kiem-chung/phan-b/tai-hien/run.sh" suite (R là thư mục chứa các worktree)
+
+Các bài trực tiếp chứa assertion đăng nhập cần đối chiếu:
+  ✔ TC-002 TC-005: auth rejects unauthenticated, invalid request, wrong origin and credentials
+  ✔ TC-001 TC-003 TC-005: login, me, CSRF-protected logout and revocation
+  ✔ B14 TC-004: Origin trước cấp phiên và hai header sau cấp phiên
+  ✔ TC-002, TC-004: từ chối đăng nhập đồng nhất và chặn ghi với phiên không hợp lệ
+
+Kết quả Node test runner:
+  Admin users HTTP:       tests 6,  pass 6,  fail 0, skipped 0
+  Backend unit:           tests 80, pass 80, fail 0, skipped 0
+  Frontend API client:    tests 4,  pass 4,  fail 0, skipped 0
+  Frontend UI:            tests 59, pass 59, fail 0, skipped 0
+  Sprint 3 integration:   tests 53, pass 53, fail 0, skipped 0
+  Tổng:                   202 đạt, 0 lỗi, 0 bỏ qua
+
+Mỗi dòng “Đạt” trong DOI-CHIEU-DANG-NHAP.md dựa trên assertion ở mã nguồn được dẫn dòng và việc toàn bộ bài chứa assertion đó đã đạt. Log này không lưu cookie, CSRF, mật khẩu hoặc chuỗi kết nối.

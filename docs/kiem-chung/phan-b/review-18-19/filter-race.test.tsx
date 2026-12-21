@@ -65,6 +65,8 @@ test('B5 giữ đúng bộ lọc khi lệnh sửa liên hệ hoàn thành muộn
   fireEvent.click(await screen.findByRole('button',{name:'Chi tiết'}));
   fireEvent.click(await screen.findByRole('button',{name:'✎ Sửa địa chỉ / điện thoại'}));
   fireEvent.change(screen.getByLabelText(/Địa chỉ giao hàng/),{target:{value:'Địa chỉ mới'}});
+  const reason=screen.queryByLabelText(/Lý do sửa đơn/);
+  if(reason) fireEvent.change(reason,{target:{value:'Khách đổi điểm nhận'}});
   fireEvent.click(screen.getByRole('button',{name:/Lưu cập nhật đơn/}));
   await waitFor(()=>assert.equal(saving,true));
   const select=screen.getByLabelText("Kết quả thực hiện") as HTMLSelectElement;

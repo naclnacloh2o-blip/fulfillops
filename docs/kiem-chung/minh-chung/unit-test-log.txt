@@ -1,0 +1,494 @@
+
+> @fulfillops/backend@0.1.0 test:unit
+> node --test test/auth-security.test.cjs test/admin-users.test.cjs test/catalog.test.cjs test/inventory.test.cjs test/orders.test.cjs test/control-ranking.test.cjs test/carrier-shipment.test.cjs test/reserve-order-allocation.test.cjs test/reconciliation.test.cjs test/sprint3-warehouse-carrier.test.cjs test/admin-carriers.test.cjs
+
+TAP version 13
+# Subtest: UC-04 validation giữ mã bất biến và không nhận hạn mức lô
+ok 1 - UC-04 validation giữ mã bất biến và không nhận hạn mức lô
+  ---
+  duration_ms: 1.098208
+  type: 'test'
+  ...
+# Subtest: UC-04 tạo đối tác không cấu hình slot và ghi audit
+ok 2 - UC-04 tạo đối tác không cấu hình slot và ghi audit
+  ---
+  duration_ms: 0.347875
+  type: 'test'
+  ...
+# Subtest: TC-008: three current roles can be provisioned while DRIVER remains legacy-only
+ok 3 - TC-008: three current roles can be provisioned while DRIVER remains legacy-only
+  ---
+  duration_ms: 1.130084
+  type: 'test'
+  ...
+# Subtest: TC-008: account filters normalize deterministic paging and role values
+ok 4 - TC-008: account filters normalize deterministic paging and role values
+  ---
+  duration_ms: 0.183583
+  type: 'test'
+  ...
+# Subtest: TC-009/010/011: updates require a version and an actual supported change
+ok 5 - TC-009/010/011: updates require a version and an actual supported change
+  ---
+  duration_ms: 0.139833
+  type: 'test'
+  ...
+# Subtest: TC-011: login creates no session if credentials change after verification
+ok 6 - TC-011: login creates no session if credentials change after verification
+  ---
+  duration_ms: 197.595708
+  type: 'test'
+  ...
+# Subtest: TC-038: production cookies use secure host scope and protect only the session cookie from JavaScript
+ok 7 - TC-038: production cookies use secure host scope and protect only the session cookie from JavaScript
+  ---
+  duration_ms: 1.164542
+  type: 'test'
+  ...
+# Subtest: password hash round-trip and wrong password
+ok 8 - password hash round-trip and wrong password
+  ---
+  duration_ms: 540.933458
+  type: 'test'
+  ...
+# Subtest: TC-006: me recovers a missing or obsolete CSRF cookie bound to the session
+ok 9 - TC-006: me recovers a missing or obsolete CSRF cookie bound to the session
+  ---
+  duration_ms: 0.604
+  type: 'test'
+  ...
+# Subtest: session token is represented by a stable SHA-256 hash
+ok 10 - session token is represented by a stable SHA-256 hash
+  ---
+  duration_ms: 0.268292
+  type: 'test'
+  ...
+# Subtest: CSRF token is bound to the current session and secret
+ok 11 - CSRF token is bound to the current session and secret
+  ---
+  duration_ms: 0.180041
+  type: 'test'
+  ...
+# Subtest: cookie parser preserves opaque values and first occurrence
+ok 12 - cookie parser preserves opaque values and first occurrence
+  ---
+  duration_ms: 0.05475
+  type: 'test'
+  ...
+# Subtest: role guard permits declared role and rejects a different role
+ok 13 - role guard permits declared role and rejects a different role
+  ---
+  duration_ms: 0.431667
+  type: 'test'
+  ...
+# Subtest: role guard fails closed when an endpoint has no roles configured
+ok 14 - role guard fails closed when an endpoint has no roles configured
+  ---
+  duration_ms: 0.081125
+  type: 'test'
+  ...
+# Subtest: default auth guard rejects a request without a session cookie
+ok 15 - default auth guard rejects a request without a session cookie
+  ---
+  duration_ms: 0.384291
+  type: 'test'
+  ...
+# Subtest: write guard enforces origin and session-bound CSRF while safe GET skips it
+ok 16 - write guard enforces origin and session-bound CSRF while safe GET skips it
+  ---
+  duration_ms: 0.681416
+  type: 'test'
+  ...
+# Subtest: expired database session is rejected even when its token hash exists
+ok 17 - expired database session is rejected even when its token hash exists
+  ---
+  duration_ms: 0.204709
+  type: 'test'
+  ...
+# Subtest: vietnamBusinessDate converts UTC instant around Vietnam midnight
+ok 18 - vietnamBusinessDate converts UTC instant around Vietnam midnight
+  ---
+  duration_ms: 0.619125
+  type: 'test'
+  ...
+# Subtest: shipment create and update enforce UUID, timezone offset, and mandatory reason
+ok 19 - shipment create and update enforce UUID, timezone offset, and mandatory reason
+  ---
+  duration_ms: 0.886
+  type: 'test'
+  ...
+# Subtest: idempotency key, cancel, and handover rejection validations are strict
+ok 20 - idempotency key, cancel, and handover rejection validations are strict
+  ---
+  duration_ms: 0.246041
+  type: 'test'
+  ...
+# Subtest: handover rejects duplicate lines and asserts exact full-lot match
+ok 21 - handover rejects duplicate lines and asserts exact full-lot match
+  ---
+  duration_ms: 0.357917
+  type: 'test'
+  ...
+# Subtest: product validation chuẩn hóa code, giữ giá 0 và từ chối PATCH rỗng
+ok 22 - product validation chuẩn hóa code, giữ giá 0 và từ chối PATCH rỗng
+  ---
+  duration_ms: 0.91275
+  type: 'test'
+  ...
+# Subtest: product validation xử lý an toàn chuỗi giá rất dài có số 0 đầu
+ok 23 - product validation xử lý an toàn chuỗi giá rất dài có số 0 đầu
+  ---
+  duration_ms: 0.342042
+  type: 'test'
+  ...
+# Subtest: catalog query kiểm tra pagination, active và query lạ
+ok 24 - catalog query kiểm tra pagination, active và query lạ
+  ---
+  duration_ms: 0.528583
+  type: 'test'
+  ...
+# Subtest: product projection trả snake_case và serialize bigint 0
+ok 25 - product projection trả snake_case và serialize bigint 0
+  ---
+  duration_ms: 0.211542
+  type: 'test'
+  ...
+# Subtest: product list áp dụng filter, pagination và envelope contract
+ok 26 - product list áp dụng filter, pagination và envelope contract
+  ---
+  duration_ms: 0.263459
+  type: 'test'
+  ...
+# Subtest: warehouse validation chuẩn hóa dữ liệu và từ chối field thừa
+ok 27 - warehouse validation chuẩn hóa dữ liệu và từ chối field thừa
+  ---
+  duration_ms: 0.185208
+  type: 'test'
+  ...
+# Subtest: endpoint ghi catalog từ chối content type không phải JSON trước khi gọi service
+ok 28 - endpoint ghi catalog từ chối content type không phải JSON trước khi gọi service
+  ---
+  duration_ms: 0.195458
+  type: 'test'
+  ...
+# Subtest: UC-06: staff chỉ nhận kho được phân công
+ok 29 - UC-06: staff chỉ nhận kho được phân công
+  ---
+  duration_ms: 0.254709
+  type: 'test'
+  ...
+# Subtest: UC-07: đổi đơn vị khi còn tồn yêu cầu xác nhận cảnh báo
+ok 30 - UC-07: đổi đơn vị khi còn tồn yêu cầu xác nhận cảnh báo
+  ---
+  duration_ms: 0.621208
+  type: 'test'
+  ...
+# Subtest: UC-07: ngừng kho khóa và đọc lại trạng thái trước khi kiểm tra tồn/nghiệp vụ
+ok 31 - UC-07: ngừng kho khóa và đọc lại trạng thái trước khi kiểm tra tồn/nghiệp vụ
+  ---
+  duration_ms: 0.593542
+  type: 'test'
+  ...
+# Subtest: TC-087: workload and stable canonical tie-break never bypass per-SKU capacity
+ok 32 - TC-087: workload and stable canonical tie-break never bypass per-SKU capacity
+  ---
+  duration_ms: 12.755541
+  type: 'test'
+  ...
+# Subtest: TC-087: a valid split across warehouses is considered, an unchanged plan and a shortage are excluded
+ok 33 - TC-087: a valid split across warehouses is considered, an unchanged plan and a shortage are excluded
+  ---
+  duration_ms: 0.240584
+  type: 'test'
+  ...
+# Subtest: TC-058 TC-083: ISO parsing preserves timezone offset and rejects invalid dates
+ok 34 - TC-058 TC-083: ISO parsing preserves timezone offset and rejects invalid dates
+  ---
+  duration_ms: 10.034417
+  type: 'test'
+  ...
+# Subtest: validation chuẩn hóa product_code và chỉ nhận quantity nguyên không âm
+ok 35 - validation chuẩn hóa product_code và chỉ nhận quantity nguyên không âm
+  ---
+  duration_ms: 1.164583
+  type: 'test'
+  ...
+# Subtest: TC-012: lọc sản phẩm phân biệt thiếu bản ghi UNKNOWN với bản ghi quantity bằng 0
+ok 36 - TC-012: lọc sản phẩm phân biệt thiếu bản ghi UNKNOWN với bản ghi quantity bằng 0
+  ---
+  duration_ms: 0.529875
+  type: 'test'
+  ...
+# Subtest: UC-08: nhân viên kho bị chặn khi đọc tồn kho khác
+ok 37 - UC-08: nhân viên kho bị chặn khi đọc tồn kho khác
+  ---
+  duration_ms: 0.1525
+  type: 'test'
+  ...
+# Subtest: ghi tồn dùng upsert, giữ quantity 0 và cho phép kiểm kê tham chiếu inactive
+ok 38 - ghi tồn dùng upsert, giữ quantity 0 và cho phép kiểm kê tham chiếu inactive
+  ---
+  duration_ms: 0.437
+  type: 'test'
+  ...
+# Subtest: TC-013 & TC-014: ghi tồn lưu sổ cái InventoryMovement và chặn Lost Update bằng expected_version
+ok 39 - TC-013 & TC-014: ghi tồn lưu sổ cái InventoryMovement và chặn Lost Update bằng expected_version
+  ---
+  duration_ms: 0.344625
+  type: 'test'
+  ...
+# Subtest: multipart giữ chuỗi giống boundary bên trong CSV và từ chối phần kết bị thiếu
+ok 40 - multipart giữ chuỗi giống boundary bên trong CSV và từ chối phần kết bị thiếu
+  ---
+  duration_ms: 1.087583
+  type: 'test'
+  ...
+# Subtest: validator chuẩn hóa order_code và từ chối sản phẩm lặp trong cùng đơn
+ok 41 - validator chuẩn hóa order_code và từ chối sản phẩm lặp trong cùng đơn
+  ---
+  duration_ms: 0.544834
+  type: 'test'
+  ...
+# Subtest: TC-021: cập nhật đơn hàng giữ nguyên PK order_items.id, giữ snapshot dòng cũ và lấy snapshot mới cho dòng mới
+ok 42 - TC-021: cập nhật đơn hàng giữ nguyên PK order_items.id, giữ snapshot dòng cũ và lấy snapshot mới cho dòng mới
+  ---
+  duration_ms: 1.417958
+  type: 'test'
+  ...
+# Subtest: từ chối tạo đơn mới với sản phẩm ngừng hoạt động và từ chối tăng số lượng dòng ngừng hoạt động
+ok 43 - từ chối tạo đơn mới với sản phẩm ngừng hoạt động và từ chối tăng số lượng dòng ngừng hoạt động
+  ---
+  duration_ms: 0.497667
+  type: 'test'
+  ...
+# Subtest: projection ẩn hoàn toàn người nhận, địa chỉ và giá đối với nhân viên kho và tài xế
+ok 44 - projection ẩn hoàn toàn người nhận, địa chỉ và giá đối với nhân viên kho và tài xế
+  ---
+  duration_ms: 0.156959
+  type: 'test'
+  ...
+# Subtest: TC-035: tổng tiền list luôn là chuỗi thập phân, không dùng ký hiệu mũ
+ok 45 - TC-035: tổng tiền list luôn là chuỗi thập phân, không dùng ký hiệu mũ
+  ---
+  duration_ms: 0.11175
+  type: 'test'
+  ...
+# Subtest: CSV parser hỗ trợ UTF-8 BOM, đổi thứ tự cột, xuống dòng trong dấu nháy và giữ đúng dòng vật lý
+ok 46 - CSV parser hỗ trợ UTF-8 BOM, đổi thứ tự cột, xuống dòng trong dấu nháy và giữ đúng dòng vật lý
+  ---
+  duration_ms: 0.558375
+  type: 'test'
+  ...
+# Subtest: UC-12 CSV hỗ trợ cột số điện thoại và giữ tương thích mẫu Sprint 2
+ok 47 - UC-12 CSV hỗ trợ cột số điện thoại và giữ tương thích mẫu Sprint 2
+  ---
+  duration_ms: 0.499
+  type: 'test'
+  ...
+# Subtest: nhập đơn CSV kiểm tra nguyên tử (không ghi đơn nào nếu có lỗi) và trả tối đa 100 lỗi đầu tiên
+ok 48 - nhập đơn CSV kiểm tra nguyên tử (không ghi đơn nào nếu có lỗi) và trả tối đa 100 lỗi đầu tiên
+  ---
+  duration_ms: 0.605417
+  type: 'test'
+  ...
+# Subtest: kiểm tra khả năng đáp ứng ưu tiên SHORTAGE trước UNKNOWN, hỗ trợ cả đơn CANCELLED và không giữ hàng
+ok 49 - kiểm tra khả năng đáp ứng ưu tiên SHORTAGE trước UNKNOWN, hỗ trợ cả đơn CANCELLED và không giữ hàng
+  ---
+  duration_ms: 0.510792
+  type: 'test'
+  ...
+# Subtest: PATCH khóa và đọc lại đơn trong transaction, không ghi nếu đơn đã bị hủy
+ok 50 - PATCH khóa và đọc lại đơn trong transaction, không ghi nếu đơn đã bị hủy
+  ---
+  duration_ms: 0.223292
+  type: 'test'
+  ...
+# Subtest: confirm và cancel khóa bản ghi trước khi đọc trạng thái
+ok 51 - confirm và cancel khóa bản ghi trước khi đọc trạng thái
+  ---
+  duration_ms: 0.507291
+  type: 'test'
+  ...
+# Subtest: tạo đơn khóa Product và từ chối nếu Product đã inactive trước lúc ghi
+ok 52 - tạo đơn khóa Product và từ chối nếu Product đã inactive trước lúc ghi
+  ---
+  duration_ms: 0.167709
+  type: 'test'
+  ...
+# Subtest: CSV tái kiểm tra Product sau khóa và rollback toàn bộ nếu Product vừa inactive
+ok 53 - CSV tái kiểm tra Product sau khóa và rollback toàn bộ nếu Product vừa inactive
+  ---
+  duration_ms: 0.471583
+  type: 'test'
+  ...
+# Subtest: CSV 5.000 dòng chỉ khóa và đọc catalog một lần trong transaction
+ok 54 - CSV 5.000 dòng chỉ khóa và đọc catalog một lần trong transaction
+  ---
+  duration_ms: 42.825458
+  type: 'test'
+  ...
+# Subtest: TC-020: suggestCode lấy số thứ tự lớn nhất theo số học, không kẹt khi vượt 999 -> 1000
+ok 55 - TC-020: suggestCode lấy số thứ tự lớn nhất theo số học, không kẹt khi vượt 999 -> 1000
+  ---
+  duration_ms: 0.1955
+  type: 'test'
+  ...
+# Subtest: TC-024: cancelOrder lưu cancelledById, cancelReason và ghi AuditLog
+ok 56 - TC-024: cancelOrder lưu cancelledById, cancelReason và ghi AuditLog
+  ---
+  duration_ms: 0.376041
+  type: 'test'
+  ...
+# Subtest: TC-035: batch filter, order version và audit history có contract truy vết
+ok 57 - TC-035: batch filter, order version và audit history có contract truy vết
+  ---
+  duration_ms: 0.765042
+  type: 'test'
+  ...
+# Subtest: TC-035: PATCH từ chối expected_version cũ và audit ghi đủ trường thay đổi
+ok 58 - TC-035: PATCH từ chối expected_version cũ và audit ghi đủ trường thay đổi
+  ---
+  duration_ms: 0.196375
+  type: 'test'
+  ...
+# Subtest: TC-028: CSV giới hạn 100 lỗi validation và 100 lỗi mã đơn trùng
+ok 59 - TC-028: CSV giới hạn 100 lỗi validation và 100 lỗi mã đơn trùng
+  ---
+  duration_ms: 0.929917
+  type: 'test'
+  ...
+# Subtest: TC-028: CSV sai độ rộng trả dòng vật lý gây lỗi
+ok 60 - TC-028: CSV sai độ rộng trả dòng vật lý gây lỗi
+  ---
+  duration_ms: 0.09225
+  type: 'test'
+  ...
+# Subtest: TC-028: CSV invalid quote reports the physical start of the failing record
+ok 61 - TC-028: CSV invalid quote reports the physical start of the failing record
+  ---
+  duration_ms: 0.121583
+  type: 'test'
+  ...
+# Subtest: TC-028: after a CSV write conflict, the duplicate's actual row is reported
+ok 62 - TC-028: after a CSV write conflict, the duplicate's actual row is reported
+  ---
+  duration_ms: 0.182167
+  type: 'test'
+  ...
+# Subtest: TC-031/UC-16: confirmOrder từ chối đơn khác DRAFT hoặc đơn không có mặt hàng
+ok 63 - TC-031/UC-16: confirmOrder từ chối đơn khác DRAFT hoặc đơn không có mặt hàng
+  ---
+  duration_ms: 0.20025
+  type: 'test'
+  ...
+# Subtest: TC-034/UC-16: reallocateOrder yêu cầu lý do hợp lệ trước khi mở giao dịch đổi kho
+ok 64 - TC-034/UC-16: reallocateOrder yêu cầu lý do hợp lệ trước khi mở giao dịch đổi kho
+  ---
+  duration_ms: 0.138291
+  type: 'test'
+  ...
+# Subtest: TC-052 accepts a multi-line partial result when every lot line has quantity one
+ok 65 - TC-052 accepts a multi-line partial result when every lot line has quantity one
+  ---
+  duration_ms: 9.898875
+  type: 'test'
+  ...
+# Subtest: TC-054 requires a reason for damaged returns and keeps good/damaged quantities separate
+ok 66 - TC-054 requires a reason for damaged returns and keeps good/damaged quantities separate
+  ---
+  duration_ms: 0.450208
+  type: 'test'
+  ...
+# Subtest: TC-056 computes missing and supplemental ceiling once per in-flight lot
+ok 67 - TC-056 computes missing and supplemental ceiling once per in-flight lot
+  ---
+  duration_ms: 0.553375
+  type: 'test'
+  ...
+# Subtest: TC-054 reports every physical return including damaged goods and its reason
+ok 68 - TC-054 reports every physical return including damaged goods and its reason
+  ---
+  duration_ms: 0.460833
+  type: 'test'
+  ...
+# Subtest: TC-057 rejects duplicate supplemental product lines at the request boundary
+ok 69 - TC-057 rejects duplicate supplemental product lines at the request boundary
+  ---
+  duration_ms: 0.203542
+  type: 'test'
+  ...
+# Subtest: TC-057/UC-24 rejects empty supplemental lines, zero quantity, or blank reason
+ok 70 - TC-057/UC-24 rejects empty supplemental lines, zero quantity, or blank reason
+  ---
+  duration_ms: 0.106292
+  type: 'test'
+  ...
+# Subtest: TC-058/UC-25 rejects close-short payload with blank reason, duplicate loss, or missing evidence
+ok 71 - TC-058/UC-25 rejects close-short payload with blank reason, duplicate loss, or missing evidence
+  ---
+  duration_ms: 0.468958
+  type: 'test'
+  ...
+# Subtest: TC-059/UC-25 projects closed-short outcome with zero supplemental ceiling and recorded loss
+ok 72 - TC-059/UC-25 projects closed-short outcome with zero supplemental ceiling and recorded loss
+  ---
+  duration_ms: 0.144334
+  type: 'test'
+  ...
+# Subtest: UC-16: rejects empty reservation items or non-positive quantities
+ok 73 - UC-16: rejects empty reservation items or non-positive quantities
+  ---
+  duration_ms: 0.980625
+  type: 'test'
+  ...
+# Subtest: UC-16: rejects missing or inactive warehouse and inactive product
+ok 74 - UC-16: rejects missing or inactive warehouse and inactive product
+  ---
+  duration_ms: 0.276833
+  type: 'test'
+  ...
+# Subtest: TC-031/UC-16: reserves single-warehouse lot atomically and writes movement and audit
+ok 75 - TC-031/UC-16: reserves single-warehouse lot atomically and writes movement and audit
+  ---
+  duration_ms: 0.451625
+  type: 'test'
+  ...
+# Subtest: TC-032/UC-16: accumulates repeated product lines against available stock
+ok 76 - TC-032/UC-16: accumulates repeated product lines against available stock
+  ---
+  duration_ms: 0.242083
+  type: 'test'
+  ...
+# Subtest: UC-19 rejects the retired issue action
+ok 77 - UC-19 rejects the retired issue action
+  ---
+  duration_ms: 0.710833
+  type: 'test'
+  ...
+# Subtest: UC-19 keeps READY and discrepancy actions in the warehouse contract
+ok 78 - UC-19 keeps READY and discrepancy actions in the warehouse contract
+  ---
+  duration_ms: 0.367667
+  type: 'test'
+  ...
+# Subtest: UC-18 transfer requires a replacement assignee and a reason
+ok 79 - UC-18 transfer requires a replacement assignee and a reason
+  ---
+  duration_ms: 0.200042
+  type: 'test'
+  ...
+# Subtest: UC-21 requires an exact per-line handover
+ok 80 - UC-21 requires an exact per-line handover
+  ---
+  duration_ms: 0.114334
+  type: 'test'
+  ...
+1..80
+# tests 80
+# suites 0
+# pass 80
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 922.821417

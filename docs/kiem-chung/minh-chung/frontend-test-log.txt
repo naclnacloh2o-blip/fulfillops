@@ -1,0 +1,386 @@
+
+> @fulfillops/frontend@0.1.0 test
+> node --test test/api.test.mjs && node --import tsx --test test/orders-api.test.ts test/auth-ui.test.tsx test/catalog-inventory-ui.test.tsx test/order-workflow-ui.test.tsx test/fulfillment-ui.test.tsx test/transport-ui.test.tsx test/carrier-handover-ui.test.tsx test/control-ui.test.tsx test/notifications-ui.test.tsx test/reconciliation-ui.test.tsx
+
+TAP version 13
+# (node:80078) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: login sends JSON without requiring an existing CSRF token
+ok 1 - login sends JSON without requiring an existing CSRF token
+  ---
+  duration_ms: 11.152167
+  type: 'test'
+  ...
+# Subtest: logout sends CSRF cookie in header and accepts 204
+ok 2 - logout sends CSRF cookie in header and accepts 204
+  ---
+  duration_ms: 0.138458
+  type: 'test'
+  ...
+# Subtest: unauthorized protected request reports session expiry
+ok 3 - unauthorized protected request reports session expiry
+  ---
+  duration_ms: 0.449916
+  type: 'test'
+  ...
+# Subtest: connection failures have a user-readable error
+ok 4 - connection failures have a user-readable error
+  ---
+  duration_ms: 0.222333
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 80.273917
+TAP version 13
+# Subtest: giao diện login → workspace đúng role → logout với CSRF
+ok 1 - giao diện login → workspace đúng role → logout với CSRF
+  ---
+  duration_ms: 319.3165
+  type: 'test'
+  ...
+# Subtest: TC-038: workspace reports the API and database states independently
+ok 2 - TC-038: workspace reports the API and database states independently
+  ---
+  duration_ms: 39.4645
+  type: 'test'
+  ...
+# Subtest: khôi phục phiên qua me khi tải lại và hiển thị lỗi kết nối
+ok 3 - khôi phục phiên qua me khi tải lại và hiển thị lỗi kết nối
+  ---
+  duration_ms: 21.360792
+  type: 'test'
+  ...
+# Subtest: Admin xem cảnh báo nhiệm vụ và cập nhật tài khoản theo version
+ok 4 - Admin xem cảnh báo nhiệm vụ và cập nhật tài khoản theo version
+  ---
+  duration_ms: 71.480625
+  type: 'test'
+  ...
+# Subtest: React DOM kết nối Vite → NestJS → PostgreSQL với ba role
+ok 5 - React DOM kết nối Vite → NestJS → PostgreSQL với ba role # SKIP
+  ---
+  duration_ms: 0.230083
+  type: 'test'
+  ...
+# Subtest: TV8 coordinator creates DRAFT shipment, records carrier refusal, and confirms full-lot handover
+ok 6 - TV8 coordinator creates DRAFT shipment, records carrier refusal, and confirms full-lot handover
+  ---
+  duration_ms: 353.513375
+  type: 'test'
+  ...
+# Subtest: coordinator identifies similar lots and searches or pages beyond the first 100
+ok 7 - coordinator identifies similar lots and searches or pages beyond the first 100
+  ---
+  duration_ms: 44.437958
+  type: 'test'
+  ...
+# Subtest: TC-006: nhân viên kho tra cứu danh mục không có cột giá
+ok 8 - TC-006: nhân viên kho tra cứu danh mục không có cột giá
+  ---
+  duration_ms: 182.446209
+  type: 'test'
+  ...
+# Subtest: TC-036 catalog: điều phối viên tìm kiếm, tạo và vô hiệu hóa sản phẩm
+ok 9 - TC-036 catalog: điều phối viên tìm kiếm, tạo và vô hiệu hóa sản phẩm
+  ---
+  duration_ms: 127.283917
+  type: 'test'
+  ...
+# Subtest: TC-036 inventory: phân biệt 0/unknown và gửi optimistic version
+ok 10 - TC-036 inventory: phân biệt 0/unknown và gửi optimistic version
+  ---
+  duration_ms: 136.349375
+  type: 'test'
+  ...
+# Subtest: TC-024 inventory: đổi sản phẩm bỏ lựa chọn chưa áp dụng, giữ đúng bộ lọc đã gửi
+ok 11 - TC-024 inventory: đổi sản phẩm bỏ lựa chọn chưa áp dụng, giữ đúng bộ lọc đã gửi
+  ---
+  duration_ms: 131.634625
+  type: 'test'
+  ...
+# Subtest: TC-024 inventory: hiển thị đầu ngày Việt Nam dù máy đang dùng UTC
+ok 12 - TC-024 inventory: hiển thị đầu ngày Việt Nam dù máy đang dùng UTC
+  ---
+  duration_ms: 47.433292
+  type: 'test'
+  ...
+# Subtest: TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọc khi phân trang
+ok 13 - TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọc khi phân trang
+  ---
+  duration_ms: 88.760083
+  type: 'test'
+  ...
+# Subtest: TC-024 inventory: hiển thị riêng tồn giữ và nghiệp vụ nguồn
+ok 14 - TC-024 inventory: hiển thị riêng tồn giữ và nghiệp vụ nguồn
+  ---
+  duration_ms: 37.499792
+  type: 'test'
+  ...
+# Subtest: TC-024 inventory: xóa kết quả cũ khi lọc lỗi và nạp lại khi thử lại
+ok 15 - TC-024 inventory: xóa kết quả cũ khi lọc lỗi và nạp lại khi thử lại
+  ---
+  duration_ms: 74.559083
+  type: 'test'
+  ...
+# Subtest: TC-084 TC-086 coordinator xử lý alert, sinh và phê duyệt đề xuất có xếp hạng
+ok 16 - TC-084 TC-086 coordinator xử lý alert, sinh và phê duyệt đề xuất có xếp hạng
+  ---
+  duration_ms: 412.842542
+  type: 'test'
+  ...
+# Subtest: TC-089 điều phối lại chuyến sang chuyến nhận không gửi lịch thay thế
+ok 17 - TC-089 điều phối lại chuyến sang chuyến nhận không gửi lịch thay thế
+  ---
+  duration_ms: 49.142334
+  type: 'test'
+  ...
+# Subtest: TC-097 dashboard dùng UTC và drill-down đúng source IDs
+ok 18 - TC-097 dashboard dùng UTC và drill-down đúng source IDs
+  ---
+  duration_ms: 33.249875
+  type: 'test'
+  ...
+# Subtest: TC-094 warehouse staff xác nhận hàng trả với idempotency key
+ok 19 - TC-094 warehouse staff xác nhận hàng trả với idempotency key
+  ---
+  duration_ms: 20.147166
+  type: 'test'
+  ...
+# Subtest: TC-033 điều phối viên chọn một kho đủ hàng cho đơn lịch sử
+ok 20 - TC-033 điều phối viên chọn một kho đủ hàng cho đơn lịch sử
+  ---
+  duration_ms: 248.197333
+  type: 'test'
+  ...
+# Subtest: TC-032 tổng tồn đủ qua hai kho vẫn khóa giữ hàng khi từng kho thiếu
+ok 21 - TC-032 tổng tồn đủ qua hai kho vẫn khóa giữ hàng khi từng kho thiếu
+  ---
+  duration_ms: 30.822791
+  type: 'test'
+  ...
+# Subtest: TC-044 nhân viên kho soạn hàng đến READY
+ok 22 - TC-044 nhân viên kho soạn hàng đến READY
+  ---
+  duration_ms: 54.507916
+  type: 'test'
+  ...
+# Subtest: TC-042 chuyển giao nhiệm vụ IN_PROGRESS với lý do riêng
+ok 23 - TC-042 chuyển giao nhiệm vụ IN_PROGRESS với lý do riêng
+  ---
+  duration_ms: 50.713958
+  type: 'test'
+  ...
+# Subtest: TC-042 chuyển giao nhiệm vụ BLOCKED với lý do riêng
+ok 24 - TC-042 chuyển giao nhiệm vụ BLOCKED với lý do riêng
+  ---
+  duration_ms: 71.528417
+  type: 'test'
+  ...
+# Subtest: TC-046 warehouse staff không thể thao tác task được giao cho người khác
+ok 25 - TC-046 warehouse staff không thể thao tác task được giao cho người khác
+  ---
+  duration_ms: 7.728875
+  type: 'test'
+  ...
+# Subtest: TC-046 warehouse staff báo sai lệch kèm lý do
+ok 26 - TC-046 warehouse staff báo sai lệch kèm lý do
+  ---
+  duration_ms: 11.832583
+  type: 'test'
+  ...
+# Subtest: coordinator có thể bỏ gán kho cho nhân viên
+ok 27 - coordinator có thể bỏ gán kho cho nhân viên
+  ---
+  duration_ms: 25.381167
+  type: 'test'
+  ...
+# Subtest: notification center reuses the alert feed and filters by alert status
+ok 28 - notification center reuses the alert feed and filters by alert status
+  ---
+  duration_ms: 153.049959
+  type: 'test'
+  ...
+# Subtest: late OPEN response cannot replace RESOLVED items or total
+ok 29 - late OPEN response cannot replace RESOLVED items or total
+  ---
+  duration_ms: 10.506
+  type: 'test'
+  ...
+# Subtest: obsolete failure cannot end current loading or display an error
+ok 30 - obsolete failure cannot end current loading or display an error
+  ---
+  duration_ms: 13.783791
+  type: 'test'
+  ...
+# Subtest: current failure is shown but a later obsolete failure is ignored
+ok 31 - current failure is shown but a later obsolete failure is ignored
+  ---
+  duration_ms: 101.693875
+  type: 'test'
+  ...
+# Subtest: overlapping automatic refreshes keep the newest response
+ok 32 - overlapping automatic refreshes keep the newest response
+  ---
+  duration_ms: 21.67575
+  type: 'test'
+  ...
+# Subtest: old page refresh cannot reset the current page
+ok 33 - old page refresh cannot reset the current page
+  ---
+  duration_ms: 30.223375
+  type: 'test'
+  ...
+# Subtest: failed filter change hides the previous alert list and total
+ok 34 - failed filter change hides the previous alert list and total
+  ---
+  duration_ms: 37.981333
+  type: 'test'
+  ...
+# Subtest: a valid response can finish loading when each refresh takes over 30 seconds
+ok 35 - a valid response can finish loading when each refresh takes over 30 seconds
+  ---
+  duration_ms: 67.773458
+  type: 'test'
+  ...
+# Subtest: TC-037 CSV: hiển thị import_batch_id và mở đúng danh sách đơn
+ok 36 - TC-037 CSV: hiển thị import_batch_id và mở đúng danh sách đơn
+  ---
+  duration_ms: 218.843625
+  type: 'test'
+  ...
+# Subtest: QD-01 điều phối viên chỉ sửa trường liên hệ đã đổi trước bàn giao
+ok 37 - QD-01 điều phối viên chỉ sửa trường liên hệ đã đổi trước bàn giao
+  ---
+  duration_ms: 157.135625
+  type: 'test'
+  ...
+# Subtest: QD-01 ẩn thao tác sửa liên hệ sau khi đã bàn giao
+ok 38 - QD-01 ẩn thao tác sửa liên hệ sau khi đã bàn giao
+  ---
+  duration_ms: 55.705833
+  type: 'test'
+  ...
+# Subtest: Mã đơn: gợi ý đến muộn không ghi đè mã người dùng đã nhập
+ok 39 - Mã đơn: gợi ý đến muộn không ghi đè mã người dùng đã nhập
+  ---
+  duration_ms: 33.630792
+  type: 'test'
+  ...
+# Subtest: Mã đơn: phản hồi cũ không áp dụng sau khi đóng và mở lại form
+ok 40 - Mã đơn: phản hồi cũ không áp dụng sau khi đóng và mở lại form
+  ---
+  duration_ms: 46.886625
+  type: 'test'
+  ...
+# Subtest: Mã đơn: form tạo mới xóa mã cũ ngay cả khi gợi ý mới gặp lỗi
+ok 41 - Mã đơn: form tạo mới xóa mã cũ ngay cả khi gợi ý mới gặp lỗi
+  ---
+  duration_ms: 36.141084
+  type: 'test'
+  ...
+# Subtest: Mã đơn: không giữ gợi ý trả về khi đang xem chi tiết đơn khác
+ok 42 - Mã đơn: không giữ gợi ý trả về khi đang xem chi tiết đơn khác
+  ---
+  duration_ms: 49.851625
+  type: 'test'
+  ...
+# Subtest: Mã đơn: thử lại sau lỗi gợi ý và giữ mã nhập trong lúc chờ
+ok 43 - Mã đơn: thử lại sau lỗi gợi ý và giữ mã nhập trong lúc chờ
+  ---
+  duration_ms: 35.986917
+  type: 'test'
+  ...
+# Subtest: catalog đơn hàng tải đủ mọi trang sản phẩm
+ok 44 - catalog đơn hàng tải đủ mọi trang sản phẩm
+  ---
+  duration_ms: 13.16375
+  type: 'test'
+  ...
+# Subtest: catalog đơn hàng báo lỗi nếu một trang sau không tải được
+ok 45 - catalog đơn hàng báo lỗi nếu một trang sau không tải được
+  ---
+  duration_ms: 0.567791
+  type: 'test'
+  ...
+# Subtest: TC-037 API đơn hàng gửi batch, expected_version, lý do hủy và phân trang audit
+ok 46 - TC-037 API đơn hàng gửi batch, expected_version, lý do hủy và phân trang audit
+  ---
+  duration_ms: 1.727708
+  type: 'test'
+  ...
+# Subtest: TC-052 records partial delivery for two one-unit lines
+ok 47 - TC-052 records partial delivery for two one-unit lines
+  ---
+  duration_ms: 199.608708
+  type: 'test'
+  ...
+# Subtest: TC-054 warehouse page separates good and damaged returned quantities
+ok 48 - TC-054 warehouse page separates good and damaged returned quantities
+  ---
+  duration_ms: 32.015125
+  type: 'test'
+  ...
+# Subtest: QD-03 coordinator cancels only a held supplement with a reason
+ok 49 - QD-03 coordinator cancels only a held supplement with a reason
+  ---
+  duration_ms: 60.263666
+  type: 'test'
+  ...
+# Subtest: QD-04 and QD-05 wait for returns or declare the exact loss with evidence
+ok 50 - QD-04 and QD-05 wait for returns or declare the exact loss with evidence
+  ---
+  duration_ms: 75.467708
+  type: 'test'
+  ...
+# Subtest: TC-055 retries the same partial receipt after a lost response, then starts a new receipt
+ok 51 - TC-055 retries the same partial receipt after a lost response, then starts a new receipt
+  ---
+  duration_ms: 61.345666
+  type: 'test'
+  ...
+# Subtest: QD-05 identifies each shipment and reports damaged returns by receipt
+ok 52 - QD-05 identifies each shipment and reports damaged returns by receipt
+  ---
+  duration_ms: 30.504875
+  type: 'test'
+  ...
+# Subtest: TC-059 coordinator lập chuyến từ allocation đủ điều kiện
+ok 53 - TC-059 coordinator lập chuyến từ allocation đủ điều kiện
+  ---
+  duration_ms: 319.549958
+  type: 'test'
+  ...
+# Subtest: TC-060 TC-062 coordinator tạo xe và cập nhật hồ sơ tài xế theo version
+ok 54 - TC-060 TC-062 coordinator tạo xe và cập nhật hồ sơ tài xế theo version
+  ---
+  duration_ms: 62.641792
+  type: 'test'
+  ...
+# Subtest: TC-069 TC-070 coordinator sửa, ready và hủy chuyến theo version
+ok 55 - TC-069 TC-070 coordinator sửa, ready và hủy chuyến theo version
+  ---
+  duration_ms: 100.265791
+  type: 'test'
+  ...
+# Subtest: TC-059 driver bắt đầu, báo PARTIAL có idempotency và hoàn tất chuyến
+ok 56 - TC-059 driver bắt đầu, báo PARTIAL có idempotency và hoàn tất chuyến
+  ---
+  duration_ms: 45.862
+  type: 'test'
+  ...
+1..56
+# tests 56
+# suites 0
+# pass 55
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 2640.034083

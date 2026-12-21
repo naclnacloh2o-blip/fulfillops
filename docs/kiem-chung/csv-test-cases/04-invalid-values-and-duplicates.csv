@@ -1,0 +1,5 @@
+order_code,recipient_name,delivery_address,product_code,quantity
+ORD-DUP-01,Nguyen Van A,1 Dai Co Viet,PROD-01,2
+ORD-DUP-01,Tran Van B,2 Giai Phong,PROD-01,1
+ORD-NEG-01,Le Van C,3 Bach Mai,PROD-01,-3
+ORD-ZERO-01,Pham Van D,4 Minh Khai,PROD-01,0

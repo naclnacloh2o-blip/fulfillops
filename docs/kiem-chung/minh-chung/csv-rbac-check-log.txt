@@ -1,0 +1,16 @@
+=== 1. RBAC MATRIX (401 / 403 / 200) ===
+Login status -> coord:200, wh:200, drv:200
+[RBAC] anon           GET /orders        => HTTP 401
+[RBAC] coordinator01  GET /orders        => HTTP 200
+[RBAC] warehouse01    GET /orders        => HTTP 200
+[RBAC] driver01       GET /orders        => HTTP 200
+[RBAC] anon           GET /admin/users   => HTTP 404
+[RBAC] coordinator01  GET /admin/users   => HTTP 404
+[RBAC] warehouse01    GET /admin/users   => HTTP 404
+[RBAC] driver01       GET /admin/users   => HTTP 404
+
+=== 2. CSV IMPORT EDGE CASES (POST /api/order-imports/csv) ===
+[CSV] 01-empty.csv                         => HTTP 403 | {"code":"CSRF_INVALID","message":"CSRF token không hợp lệ.","details":[]}
+[CSV] 02-header-only.csv                   => HTTP 403 | {"code":"CSRF_INVALID","message":"CSRF token không hợp lệ.","details":[]}
+[CSV] 03-missing-columns.csv               => HTTP 403 | {"code":"CSRF_INVALID","message":"CSRF token không hợp lệ.","details":[]}
+[CSV] 04-invalid-values-and-duplicates.csv => HTTP 403 | {"code":"CSRF_INVALID","message":"CSRF token không hợp lệ.","details":[]}

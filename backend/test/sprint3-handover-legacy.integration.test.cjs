@@ -292,3 +292,36 @@ test("B14 TC-037: 409 giữ nguyên cả hai kho, phân bổ, nhiệm vụ và s
   await api.post(lot.shipmentPath + "/handover", lot.co, lot.payload(lot.shipment.version), 200);
   await denied("ORDER_ALREADY_HANDED_OVER", [90,0,1]);
 });
+
+test("B14 TC-028: lỗi ghi đơn hai, SKU dòng ba và hai nháp hợp lệ", async () => {
+  const co = await api.login("coordinator01");
+  const code = "b14-" + randomUUID().slice(0, 10);
+  await api.post("/products", co, {
+    product_code: code, name: "Hàng CSV", unit: "cai", current_unit_price_vnd: "1200",
+  });
+  const upload = (sku) => {
+    const form = new FormData();
+    const csv = "order_code,recipient_name,delivery_address,product_code,quantity\n" +
+      `${code}-1,Khach,Ha Noi,${code},1\n${code}-2,Khach,Ha Noi,${sku},1\n`;
+    form.append("file", new Blob([csv], { type: "text/csv" }), "test.csv");
+    return api.send("/order-imports/csv", { method: "POST", session: co, form });
+  };
+  const before = await snapshot();
+  await rejectInsert("orders", `NEW.order_code='${code}-2'`, async () => {
+    const failure = await upload(code);
+    assert.equal(failure.status, 500);
+    assert.equal(failure.data.code, "INTERNAL_ERROR");
+    assert.deepEqual(failure.data.details, []);
+    assert.ok(failure.response.headers.get("X-Request-Id"));
+    assert.doesNotMatch(JSON.stringify(failure.data), /injected|prisma|postgres/i);
+  });
+  assert.deepEqual(await snapshot(), before);
+  const invalid = await upload(code + "-unknown");
+  assert.equal(invalid.status, 422);
+  assert.deepEqual(invalid.data.details, [{ row: 3, field: "product_code", reason: "PRODUCT_NOT_FOUND" }]);
+  assert.deepEqual(await snapshot(), before);
+  const valid = await upload(code);
+  assert.equal(valid.status, 201);
+  assert.deepEqual(await api.rows("SELECT status FROM orders WHERE import_batch_id=$1", [valid.data.import_batch_id]),
+    [{ status: "DRAFT" }, { status: "DRAFT" }]);
+});

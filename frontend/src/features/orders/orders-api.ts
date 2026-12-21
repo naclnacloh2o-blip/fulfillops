@@ -370,6 +370,11 @@ export const ordersApi = {
     }
 
     if (!response.ok) {
+      if (response.status === 500) {
+        const id = response.headers.get("X-Request-Id");
+        throw new CsvImportApiError(500, "INTERNAL_ERROR",
+          "Không thể lưu đơn hàng. Vui lòng thử lại." + (id ? " Mã tra cứu: " + id : ""));
+      }
       if (response.status === 401) {
         window.dispatchEvent(new Event("fulfillops:session-expired"));
       }

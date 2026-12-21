@@ -385,12 +385,12 @@ Cho phép tiếp nhận nhu cầu đặt hàng mới của khách vào trạng t
      - Kiểm tra cấu trúc cột, sản phẩm tồn tại và đang `active`, số lượng hợp lệ, đồng thời phát hiện **trùng/xung đột mã đơn** khi mã đơn trong file đã tồn tại từ trước trong cơ sở dữ liệu hoặc các dòng mang cùng mã đơn ngay trong file lại khai báo thông tin nhận hàng mâu thuẫn nhau.
   3. Nếu toàn bộ file hợp lệ, hệ thống sinh một mã lô `import_batch_id` duy nhất và tạo tất cả các đơn hàng ở trạng thái `DRAFT` (chưa giữ tồn kho) kèm snapshot và `AuditLog` lô trong cùng một bước không tách rời.
 - **Luồng thay thế và ngoại lệ:**
-  - *Có bất kỳ lỗi dữ liệu nào trong file (gồm trùng mã đơn đã có trong hệ thống, xung đột thông tin người nhận giữa các dòng cùng mã đơn, lặp sản phẩm trong cùng đơn, sản phẩm `inactive`), vượt giới hạn tài nguyên hoặc lỗi lưu trữ:* Hệ thống hủy bỏ toàn bộ (**không lưu một phần file**) và trả danh sách thông tin lỗi theo dòng để `COORDINATOR` chỉnh sửa file rồi tải lại.
+  - *Có bất kỳ lỗi dữ liệu nào trong file (gồm trùng mã đơn đã có trong hệ thống, xung đột thông tin người nhận giữa các dòng cùng mã đơn, lặp sản phẩm trong cùng đơn, sản phẩm `inactive`), vượt giới hạn tài nguyên hoặc lỗi lưu trữ:* Hệ thống hủy bỏ toàn bộ (**không lưu một phần file**) và chỉ rõ dòng khi xác định được lỗi dữ liệu. Lỗi lưu bất ngờ trả 500 theo SPEC-003, không quy lỗi cho một dòng chưa xác định.
 - **Điều kiện sau:** Hoặc toàn bộ đơn hàng (bao gồm các đơn nhiều dòng sản phẩm) trong file được tạo ở trạng thái `DRAFT` với cùng `import_batch_id` và không giữ tồn, hoặc cơ sở dữ liệu hoàn toàn không thay đổi.
 - **BR liên quan:** `BR-06`, `BR-09`, `BR-10`, `BR-11`
 - **AC liên quan:**
   - `AC-12.1`: Khi file CSV hợp lệ toàn bộ (bao gồm cả đơn hàng gồm nhiều dòng sản phẩm có cùng mã đơn và thống nhất thông tin người nhận), hệ thống gom đúng các dòng theo mã đơn để tạo đủ 100% đơn hàng ở trạng thái `DRAFT`, gắn cùng một `import_batch_id` để tra cứu theo lô, chụp đầy đủ snapshot và chưa giữ tồn kho.
-  - `AC-12.2`: Khi file CSV sai định dạng/giới hạn hoặc chỉ cần có một lỗi dữ liệu (như mã đơn đã tồn tại trong hệ thống, các dòng cùng mã đơn trong file mâu thuẫn thông tin người nhận, lặp cùng sản phẩm trong một đơn, sản phẩm `inactive` hoặc lỗi lưu trữ giữa chừng), hệ thống trả chi tiết lỗi cho `COORDINATOR` chỉnh sửa và bảo đảm không có bất kỳ đơn hàng một phần nào được lưu vào cơ sở dữ liệu.
+  - `AC-12.2`: Khi file CSV sai định dạng/giới hạn hoặc chỉ cần có một lỗi dữ liệu (như mã đơn đã tồn tại trong hệ thống, các dòng cùng mã đơn trong file mâu thuẫn thông tin người nhận, lặp cùng sản phẩm trong một đơn, sản phẩm `inactive`), hệ thống trả chi tiết lỗi cho `COORDINATOR` chỉnh sửa. Lỗi lưu giữa chừng trả lỗi hệ thống. Trong cả hai trường hợp không lưu đơn, dòng hàng hay nhật ký của lô.
 
 ---
 

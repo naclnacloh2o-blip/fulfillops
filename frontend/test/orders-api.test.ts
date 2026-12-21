@@ -121,3 +121,9 @@ test("Sprint 1 TC-037 API đơn hàng gửi batch, expected_version, lý do hủ
   assert.deepEqual(JSON.parse(requests[3].body!), { reason: "Khách yêu cầu" });
   assert.equal(requests[4].path, "/api/orders/o1/audit?page=2&page_size=20");
 });
+
+test("B14 TC-028: hướng dẫn thử lại theo mã tra cứu, không phản chiếu lỗi lưu", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ message: "SQL secret" }),
+    { status: 500, headers: { "X-Request-Id": "test-b14" } });
+  await assert.rejects(ordersApi.importCsv(new File(["a"], "a.csv")), /thử lại.*test-b14/i);
+});

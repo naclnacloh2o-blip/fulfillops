@@ -36,6 +36,8 @@ export interface ListOrdersQuery {
   status?: OrderStatus;
   q?: string;
   import_batch_id?: string;
+  fulfillment_status?: string;
+  expected_delivery_at?: Date;
 }
 
 export interface CoordinatorOrderItemResponse {

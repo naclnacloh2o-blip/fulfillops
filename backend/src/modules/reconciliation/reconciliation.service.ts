@@ -16,7 +16,7 @@ import {
   uuid,
 } from "./reconciliation.validation";
 
-const ORDER_INCLUDE = {
+export const ORDER_INCLUDE = {
   items: { orderBy: [{ productCodeSnapshot: "asc" as const }, { id: "asc" as const }] },
   allocations: {
     where: { status: { not: "CANCELLED" as const } },

@@ -1,3 +1,4 @@
+import { fulfillmentStatus, outcomeSelect } from "./fulfillment-status";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "../../generated/prisma/client";
 import { reserveOrderAllocation } from "../fulfillment/reserve-order-allocation";
@@ -278,11 +279,11 @@ export class OrdersService {
     actorId?: string,
   ): Promise<PaginatedResponse<OrderListItemResponse>> {
     const query = validateListOrdersQuery(rawQuery);
-    if (query.import_batch_id !== undefined && role !== "COORDINATOR") {
+    if ((query.import_batch_id || query.fulfillment_status || query.expected_delivery_at) && role !== "COORDINATOR") {
       throw apiError(
         403,
         "FORBIDDEN",
-        "Chỉ điều phối viên được tra cứu đơn theo lô import.",
+        "Chỉ điều phối viên được lọc theo lô nhập, kết quả hoặc hạn giao.",
       );
     }
     if (role === "WAREHOUSE_STAFF" && !actorId) {
@@ -321,7 +322,36 @@ export class OrdersService {
         : {}),
     };
 
+    if (query.expected_delivery_at) {
+      where.expectedDeliveryAt = {
+        gte: query.expected_delivery_at,
+        lt: new Date(query.expected_delivery_at.getTime() + 86_400_000),
+      };
+    }
     const skip = (query.page - 1) * query.page_size;
+    if (query.fulfillment_status) {
+      // Compute the same outcome as progress before paging. Bound memory for large imports.
+      let total = 0;
+      const items: OrderListItemResponse[] = [];
+      let offset = 0;
+      for (;;) {
+        const batch = await this.database.order.findMany({
+          where, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          skip: offset, take: 250, select: { ...ORDER_LIST_SELECT, ...outcomeSelect },
+        });
+        for (const row of batch) {
+          if (fulfillmentStatus(row) !== query.fulfillment_status) continue;
+          if (total >= skip && items.length < query.page_size) {
+            items.push(projectOrderListItem(row, role));
+          }
+          total++;
+        }
+        if (batch.length < 250) break;
+        offset += batch.length;
+      }
+      return { items, pagination: { page: query.page, page_size: query.page_size,
+        total_items: total, total_pages: Math.ceil(total / query.page_size) } };
+    }
     const [totalItems, orders] = await Promise.all([
       this.database.order.count({ where }),
       this.database.order.findMany({

@@ -168,7 +168,7 @@ flowchart LR
         subgraph C3["Cụm 3: Tiếp nhận & Quản lý Đơn hàng"]
             UC11["UC-11: Tạo đơn hàng thủ công"]
             UC12["UC-12: Nhập đơn hàng từ CSV"]
-            UC13["UC-13: Tra cứu & theo dõi đơn hàng"]
+            UC13["UC-13: Lọc đơn theo kết quả, hạn giao và xem tiến độ từng sản phẩm"]
             UC14["UC-14: Quản lý vòng đời đơn hàng"]
             UC15["UC-15: Kiểm tra kho đủ hàng"]
         end

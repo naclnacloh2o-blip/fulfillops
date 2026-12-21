@@ -344,3 +344,22 @@ test("B14 NFR-06: kiểm người, giờ và thống kê lý do trên sáu ID s�
     t.diagnostic(action + " có lý do: " + logs.filter(row => row.reason?.trim()).length + "/2");
   }
 });
+
+test("B14 TC-029: hai SKU từ kho đến bàn giao, xem tiến độ không ghi dữ liệu", async () => {
+  const lot = await carrierLot({ multi: true });
+  const path = `/transport/orders/${lot.order.id}/progress`;
+  for (const handed of [false, true]) {
+    if (handed) await api.post(lot.shipmentPath + "/handover", lot.co, lot.payload(lot.shipment.version), 200);
+    const before = await snapshot();
+    const { items } = await api.get(path, lot.co);
+    const db = await api.rows("SELECT id, quantity FROM order_items WHERE order_id=$1", [lot.order.id]);
+    assert.equal(items.length, 2);
+    for (const row of db) {
+      const line = items.find(i => i.order_item_id === row.id);
+      assert.equal(line.allocated_quantity, row.quantity);
+      assert.equal(line.warehouse_held_quantity, handed ? 0 : row.quantity);
+      assert.equal(line.handed_over_quantity, handed ? row.quantity : 0);
+    }
+    assert.deepEqual(await snapshot(), before);
+  }
+});

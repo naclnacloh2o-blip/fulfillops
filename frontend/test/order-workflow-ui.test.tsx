@@ -130,7 +130,7 @@ test("QD-01 ẩn thao tác sửa liên hệ sau khi đã bàn giao", async () =>
     updated_at: "2026-12-13T02:00:00.000Z",
     version: 5,
     item_type_count: 1,
-    order_total_vnd: "10000",
+    order_total_vnd: "50000",
     can_edit_contact: false,
     items: [{
       id: "item-2",
@@ -138,10 +138,10 @@ test("QD-01 ẩn thao tác sửa liên hệ sau khi đã bàn giao", async () =>
       product_code_snapshot: "AO-02",
       product_name_snapshot: "Áo khác",
       unit_snapshot: "cai",
-      quantity: 1,
+      quantity: 5,
       unit_price_vnd_snapshot: "10000",
       unit_weight_kg_snapshot: null,
-      line_total_vnd: "10000",
+      line_total_vnd: "50000",
     }],
   };
   globalThis.fetch = async (input) => {
@@ -168,12 +168,14 @@ test("QD-01 ẩn thao tác sửa liên hệ sau khi đã bàn giao", async () =>
       return new Response(JSON.stringify({
         order_id: detail.id,
         status: "CONFIRMED",
-        fulfillment_status: "IN_TRANSIT",
+        fulfillment_status: "CLOSED_SHORT",
         items: [{
           order_item_id: "item-2",
           product_code: "AO-02",
-          ordered_quantity: 1,
-          delivered_quantity: 0,
+          ordered_quantity: 5, delivered_quantity: 3, allocated_quantity: 5,
+          warehouse_held_quantity: 0, handed_over_quantity: 5, missing_quantity: 2,
+          supplemental_in_process_quantity: 0, returned_total_quantity: 1, lost_quantity: 1,
+          outside_warehouse_quantity: 0,
         }],
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
@@ -186,7 +188,10 @@ test("QD-01 ẩn thao tác sửa liên hệ sau khi đã bàn giao", async () =>
   assert.equal(screen.queryByRole("button", { name: /Sửa địa chỉ/ }), null);
   assert.equal(screen.queryByRole("button", { name: /Hủy đơn/ }), null);
   fireEvent.click(screen.getByRole("button", { name: "Tiến độ xử lý" }));
-  await screen.findByText("Đang vận chuyển");
+  await screen.findByText("Đã đóng giao thiếu");
+  assert.ok(screen.getByText(/AO-02 · Đã giao 3\/5/));
+  assert.ok(screen.getByText(/Đặt 5 · Phân bổ 5 · Đang soạn\/chờ 0 · Đã bàn giao 5/));
+  assert.ok(screen.getByText(/Thiếu 2 · Đang bù 0 · Đã hoàn 1 · Mất 1 · Chờ đối soát 0/));
 });
 
 function json(body: unknown, status = 200) {
@@ -330,4 +335,24 @@ test("Mã đơn: thử lại sau lỗi gợi ý và giữ mã nhập trong lúc 
   fireEvent.change(codeInput(), { target: { value: "qa-after-manual-click" } });
   await respond(3, json({ order_code: "dh-manual-late" }));
   assert.equal(codeInput().value, "qa-after-manual-click");
+});
+
+test("TC-029: chọn kết quả, ngày và xóa lọc khi phản hồi trước về muộn", async () => {
+  const urls: string[] = [];
+  let resolveOld!: (value: Response) => void;
+  const empty = { items: [], pagination: { total_items: 0, total_pages: 0, page: 1, page_size: 20 } };
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url.startsWith("/api/orders?")) urls.push(url);
+    if (url.includes("expected_delivery_at")) return new Promise<Response>(resolve => { resolveOld = resolve; });
+    return json(empty);
+  };
+  render(<OrdersPage role="COORDINATOR" />);
+  fireEvent.change(screen.getByLabelText("Kết quả thực hiện"), { target: { value: "IN_TRANSIT" } });
+  fireEvent.change(screen.getByLabelText(/Hạn giao .*Việt Nam/), { target: { value: "2030-08-14" } });
+  await waitFor(() => assert.match(urls.at(-1)!, /fulfillment_status=IN_TRANSIT&expected_delivery_at=2030-08-14/));
+  fireEvent.click(screen.getByText("Xóa tất cả bộ lọc"));
+  await waitFor(() => assert.equal(urls.at(-1), "/api/orders?page=1&page_size=20"));
+  await act(async () => resolveOld(json({ message: "Lỗi truy vấn cũ" }, 500)));
+  assert.equal(screen.queryByText("Lỗi truy vấn cũ"), null);
 });

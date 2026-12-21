@@ -423,7 +423,7 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **Điều kiện sau:** Không làm thay đổi dữ liệu đơn hàng hay tồn kho.
 - **BR liên quan:** `BR-02`, `BR-09`, `BR-23`, `BR-24`
 - **AC liên quan:**
-  - `AC-13.1`: `COORDINATOR` tìm kiếm, lọc theo trạng thái/lô nhập CSV và xem được chi tiết tiến độ theo từng sản phẩm (số đặt, đã phân bổ, đang soạn/chờ bàn giao, đã bàn giao, đã giao thành công, còn thiếu, đang giao bổ sung, hàng hoàn/đối soát) cùng lịch sử thay đổi của đơn hàng mà không bị cộng lặp số lượng.
+  - `AC-13.1`: `COORDINATOR` tìm kiếm, lọc theo trạng thái, kết quả thực hiện, hạn giao và lô nhập CSV và xem được chi tiết tiến độ theo từng sản phẩm (số đặt, đã phân bổ, đang soạn/chờ bàn giao, đã bàn giao, đã giao thành công, còn thiếu, đang giao bổ sung, hàng hoàn/đối soát) cùng lịch sử thay đổi của đơn hàng mà không bị cộng lặp số lượng.
   - `AC-13.2`: `WAREHOUSE_STAFF` chỉ tra cứu được dữ liệu đơn hàng cần thiết thuộc kho mình được phân công, bị ẩn hoàn toàn đơn giá, tổng tiền đơn, thông tin khách hàng ngoài nhiệm vụ và không xem được `AuditLog` quản trị.
 
 ### `UC-14` — Quản lý vòng đời đơn hàng

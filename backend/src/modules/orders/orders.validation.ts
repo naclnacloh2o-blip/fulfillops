@@ -87,6 +87,8 @@ export function validateListOrdersQuery(
     "status",
     "q",
     "import_batch_id",
+    "fulfillment_status",
+    "expected_delivery_at",
   ]);
   for (const key of Object.keys(query)) {
     if (!allowedKeys.has(key)) {
@@ -177,7 +179,24 @@ export function validateListOrdersQuery(
     importBatchId = query.import_batch_id.toLowerCase();
   }
 
+  const outcome = query.fulfillment_status;
+  if (outcome !== undefined && (typeof outcome !== "string" ||
+    !["CANCELLED", "CLOSED_SHORT", "DELIVERED", "IN_TRANSIT", "PARTIALLY_DELIVERED",
+      "EXCEPTION", "READY_FOR_TRANSPORT", "PREPARING", "UNALLOCATED"].includes(outcome))) {
+    throw apiError(400, "INVALID_QUERY", "Kết quả thực hiện không hợp lệ.");
+  }
+  const day = query.expected_delivery_at;
+  let start: Date | undefined;
+  if (day !== undefined) {
+    if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+        !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) {
+      throw apiError(400, "INVALID_QUERY", "Hạn giao không hợp lệ.");
+    }
+    start = new Date(day + "T00:00:00+07:00");
+  }
   return {
+    ...(outcome ? { fulfillment_status: outcome } : {}),
+    ...(start ? { expected_delivery_at: start } : {}),
     page,
     page_size: pageSize,
     ...(status !== undefined ? { status } : {}),

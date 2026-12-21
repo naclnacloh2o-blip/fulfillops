@@ -109,6 +109,7 @@ export function OrdersPage({
     (formAddress !== selectedOrder.delivery_address ||
       (formPhone.trim() || null) !== selectedOrder.recipient_phone);
 
+  const [listRevision, setListRevision] = useState(0);
   const listRequest = useRef(0);
   const fetchOrders = useCallback(async () => {
     const request = ++listRequest.current;
@@ -145,7 +146,7 @@ export function OrdersPage({
 
   useEffect(() => {
     void fetchOrders();
-  }, [fetchOrders]);
+  }, [fetchOrders, listRevision]);
 
   useEffect(() => {
     if (isCoordinator) {
@@ -230,7 +231,7 @@ export function OrdersPage({
       setActionNotice(
         "Đã xác nhận đơn, giữ đủ hàng tại kho đã chọn và tạo nhiệm vụ soạn.",
       );
-      await fetchOrders();
+      setListRevision((revision) => revision + 1);
     } catch (err) {
       setDetailError(
         err instanceof Error ? err.message : "Không thể xác nhận đơn hàng.",
@@ -250,7 +251,7 @@ export function OrdersPage({
       setProgress(null);
       setActionNotice("Đơn hàng đã chuyển sang trạng thái CANCELLED.");
       setCancelReason("");
-      await fetchOrders();
+      setListRevision((revision) => revision + 1);
     } catch (err) {
       setDetailError(
         err instanceof Error ? err.message : "Không thể hủy đơn hàng.",
@@ -362,7 +363,7 @@ export function OrdersPage({
         setAvailability(null);
         closeOrderForm();
         setActionNotice("Đã tạo đơn hàng nháp (DRAFT) thành công.");
-        await fetchOrders();
+        setListRevision((revision) => revision + 1);
       } else if (formMode === "edit" && selectedOrder) {
         const contactOnly =
           isCoordinatorOrder(selectedOrder, role) &&
@@ -399,7 +400,7 @@ export function OrdersPage({
             ? "Đã cập nhật địa chỉ và điện thoại trước khi bàn giao cho bên vận chuyển."
             : "Đã lưu thay đổi đơn hàng. Kết quả kiểm tra khả năng đáp ứng cũ đã được xóa để tính lại.",
         );
-        await fetchOrders();
+        setListRevision((revision) => revision + 1);
       }
     } catch (err) {
       setFormError(

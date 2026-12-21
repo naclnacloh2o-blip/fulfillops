@@ -684,3 +684,24 @@ test("B14 TC-029: lọc trước phân trang theo lô, kết quả và ngày Vi�
   await list("",3);
   await get(base+"&expected_delivery_at=2030-02-30",session,400);
 });
+
+test("Lịch sử đơn chỉ nhận page và page_size", async () => {
+  const session = await login("coordinator01");
+  const code = "audit-" + randomUUID().slice(0, 8);
+  const product = await post("/products", session, {
+    product_code: code, name: "Sản phẩm thử", unit: "cai", current_unit_price_vnd: "1200",
+  });
+  const order = await post("/orders", session, {
+    order_code: code, recipient_name: "Khách thử", recipient_phone: "0900002211",
+    delivery_address: "Địa chỉ thử", items: [{ product_id: product.id, quantity: 1 }],
+  });
+  const path = `/orders/${order.id}/audit?page=1&page_size=1`;
+  const page = await get(path, session);
+  assert.equal(page.items.length, 1);
+  assert.equal(page.pagination.page_size, 1);
+  for (const filter of ["status=CONFIRMED", "fulfillment_status=DELIVERED", "expected_delivery_at=2030-08-13"]) {
+    const result = await send(path + "&" + filter, { session });
+    assert.equal(result.status, 400, filter);
+    assert.equal(result.data.code, "INVALID_QUERY", filter);
+  }
+});

@@ -4,10 +4,10 @@ Vị trí theo dòng bản nền trong docs/sprint-3. Bác bỏ nếu lệch b�
 
 |Mã và tài liệu|Vai trò, dữ liệu và phép thử|Kỳ vọng|
 |---|---|---|
-|B1 DOC-04:32–130, DOC-05:37,97–98,147|Rà 60 TC hai chiều. Điều phối sửa liên hệ trên vận đơn nháp cùng phiên bản và chặn ghi ORDER_UPDATED. Đổi kho đơn 10 sang kho thiếu, ngừng hoặc sau bàn giao.|Không lệch UC/AC/NFR. Một lần thắng tranh phiên bản, lỗi audit 500 hoàn tác. Ba lỗi 409 giữ tồn/giữ/DEDUCT 100/10/0 hai lần rồi 90/0/1. Dòng TC-037 phụ thuộc #17 của Kiên.|
+|B1 DOC-04:32–130, DOC-05:37,97–98,147|Rà 60 TC hai chiều. Điều phối sửa liên hệ trên vận đơn nháp cùng phiên bản và chặn ghi ORDER_UPDATED. Đổi kho đơn 10 sang kho thiếu, ngừng hoặc sau bàn giao.|Không lệch UC/AC/NFR. Một lần thắng tranh phiên bản, lỗi audit 500 hoàn tác. Ba lỗi 409 giữ tồn/giữ/DEDUCT 100/10/0 hai lần rồi 90/0/1. Đã nhận nguyên dòng TC-037 của Kiên từ #17 qua main 480e38f.|
 |B2 UC-01 AC-01.4 DOC-02:75–92 TC-004 DOC-04:32|Điều phối login thiếu/đủ Origin chưa có CSRF, tạo đơn và logout thiếu từng header, logout đủ rồi dùng cookie cũ|400/200, bốn lần 403, 204/401|
 |B3 UC-12 AC-12.2 DOC-02:388–393 TC-028 DOC-04:70|Điều phối nhập hai đơn, lỗi ghi đơn hai, SKU sai dòng 3 rồi file đúng|500 không lộ DB, 422 đúng dòng, cả hai không lưu đơn/item/audit. 201 hai nháp|
-|B4 NFR-06 DOC-03:27|Điều phối sửa hai lần, xác nhận và bàn giao hai đơn. Đọc theo ID|Sáu dòng có người, giờ và lý do thật. Không dùng chứng từ thay lý do|
+|B4 NFR-06 DOC-03:27|Điều phối sửa hai lần, xác nhận và bàn giao hai đơn. Đọc theo ID|Cần đủ người, giờ và lý do. **Chưa đạt** vì 0/6 có lý do.|
 |B5 UC-13 AC-13.1–2 DOC-02:409–427 TC-029 DOC-04:71|Điều phối xem đơn 5 giao 3 hoàn 1 mất 1, nhiều SKU, hủy bù. Lọc cùng trạng thái theo kết quả, hạn, lô và trang. Thử tài khoản kho|Thiếu 2, đủ chỉ số theo SKU, không cộng lặp, tổng đúng, chỉ đọc, kho không thấy dữ liệu ngoài quyền|
 
 ## Bằng chứng và giới hạn
@@ -25,7 +25,7 @@ Vị trí theo dòng bản nền trong docs/sprint-3. Bác bỏ nếu lệch b�
 2. Có yêu cầu nhập lý do khi sửa liên hệ, xác nhận và bàn giao hay chỉ khi sửa? Đề xuất người sửa nhập lý do, hai thao tác còn lại giữ ngữ cảnh hệ thống và xin chốt tiêu chí NFR-06. Chứng từ không thay thế lý do.
 3. Chốt lọc một ngày giờ Việt Nam như SPEC-005 bản thử? Ví dụ 23:59:59 ngày 13 và 00:00 ngày 14 thuộc hai ngày khác nhau. Chỉ loại đơn chưa hẹn khi có lọc ngày.
 
-## Chạy lại
+## Lần kiểm tra trước trên nền 57a5b56
 
 Dùng PostgreSQL 16 trống tên bắt đầu bằng fulfillops_test và cấu hình theo .github/workflows/ci.yml. Chạy npm ci, npm run setup, npm run check, npm run lint, npm run build. Deploy migration và seed workspace backend. Khởi động API và Vite, kiểm cả hai đường /api/health/database, chạy npm run test:admin:integration --workspace=@fulfillops/backend rồi npm run test:release. Tìm B14 trong log và kiểm riêng các dòng lý do. Windows dùng Docker PostgreSQL và PowerShell thay cho initdb trong run.sh. Node 24.21.0. Trích log cục bộ dưới đây.
 ~~~text
@@ -63,3 +63,18 @@ Dùng PostgreSQL 16 trống tên bắt đầu bằng fulfillops_test và cấu h
 ℹ fail 0
 ℹ skipped 0
 ~~~
+
+## Kiểm tra lại PR #19 ngày 21/12/2026
+
+Nhánh gốc `c41352f0570a16e32d027117ae214463591d52d6` ghép main `480e38fb5a2b5af7bc9e54e0545c2bd9475363c4` thành `a05f1524970fe3ea616787f77b5ac95c0f330ff0`. Cột trước dùng bản ghép sạch. Cột sau dùng cùng HEAD với thay đổi ở OrdersPage, orders.validation và hai tệp test trong lần sửa này. Bộ đối chứng lấy nguyên từ QA `70a1cbfd69a921174f39f44149d17d85d3a0ed6e`, không ghép QA.
+
+Windows, Git Bash, Node 24.21.0. Chạy `npm ci`, `npm run setup`, `npm run build`. Dùng hàm Bash tạm ánh xạ python3 sang Python 3, liên kết thư mục sang junction và các lệnh PostgreSQL sang container postgres:16 riêng từng lượt. DB cổng 55637, API 3547, Vite 5547 chỉ mở ở loopback. Sau sửa chạy lại `npm run check`, `npm run lint`, `npm run build` đều đạt, rồi chạy lại hai lệnh dưới. Đếm theo đạt/lỗi/bỏ qua.
+
+| Lệnh từ gốc worktree | Trước | Sau |
+|---|---|---|
+| `bash ../kit/chay-ui.sh` | 0/1/0. Sau PATCH, bộ chọn vẫn DELIVERED nhưng truy vấn mất lọc và hiện lại DH-QD01. | 1/0/0. Truy vấn giữ DELIVERED, dòng sai biến mất. Test hồi quy kiểm thêm dòng DH-DONE. Tạo, sửa, xác nhận và hủy cùng làm mới qua bộ lọc hiện hành. |
+| `bash ../kit/chay-api.sh` | 0/1/0. Lịch sử nhận fulfillment_status và expected_delivery_at, trả 200 cùng dữ liệu. | 1/0/0. Cả hai trả 400 INVALID_QUERY. Test tích hợp kiểm thêm page=1 và page_size=1. Danh sách vẫn lọc theo ngày và kết quả. |
+
+`bash ../tai-hien/run.sh suite` sau sửa đạt **202/202**, 0 lỗi, 0 bỏ qua. Gồm 6 admin, 80 backend unit, 4 frontend API, 59 frontend TS/React và 53 tích hợp Sprint 3.
+
+B4 vẫn **chưa đạt**. Mỗi nhóm ORDER_UPDATED, ORDER_CONFIRMED và CARRIER_SHIPMENT_HANDED_OVER có 0/2 lý do. Chưa có quyết định trong tài liệu QA và thảo luận PR khi kiểm tra. [Đã hỏi Khôi](https://github.com/naclnacloh2o-blip/fulfillops/pull/19#issuecomment-7915198995) về nguồn lý do, thông báo lỗi CSV và ngày UTC+7 với đơn chưa hẹn. Khi chốt nguồn, cần kiểm bắt buộc lý do trên sáu sự kiện mới. Xem thêm [đối chiếu BR-039](../specs/SPEC-005-transport.md#br-039--fulfillment-projection-của-order) cho đóng thiếu và bàn giao đối tác.

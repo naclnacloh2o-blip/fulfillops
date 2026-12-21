@@ -28,35 +28,7 @@ test("Sprint 1 TC-037 CSV: hiển thị import_batch_id và mở đúng danh sá
 });
 
 test("QD-01 điều phối viên chỉ sửa trường liên hệ đã đổi trước bàn giao", async () => {
-  const detail = {
-    id: "11111111-1111-4111-8111-111111111111",
-    order_code: "DH-QD01",
-    recipient_name: "Khách cũ",
-    delivery_address: "Địa chỉ cũ",
-    recipient_phone: null,
-    expected_delivery_at: null,
-    status: "CONFIRMED",
-    created_by: "coordinator-1",
-    confirmed_at: "2026-12-13T01:00:00.000Z",
-    cancelled_at: null,
-    created_at: "2026-12-13T00:00:00.000Z",
-    updated_at: "2026-12-13T01:00:00.000Z",
-    version: 4,
-    item_type_count: 1,
-    order_total_vnd: "100000",
-    can_edit_contact: true,
-    items: [{
-      id: "item-1",
-      product_id: "product-1",
-      product_code_snapshot: "AO-01",
-      product_name_snapshot: "Áo",
-      unit_snapshot: "cai",
-      quantity: 10,
-      unit_price_vnd_snapshot: "10000",
-      unit_weight_kg_snapshot: null,
-      line_total_vnd: "100000",
-    }],
-  };
+  const detail = contactOrder();
   let patchBody: Record<string, unknown> | undefined;
   globalThis.fetch = async (input, init) => {
     const url = String(input);
@@ -355,4 +327,70 @@ test("TC-029: chọn kết quả, ngày và xóa lọc khi phản hồi trước
   await waitFor(() => assert.equal(urls.at(-1), "/api/orders?page=1&page_size=20"));
   await act(async () => resolveOld(json({ message: "Lỗi truy vấn cũ" }, 500)));
   assert.equal(screen.queryByText("Lỗi truy vấn cũ"), null);
+});
+
+function contactOrder() {
+  return {
+    id: "11111111-1111-4111-8111-111111111111",
+    order_code: "DH-QD01",
+    recipient_name: "Khách cũ",
+    delivery_address: "Địa chỉ cũ",
+    recipient_phone: null,
+    expected_delivery_at: null,
+    status: "CONFIRMED",
+    created_by: "coordinator-1",
+    confirmed_at: "2026-12-13T01:00:00.000Z",
+    cancelled_at: null,
+    created_at: "2026-12-13T00:00:00.000Z",
+    updated_at: "2026-12-13T01:00:00.000Z",
+    version: 4,
+    item_type_count: 1,
+    order_total_vnd: "100000",
+    can_edit_contact: true,
+    items: [{
+      id: "item-1",
+      product_id: "product-1",
+      product_code_snapshot: "AO-01",
+      product_name_snapshot: "Áo",
+      unit_snapshot: "cai",
+      quantity: 10,
+      unit_price_vnd_snapshot: "10000",
+      unit_weight_kg_snapshot: null,
+      line_total_vnd: "100000",
+    }],
+  };
+}
+
+test("TC-029: lưu liên hệ chậm vẫn giữ bộ lọc và đúng dòng đã giao đủ", async () => {
+  const detail = contactOrder();
+  const delivered = { ...detail, id: "other", order_code: "DH-DONE" };
+  const requests: string[] = [];
+  let finish!: (response: Response) => void;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.startsWith("/api/orders?")) {
+      requests.push(url);
+      const items = url.includes("fulfillment_status=DELIVERED") ? [delivered] : [detail];
+      return json({ items, pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1 } });
+    }
+    if (url.startsWith("/api/products?")) return json({ items: [] });
+    if (init?.method === "PATCH") return new Promise<Response>((resolve) => { finish = resolve; });
+    return json(detail);
+  };
+  render(<OrdersPage role="COORDINATOR" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Chi tiết" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Sửa địa chỉ/ }));
+  fireEvent.change(screen.getByLabelText(/Địa chỉ giao hàng/), { target: { value: "Địa chỉ mới" } });
+  fireEvent.click(screen.getByRole("button", { name: /Lưu cập nhật đơn/ }));
+  await waitFor(() => assert.ok(finish));
+  const select = screen.getByLabelText("Kết quả thực hiện") as HTMLSelectElement;
+  fireEvent.change(select, { target: { value: "DELIVERED" } });
+  await screen.findByRole("cell", { name: delivered.order_code });
+  const count = requests.length;
+  await act(async () => finish(json({ ...detail, version: 5, delivery_address: "Địa chỉ mới" })));
+  await waitFor(() => assert.ok(requests.length > count));
+  assert.match(requests.at(-1)!, /fulfillment_status=DELIVERED/);
+  assert.equal(select.value, "DELIVERED");
+  assert.ok(await screen.findByRole("cell", { name: delivered.order_code }));
+  assert.equal(screen.queryByRole("cell", { name: detail.order_code }), null);
 });

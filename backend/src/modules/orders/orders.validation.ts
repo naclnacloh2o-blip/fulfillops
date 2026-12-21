@@ -210,11 +210,11 @@ export function validateListOrdersQuery(
 export function validateAuditQuery(
   query: Record<string, unknown>,
 ): PaginationQuery {
-  const listQuery = validateListOrdersQuery(query);
-  if (listQuery.status !== undefined || listQuery.q !== undefined || listQuery.import_batch_id !== undefined) {
+  if (Object.keys(query).some((key) => key !== "page" && key !== "page_size")) {
     throw apiError(400, "INVALID_QUERY", "Audit chỉ hỗ trợ phân trang.");
   }
-  return { page: listQuery.page, page_size: listQuery.page_size };
+  const { page, page_size } = validateListOrdersQuery(query);
+  return { page, page_size };
 }
 
 function validateOrderItemsField(

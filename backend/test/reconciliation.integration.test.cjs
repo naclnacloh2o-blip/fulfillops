@@ -547,6 +547,9 @@ test("QD-03: cancel only a held supplement, release once and cancel its task and
   assert.equal(cancelled.data.items[0].supplemental_in_process_quantity, 0);
   assert.equal(cancelled.data.items[0].supplemental_available_quantity, 2);
   assert.equal(cancelled.data.items[0].delivered_quantity, 2);
+  const [item] = (await get(`/transport/orders/${context.ids.order}/progress`, context.coordinator)).items;
+  assert.deepEqual([item.allocated_quantity, item.handed_over_quantity, item.delivered_quantity,
+    item.supplemental_in_process_quantity, item.missing_quantity], [4,4,2,0,2]);
   assert.equal((await lot.handover()).status, 409);
   const after = await stock(context.ids.warehouse, context.ids.product);
   assert.equal(after.reserved_quantity, 0);
@@ -633,4 +636,72 @@ test("QD-05: close with exact loss evidence after a partial return, reject extra
     { eligible_quantity: 1, damaged_quantity: 0 });
   assert.equal(late.status, 409);
   assert.equal((await stock(context.ids.warehouse, context.ids.product)).quantity, 92);
+});
+test("B14 TC-029: 5 đặt, 3 giao, 1 hoàn, 1 mất", async () => {
+  const c = await makeHandedOverLot({ quantity: 5, onHandAfterHandover: 95 });
+  const result = await recordResult(c, 3);
+  const receipt = await recordReturn(c, result.data.delivery_attempt_id, randomUUID(),
+    { eligible_quantity: 1, damaged_quantity: 0 });
+  assert.equal(receipt.status, 201);
+  const closed = await post(`/reconciliation/orders/${c.ids.order}/close-short`, c.coordinator, {
+    reason: "Khách dừng nhận", losses: [{ allocation_item_id: c.ids.allocationItem,
+      quantity: 1, reason: "Thất lạc", evidence: "BB-01" }],
+  });
+  const path = `/transport/orders/${c.ids.order}/progress`;
+  await get(path, c.staff, 403);
+  const progress = await get(path, c.coordinator);
+  assert.equal(progress.fulfillment_status, "CLOSED_SHORT");
+  const [i] = progress.items;
+  assert.deepEqual([i.ordered_quantity, i.allocated_quantity, i.warehouse_held_quantity, i.handed_over_quantity,
+    i.delivered_quantity, i.missing_quantity, i.supplemental_in_process_quantity, i.returned_total_quantity,
+    i.lost_quantity, i.outside_warehouse_quantity], [5,5,0,5,3,2,0,1,1,0]);
+  assert.equal(i.missing_quantity, closed.items[0].missing_quantity);
+  assert.equal(i.lost_quantity, closed.lots[0].lines[0].lost_quantity);
+});
+
+test("B14 TC-029: lọc trước phân trang theo lô, kết quả và ngày Việt Nam", async () => {
+  const batch = randomUUID();
+  const ids = [];
+  let session;
+  for (const due of ["2030-08-13T16:59:59Z", "2030-08-13T17:00:00Z", null]) {
+    const c = await makeHandedOverLot({ quantity: 5, onHandAfterHandover: 95 });
+    session = c.coordinator;
+    ids.push(c.ids.order);
+    await rows("UPDATE orders SET import_batch_id=$1, expected_delivery_at=$2 WHERE id=$3", [batch,due,c.ids.order]);
+    if (ids.length === 2) assert.equal((await recordResult(c, 5)).status, 201);
+    if (!due) await get("/orders?fulfillment_status=DELIVERED", c.staff, 403);
+  }
+  const base = "/orders?status=CONFIRMED&import_batch_id=" + batch;
+  const list = async (extra, total) => {
+    const data = await get(base + extra, session);
+    assert.equal(data.pagination.total_items, total);
+    return data.items.map((o) => o.id);
+  };
+  assert.deepEqual(await list("&expected_delivery_at=2030-08-13",1), [ids[0]]);
+  assert.deepEqual(await list("&expected_delivery_at=2030-08-14&fulfillment_status=DELIVERED",1), [ids[1]]);
+  const filter = "&fulfillment_status=IN_TRANSIT&page_size=1&page=";
+  assert.deepEqual(new Set([...await list(filter+1,2), ...await list(filter+2,2)]), new Set([ids[0],ids[2]]));
+  await list("",3);
+  await get(base+"&expected_delivery_at=2030-02-30",session,400);
+});
+
+test("Lịch sử đơn chỉ nhận page và page_size", async () => {
+  const session = await login("coordinator01");
+  const code = "audit-" + randomUUID().slice(0, 8);
+  const product = await post("/products", session, {
+    product_code: code, name: "Sản phẩm thử", unit: "cai", current_unit_price_vnd: "1200",
+  });
+  const order = await post("/orders", session, {
+    order_code: code, recipient_name: "Khách thử", recipient_phone: "0900002211",
+    delivery_address: "Địa chỉ thử", items: [{ product_id: product.id, quantity: 1 }],
+  });
+  const path = `/orders/${order.id}/audit?page=1&page_size=1`;
+  const page = await get(path, session);
+  assert.equal(page.items.length, 1);
+  assert.equal(page.pagination.page_size, 1);
+  for (const filter of ["status=CONFIRMED", "fulfillment_status=DELIVERED", "expected_delivery_at=2030-08-13"]) {
+    const result = await send(path + "&" + filter, { session });
+    assert.equal(result.status, 400, filter);
+    assert.equal(result.data.code, "INVALID_QUERY", filter);
+  }
 });

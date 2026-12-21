@@ -252,6 +252,8 @@ Trip có thể `COMPLETED` với partial/failed sau khi mọi Allocation đã đ
 
 ### `BR-039` — Fulfillment projection của Order
 
+> Đối chiếu triển khai Sprint 3 trong [fulfillment-status.ts](../../backend/src/modules/orders/fulfillment-status.ts). Sau `CANCELLED`, nếu có `closedShortAt` thì trả `CLOSED_SHORT` trước khi xét `DELIVERED`. Ở bước xét `IN_TRANSIT`, một phân bổ còn hiệu lực có vận đơn đối tác `HANDED_OVER` hoặc thuộc chuyến đang `IN_TRANSIT` đều đủ điều kiện, kể cả khi đã giao một phần. Ở bước sẵn sàng, mỗi phân bổ còn hiệu lực có thể có nhiệm vụ `READY` hoặc trạng thái `ISSUED`. Các điểm này mô tả hành vi hiện tại để đối chiếu với thứ tự bên dưới.
+
 Thứ tự đánh giá, từ cao xuống thấp:
 
 1. `CANCELLED` nếu `Order.status = CANCELLED`.

@@ -54,7 +54,7 @@ test("validation chuẩn hóa product_code và chỉ nhận quantity nguyên kh�
   }
 });
 
-test("TC-012: lọc sản phẩm phân biệt thiếu bản ghi UNKNOWN với bản ghi quantity bằng 0", async () => {
+test("Sprint 1 TC-012: lọc sản phẩm phân biệt thiếu bản ghi UNKNOWN với bản ghi quantity bằng 0", async () => {
   let rows = [];
   const service = new InventoryService({
     warehouse: { findUnique: async () => ({ id: WAREHOUSE_ID }) },

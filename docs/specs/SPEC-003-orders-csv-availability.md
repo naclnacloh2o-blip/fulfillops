@@ -49,6 +49,7 @@
 > **So that** không có xung đột trạng thái, giữ nguyên lịch sử giá và truy vết được mọi biến động đơn.
 
 - **`FEAT-004-US-02-AC-01` (Sửa đơn `CONFIRMED` giữ trạng thái, giữ snapshot và giữ PK `order_items.id`):**
+  - **Quy tắc Sprint 3.** Mọi `PATCH /api/orders/:id` cần `reason` là chuỗi từ 1 đến 500 ký tự sau khi cắt khoảng trắng hai đầu, kèm ít nhất một trường cập nhật. Ví dụ `{"expected_version":3,"delivery_address":"12 Đường A","reason":"Khách đổi điểm nhận"}`. Thiếu hoặc sai lý do trả `422 VALIDATION_FAILED`, trường `reason` báo `invalid_reason`. Lưu lý do vào `ORDER_UPDATED`. Khi xác nhận và bàn giao, hệ thống tự ghi căn cứ đã kiểm chứng theo [B4](../sprint-3/doi-chieu-b.md).
   - **Given:** Đơn `CONFIRMED` có dòng P1 (`id = OI-1`, giá snapshot `6000`), catalog hiện đổi giá P1 thành `99000`.
   - **When:** `COORDINATOR` gửi `PATCH /api/orders/:id` đổi số lượng P1 từ `10` thành `20` và thêm P2 (`45000`).
   - **Then:** Đơn vẫn giữ `CONFIRMED`, `updated_by` được ghi nhận, `version` tăng +1, dòng P1 **giữ nguyên `id = OI-1`** và `unit_price_vnd_snapshot = "6000"`, dòng P2 nhận snapshot `"45000"`, tổng đơn `"210000"`, và sinh 1 dòng `audit_logs` (`ORDER_UPDATED`).

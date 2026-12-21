@@ -95,6 +95,43 @@ test("validator chuẩn hóa order_code và từ chối sản phẩm lặp trong
   );
 });
 
+test("PATCH đơn hàng bắt buộc lý do hợp lệ, chuẩn hóa khoảng trắng và không nhận thân chỉ có lý do", () => {
+  for (const body of [
+    { recipient_name: "Khách B" },
+    { recipient_name: "Khách B", reason: "   " },
+    { recipient_name: "Khách B", reason: "x".repeat(501) },
+  ]) {
+    assert.throws(
+      () => validateUpdateOrderBody(body),
+      (error) => {
+        assert.equal(error.getStatus(), 422);
+        assert.deepEqual(error.getResponse().details, [
+          { field: "reason", reason: "invalid_reason" },
+        ]);
+        return true;
+      },
+    );
+  }
+
+  assert.equal(
+    validateUpdateOrderBody({
+      recipient_name: "Khách B",
+      reason: "  Điều chỉnh tên người nhận  ",
+    }).reason,
+    "Điều chỉnh tên người nhận",
+  );
+
+  assert.throws(
+    () => validateUpdateOrderBody({ reason: "Chỉ ghi lý do" }),
+    (error) =>
+      error.getStatus() === 422 &&
+      error.getResponse().code === "VALIDATION_FAILED" &&
+      error.getResponse().details.some(
+        (detail) => detail.field === "body" && detail.reason === "empty_changes",
+      ),
+  );
+});
+
 test("TC-021: cập nhật đơn hàng giữ nguyên PK order_items.id, giữ snapshot dòng cũ và lấy snapshot mới cho dòng mới", async () => {
   const updatedLines = [];
   let createdLines = [];
@@ -194,6 +231,7 @@ test("TC-021: cập nhật đơn hàng giữ nguyên PK order_items.id, giữ sn
   const updated = await service.updateOrder(
     SAMPLE_ORDER_ID,
     {
+      reason: "Điều chỉnh các dòng hàng",
       items: [
         { product_id: SAMPLE_PRODUCT_1, quantity: 20 },
         { product_id: SAMPLE_PRODUCT_2, quantity: 2 },
@@ -224,6 +262,7 @@ test("TC-021: cập nhật đơn hàng giữ nguyên PK order_items.id, giữ sn
   assert.equal(auditEntries.length, 1);
   assert.equal(auditEntries[0].action, "ORDER_UPDATED");
   assert.equal(auditEntries[0].actorId, SAMPLE_USER_ID);
+  assert.equal(auditEntries[0].reason, "Điều chỉnh các dòng hàng");
 });
 
 test("từ chối tạo đơn mới với sản phẩm ngừng hoạt động và từ chối tăng số lượng dòng ngừng hoạt động", async () => {
@@ -350,6 +389,7 @@ test("từ chối tạo đơn mới với sản phẩm ngừng hoạt động v�
   await assert.rejects(
     () =>
       servicePatch.updateOrder(SAMPLE_ORDER_ID, {
+        reason: "Thử tăng sản phẩm ngừng hoạt động",
         items: [{ product_id: SAMPLE_PRODUCT_1, quantity: 6 }],
       }),
     (err) =>
@@ -408,7 +448,7 @@ test("projection ẩn hoàn toàn người nhận, địa chỉ và giá đối 
   assert.equal("recipient_name" in warehouseList, false);
 });
 
-test("TC-035: tổng tiền list luôn là chuỗi thập phân, không dùng ký hiệu mũ", () => {
+test("Sprint 1 TC-035: tổng tiền list luôn là chuỗi thập phân, không dùng ký hiệu mũ", () => {
   const summary = {
     id: SAMPLE_ORDER_ID,
     orderCode: "dh-large-total",
@@ -618,7 +658,10 @@ test("PATCH khóa và đọc lại đơn trong transaction, không ghi nếu đ�
   });
 
   await assert.rejects(
-    () => service.updateOrder(SAMPLE_ORDER_ID, { recipient_name: "Khách mới" }),
+    () => service.updateOrder(SAMPLE_ORDER_ID, {
+      recipient_name: "Khách mới",
+      reason: "Thử sửa đơn đã hủy",
+    }),
     (err) =>
       err.getStatus() === 409 &&
       err.getResponse().code === "ORDER_STATE_CONFLICT",
@@ -881,14 +924,18 @@ test("TC-024: cancelOrder lưu cancelledById, cancelReason và ghi AuditLog", as
   assert.equal(savedAudit.reason, "Khách đổi địa chỉ giao");
 });
 
-test("TC-035: batch filter, order version và audit history có contract truy vết", async () => {
+test("Sprint 1 TC-035: batch filter, order version và audit history có contract truy vết", async () => {
   const batchId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   assert.deepEqual(
     validateListOrdersQuery({ import_batch_id: batchId, page: "2" }),
     { page: 2, page_size: 20, import_batch_id: batchId },
   );
   assert.equal(
-    validateUpdateOrderBody({ expected_version: 7, recipient_name: " Khách B " })
+    validateUpdateOrderBody({
+      expected_version: 7,
+      recipient_name: " Khách B ",
+      reason: "Cập nhật người nhận",
+    })
       .expected_version,
     7,
   );
@@ -972,7 +1019,7 @@ test("TC-035: batch filter, order version và audit history có contract truy v�
   assert.deepEqual(auditIsolation, { isolationLevel: "RepeatableRead" });
 });
 
-test("TC-035: PATCH từ chối expected_version cũ và audit ghi đủ trường thay đổi", async () => {
+test("Sprint 1 TC-035: PATCH từ chối expected_version cũ và audit ghi đủ trường thay đổi", async () => {
   const existing = {
     id: SAMPLE_ORDER_ID,
     orderCode: "dh-version",
@@ -1000,6 +1047,7 @@ test("TC-035: PATCH từ chối expected_version cũ và audit ghi đủ trườ
       service.updateOrder(SAMPLE_ORDER_ID, {
         expected_version: 3,
         delivery_address: "Địa chỉ mới",
+        reason: "Cập nhật địa chỉ giao",
       }),
     (error) =>
       error.getStatus() === 409 &&
@@ -1115,7 +1163,7 @@ test("TC-028: after a CSV write conflict, the duplicate's actual row is reported
   assert.equal(reads, 2);
 });
 
-test("TC-031/UC-16: confirmOrder từ chối đơn khác DRAFT hoặc đơn không có mặt hàng", async () => {
+test("UC-16: confirmOrder từ chối đơn khác DRAFT hoặc đơn không có mặt hàng", async () => {
   for (const [status, items, expectedStatus, expectedCode] of [
     ["CONFIRMED", [{ id: "item-1", productId: SAMPLE_PRODUCT_1, quantity: 1 }], 409, "ORDER_STATE_CONFLICT"],
     ["DRAFT", [], 422, "ORDER_NOT_CONFIRMABLE"],
@@ -1147,7 +1195,7 @@ test("TC-031/UC-16: confirmOrder từ chối đơn khác DRAFT hoặc đơn khô
   }
 });
 
-test("TC-034/UC-16: reallocateOrder yêu cầu lý do hợp lệ trước khi mở giao dịch đổi kho", async () => {
+test("UC-16: reallocateOrder yêu cầu lý do hợp lệ trước khi mở giao dịch đổi kho", async () => {
   let txCalled = false;
   const service = new OrdersService({
     $transaction: async () => {

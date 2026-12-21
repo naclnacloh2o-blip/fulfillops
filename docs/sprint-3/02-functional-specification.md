@@ -82,14 +82,14 @@ Bảo đảm người dùng thuộc ba vai trò nội bộ được xác thực 
 - **Luồng thay thế và ngoại lệ:**
   - *Đăng nhập đa thiết bị:* Cùng một tài khoản đăng nhập trên nhiều trình duyệt/thiết bị được cấp các phiên độc lập; đăng xuất ở thiết bị này không làm mất phiên ở thiết bị khác.
   - *Thông tin xác thực sai hoặc tài khoản bị khóa:* Tên đăng nhập không tồn tại, sai mật khẩu hoặc tài khoản đang `inactive` đều bị từ chối với thông báo đồng nhất, không tạo phiên.
-  - *Vi phạm bảo vệ yêu cầu ghi:* Yêu cầu đăng nhập/đăng xuất hoặc thao tác ghi thiếu/sai `Origin` hoặc `CSRF` bị từ chối ngay trước khi xử lý nghiệp vụ.
+  - *Vi phạm bảo vệ yêu cầu ghi:* Đăng nhập cần Origin hợp lệ. Khi đăng nhập thành công hệ thống cấp phiên và CSRF. Đăng xuất và các lệnh ghi dùng phiên cần cả Origin hợp lệ và CSRF khớp phiên.
 - **Điều kiện sau:** Phiên đăng nhập hợp lệ tồn tại đúng 8 giờ kể từ lúc tạo (hoặc bị thu hồi ngay khi đăng xuất); không lộ mật khẩu hay token thô trong cơ sở dữ liệu, phản hồi hoặc log.
 - **BR liên quan:** `BR-01`
 - **AC liên quan:**
   - `AC-01.1`: Tài khoản đang hoạt động thuộc một trong ba vai trò đăng nhập đúng mật khẩu được tạo phiên có thời hạn cố định 8 giờ, khôi phục đúng danh tính/vai trò khi tải lại trang và không làm lộ mật khẩu hay token thô.
   - `AC-01.2`: Yêu cầu đăng nhập với tên đăng nhập không tồn tại, mật khẩu sai hoặc tài khoản bị khóa đều bị từ chối đồng nhất và không phát sinh phiên đăng nhập.
   - `AC-01.3`: Tài khoản đăng nhập đồng thời trên hai thiết bị khi đăng xuất tại một thiết bị thì chỉ phiên tại thiết bị đó bị thu hồi, phiên còn lại vẫn hoạt động bình thường.
-  - `AC-01.4`: Mọi yêu cầu thay đổi dữ liệu thiếu hoặc sai thông tin bảo vệ `Origin` / `CSRF`, hoặc sử dụng phiên đã hết hạn/đã thu hồi đều bị từ chối.
+  - `AC-01.4`: Đăng nhập thiếu/sai Origin, lệnh ghi bằng phiên (kể cả đăng xuất) thiếu/sai Origin hoặc CSRF, hoặc sử dụng phiên đã hết hạn/đã thu hồi đều bị từ chối.
 
 ### `UC-02` — Kiểm soát quyền truy cập
 
@@ -385,12 +385,12 @@ Cho phép tiếp nhận nhu cầu đặt hàng mới của khách vào trạng t
      - Kiểm tra cấu trúc cột, sản phẩm tồn tại và đang `active`, số lượng hợp lệ, đồng thời phát hiện **trùng/xung đột mã đơn** khi mã đơn trong file đã tồn tại từ trước trong cơ sở dữ liệu hoặc các dòng mang cùng mã đơn ngay trong file lại khai báo thông tin nhận hàng mâu thuẫn nhau.
   3. Nếu toàn bộ file hợp lệ, hệ thống sinh một mã lô `import_batch_id` duy nhất và tạo tất cả các đơn hàng ở trạng thái `DRAFT` (chưa giữ tồn kho) kèm snapshot và `AuditLog` lô trong cùng một bước không tách rời.
 - **Luồng thay thế và ngoại lệ:**
-  - *Có bất kỳ lỗi dữ liệu nào trong file (gồm trùng mã đơn đã có trong hệ thống, xung đột thông tin người nhận giữa các dòng cùng mã đơn, lặp sản phẩm trong cùng đơn, sản phẩm `inactive`), vượt giới hạn tài nguyên hoặc lỗi lưu trữ:* Hệ thống hủy bỏ toàn bộ (**không lưu một phần file**) và trả danh sách thông tin lỗi theo dòng để `COORDINATOR` chỉnh sửa file rồi tải lại.
+  - *Có bất kỳ lỗi dữ liệu nào trong file (gồm trùng mã đơn đã có trong hệ thống, xung đột thông tin người nhận giữa các dòng cùng mã đơn, lặp sản phẩm trong cùng đơn, sản phẩm `inactive`), vượt giới hạn tài nguyên hoặc lỗi lưu trữ:* Hệ thống hủy bỏ toàn bộ (**không lưu một phần file**) và chỉ rõ dòng khi xác định được lỗi dữ liệu. Lỗi lưu bất ngờ trả 500 theo SPEC-003, không quy lỗi cho một dòng chưa xác định.
 - **Điều kiện sau:** Hoặc toàn bộ đơn hàng (bao gồm các đơn nhiều dòng sản phẩm) trong file được tạo ở trạng thái `DRAFT` với cùng `import_batch_id` và không giữ tồn, hoặc cơ sở dữ liệu hoàn toàn không thay đổi.
 - **BR liên quan:** `BR-06`, `BR-09`, `BR-10`, `BR-11`
 - **AC liên quan:**
   - `AC-12.1`: Khi file CSV hợp lệ toàn bộ (bao gồm cả đơn hàng gồm nhiều dòng sản phẩm có cùng mã đơn và thống nhất thông tin người nhận), hệ thống gom đúng các dòng theo mã đơn để tạo đủ 100% đơn hàng ở trạng thái `DRAFT`, gắn cùng một `import_batch_id` để tra cứu theo lô, chụp đầy đủ snapshot và chưa giữ tồn kho.
-  - `AC-12.2`: Khi file CSV sai định dạng/giới hạn hoặc chỉ cần có một lỗi dữ liệu (như mã đơn đã tồn tại trong hệ thống, các dòng cùng mã đơn trong file mâu thuẫn thông tin người nhận, lặp cùng sản phẩm trong một đơn, sản phẩm `inactive` hoặc lỗi lưu trữ giữa chừng), hệ thống trả chi tiết lỗi cho `COORDINATOR` chỉnh sửa và bảo đảm không có bất kỳ đơn hàng một phần nào được lưu vào cơ sở dữ liệu.
+  - `AC-12.2`: Khi file CSV sai định dạng/giới hạn hoặc chỉ cần có một lỗi dữ liệu (như mã đơn đã tồn tại trong hệ thống, các dòng cùng mã đơn trong file mâu thuẫn thông tin người nhận, lặp cùng sản phẩm trong một đơn, sản phẩm `inactive`), hệ thống trả chi tiết lỗi cho `COORDINATOR` chỉnh sửa. Lỗi lưu giữa chừng trả lỗi hệ thống. Trong cả hai trường hợp không lưu đơn, dòng hàng hay nhật ký của lô.
 
 ---
 
@@ -423,7 +423,7 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **Điều kiện sau:** Không làm thay đổi dữ liệu đơn hàng hay tồn kho.
 - **BR liên quan:** `BR-02`, `BR-09`, `BR-23`, `BR-24`
 - **AC liên quan:**
-  - `AC-13.1`: `COORDINATOR` tìm kiếm, lọc theo trạng thái/lô nhập CSV và xem được chi tiết tiến độ theo từng sản phẩm (số đặt, đã phân bổ, đang soạn/chờ bàn giao, đã bàn giao, đã giao thành công, còn thiếu, đang giao bổ sung, hàng hoàn/đối soát) cùng lịch sử thay đổi của đơn hàng mà không bị cộng lặp số lượng.
+  - `AC-13.1`: `COORDINATOR` tìm kiếm, lọc theo trạng thái, kết quả thực hiện, hạn giao và lô nhập CSV và xem được chi tiết tiến độ theo từng sản phẩm (số đặt, đã phân bổ, đang soạn/chờ bàn giao, đã bàn giao, đã giao thành công, còn thiếu, đang giao bổ sung, hàng hoàn/đối soát) cùng lịch sử thay đổi của đơn hàng mà không bị cộng lặp số lượng.
   - `AC-13.2`: `WAREHOUSE_STAFF` chỉ tra cứu được dữ liệu đơn hàng cần thiết thuộc kho mình được phân công, bị ẩn hoàn toàn đơn giá, tổng tiền đơn, thông tin khách hàng ngoài nhiệm vụ và không xem được `AuditLog` quản trị.
 
 ### `UC-14` — Quản lý vòng đời đơn hàng
@@ -435,9 +435,9 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **Actor:** `COORDINATOR`
 - **Điều kiện trước:** Đơn hàng đã tồn tại trong hệ thống; người dùng đăng nhập với vai trò `COORDINATOR`.
 - **Luồng chính:**
-  1. **Cập nhật trước xác nhận (`DRAFT`):** `COORDINATOR` chỉnh sửa thông tin người nhận, số điện thoại, địa chỉ, hạn giao dự kiến, danh sách sản phẩm (`active`), số lượng và đơn giá; hệ thống tính lại tổng tiền, cập nhật snapshot và ghi `AuditLog` (chưa giữ tồn).
+  1. **Cập nhật trước xác nhận (`DRAFT`):** `COORDINATOR` nhập lý do sửa và chỉnh sửa thông tin người nhận, số điện thoại, địa chỉ, hạn giao dự kiến, danh sách sản phẩm (`active`), số lượng và đơn giá; hệ thống tính lại tổng tiền, cập nhật snapshot và ghi `AuditLog` (chưa giữ tồn).
   2. **Xác nhận đơn hàng (`DRAFT → CONFIRMED`):** `COORDINATOR` kiểm tra phương án một kho đáp ứng đủ 100% đơn (từ danh sách tại `UC-15`) và quyết định xác nhận. Hệ thống thực hiện **trong cùng một giao dịch nguyên tử với `UC-16`**: kiểm tra lại tồn khả dụng tại kho được chọn, chuyển đơn sang `CONFIRMED`, khóa cứng snapshot dòng hàng, tạo `Allocation`, giữ đủ tồn (`reserved_quantity` tăng, ghi `RESERVE`), tạo `WarehouseTask` và ghi `AuditLog`.
-  3. **Cập nhật sau xác nhận (`CONFIRMED`).** `COORDINATOR` chỉ được sửa số điện thoại và địa chỉ nhận hàng đến trước lần bàn giao thành công đầu tiên của đơn. Hệ thống yêu cầu `expected_version`, giữ nguyên snapshot dòng hàng và giá trị đơn, tăng phiên bản, ghi `AuditLog`, đồng thời cho phép sửa khi mới có vận đơn nháp hoặc khi đối tác đã từ chối nhận. Vận đơn nháp liên quan tăng phiên bản để buộc điều phối viên tải lại dữ liệu mới trước khi bàn giao.
+  3. **Cập nhật sau xác nhận (`CONFIRMED`).** `COORDINATOR` chỉ được sửa số điện thoại và địa chỉ nhận hàng đến trước lần bàn giao thành công đầu tiên của đơn. Hệ thống yêu cầu lý do sửa và `expected_version`, giữ nguyên snapshot dòng hàng và giá trị đơn, tăng phiên bản, ghi `AuditLog`, đồng thời cho phép sửa khi mới có vận đơn nháp hoặc khi đối tác đã từ chối nhận. Vận đơn nháp liên quan tăng phiên bản để buộc điều phối viên tải lại dữ liệu mới trước khi bàn giao.
   4. **Hủy đơn hàng (`→ CANCELLED`):** Khi chưa có bất kỳ lô hàng nào của đơn được bàn giao thành công (`HANDED_OVER`), `COORDINATOR` nhập lý do hủy đơn; hệ thống thực hiện đồng bộ việc chuyển đơn sang `CANCELLED`, hủy toàn bộ nhiệm vụ kho, phân bổ và vận đơn chưa bàn giao liên quan, giải phóng lượng tồn đang giữ (`reserved_quantity` giảm, ghi `RELEASE`, **không cộng thêm `quantity` thực tế**) và ghi `AuditLog`.
 - **Luồng thay thế và ngoại lệ:**
   - *Kho được chọn không đáp ứng đủ 100% hoặc xảy ra lỗi khi xác nhận:* Toàn bộ thao tác hủy bỏ, đơn hàng giữ nguyên trạng thái `DRAFT`, không tồn tại đơn `CONFIRMED` chưa giữ đủ tồn.
@@ -448,7 +448,7 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **AC liên quan:**
   - `AC-14.1`: Khi đơn ở trạng thái `DRAFT`, `COORDINATOR` sửa được thông tin đơn, sản phẩm, số lượng và đơn giá mà chưa làm phát sinh giữ tồn kho.
   - `AC-14.2`: Khi xác nhận đơn hàng, hệ thống bắt buộc kiểm tra và thực hiện đồng thời cùng `UC-16` việc chuyển đơn sang `CONFIRMED`, giữ đủ 100% tồn tại một kho, tạo `Allocation`, tạo `WarehouseTask`, ghi `RESERVE` và `AuditLog`; nếu bất kỳ bước nào lỗi thì hủy bỏ toàn bộ về `DRAFT`.
-  - `AC-14.3`: Khóa tên người nhận, hạn giao, sản phẩm, số lượng và đơn giá khi xác nhận. Chỉ `COORDINATOR` được sửa số điện thoại và địa chỉ không rỗng trước lần bàn giao thành công đầu tiên, kể cả khi đã có vận đơn nháp hoặc đối tác từng từ chối nhận; sau mốc đó hệ thống từ chối cập nhật. Mọi lần sửa thành công kiểm tra `expected_version`, tăng phiên bản đơn và vận đơn nháp liên quan, ghi `AuditLog`.
+  - `AC-14.3`: Khóa tên người nhận, hạn giao, sản phẩm, số lượng và đơn giá khi xác nhận. Chỉ `COORDINATOR` được sửa số điện thoại và địa chỉ không rỗng trước lần bàn giao thành công đầu tiên, kể cả khi đã có vận đơn nháp hoặc đối tác từng từ chối nhận; sau mốc đó hệ thống từ chối cập nhật. Người sửa nhập lý do. Mọi lần sửa thành công kiểm tra `expected_version`, tăng phiên bản đơn và vận đơn nháp liên quan, ghi `AuditLog`.
   - `AC-14.4`: Khi hủy đơn hàng trước khi có bất kỳ lô nào bàn giao thành công, hệ thống hủy nguyên tử đơn hàng cùng các nhiệm vụ, phân bổ và vận đơn chưa bàn giao liên quan, giải phóng đúng lượng `reserved_quantity` (`RELEASE`), không cộng tăng `quantity` thực tế và lưu lý do vào `AuditLog`.
   - `AC-14.5`: Nếu đơn hàng đã có ít nhất một lô bàn giao thành công cho đối tác vận chuyển (`HANDED_OVER`), hệ thống từ chối hủy toàn bộ đơn theo luồng hủy thông thường.
 

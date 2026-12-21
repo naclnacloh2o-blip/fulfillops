@@ -51,7 +51,7 @@ test("TC-006: nhân viên kho tra cứu danh mục không có cột giá", async
   assert.equal(screen.queryByRole("columnheader", { name: "Đơn giá niêm yết" }), null);
 });
 
-test("TC-036 catalog: điều phối viên tìm kiếm, tạo và vô hiệu hóa sản phẩm", async () => {
+test("Sprint 1 TC-036 catalog: điều phối viên tìm kiếm, tạo và vô hiệu hóa sản phẩm", async () => {
   const requests: Array<{ path: string; method: string; body?: unknown }> = [];
   globalThis.fetch = async (input, init) => {
     const path = String(input);
@@ -132,7 +132,7 @@ test("TC-036 catalog: điều phối viên tìm kiếm, tạo và vô hiệu hó
   );
 });
 
-test("TC-036 inventory: phân biệt 0/unknown và gửi optimistic version", async () => {
+test("Sprint 1 TC-036 inventory: phân biệt 0/unknown và gửi optimistic version", async () => {
   const puts: unknown[] = [];
   globalThis.fetch = async (input, init) => {
     const path = String(input);

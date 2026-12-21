@@ -45,6 +45,7 @@ test("TC-025/026/030/031/032/033: kiểm tra chỉ đọc, trọn đơn tại m�
   const order = await create(5);
   assert.equal(order.order_total_vnd, "6750");
   const edited = await api.patch(`/orders/${order.id}`, co, {
+    reason: "Điều chỉnh đơn giá dòng hàng",
     items: [{ product_id: product.id, quantity: 5, unit_price_vnd: "1375" }],
   });
   assert.equal(edited.order_total_vnd, "6875");
@@ -71,6 +72,7 @@ test("TC-025/026/030/031/032/033: kiểm tra chỉ đọc, trọn đơn tại m�
   assert.equal(saved.can_edit_contact, true);
   const updated = await api.patch(`/orders/${order.id}`, co, {
     expected_version: saved.version, delivery_address: "Địa chỉ trước khi tạo vận đơn",
+    reason: "Cập nhật địa chỉ trước vận đơn",
   });
   assert.equal(updated.recipient_phone, saved.recipient_phone);
   assert.equal(updated.delivery_address, "Địa chỉ trước khi tạo vận đơn");
@@ -79,7 +81,10 @@ test("TC-025/026/030/031/032/033: kiểm tra chỉ đọc, trọn đơn tại m�
   assert.equal(allocation.warehouse_id, c.id);
   assert.equal((await api.stock(c.id, product.id)).reserved_quantity, 5);
   assert.equal((await api.stock(c.id, product.id)).quantity, 5);
-  await api.patch(`/orders/${order.id}`, co, { items: [{ product_id: product.id, quantity: 3 }] }, 409);
+  await api.patch(`/orders/${order.id}`, co, {
+    items: [{ product_id: product.id, quantity: 3 }],
+    reason: "Thử sửa dòng hàng sau xác nhận",
+  }, 409);
 });
 
 test("TC-031: điều phối viên chọn kho thứ hai đủ hàng, bỏ qua kho ngừng hoạt động", async () => {
@@ -258,7 +263,10 @@ test("TC-035 QD-01: cho phép sửa liên hệ khi lập và hủy vận đơn n
     { expected_delivery_at: due },
     { items: [{ product_id: product.id, quantity: 2, unit_price_vnd: "1400" }] },
   ]) {
-    const error = await api.patch(path, co, forbidden, 409);
+    const error = await api.patch(path, co, {
+      ...forbidden,
+      reason: "Thử sửa trường đã khóa",
+    }, 409);
     assert.equal(error.code, "ORDER_FULFILLMENT_LOCKED");
   }
   const before = await api.get(path, co);
@@ -266,6 +274,7 @@ test("TC-035 QD-01: cho phép sửa liên hệ khi lập và hủy vận đơn n
     expected_version: before.version,
     recipient_phone: "0912345678",
     delivery_address: "Địa chỉ QD-01 trước vận đơn",
+    reason: "Cập nhật liên hệ trước vận đơn",
   });
   assert.equal(changed.version, before.version + 1);
   assert.equal(changed.order_total_vnd, confirmed.order_total_vnd);
@@ -275,6 +284,7 @@ test("TC-035 QD-01: cho phép sửa liên hệ khi lập và hủy vận đơn n
   assert.equal(created.data.status, "DRAFT");
   const afterDraft = await api.patch(path, co, {
     expected_version: changed.version, delivery_address: "Sau khi lập vận đơn nháp",
+    reason: "Đồng bộ địa chỉ sang vận đơn nháp",
   });
   const shipmentPath = `/carrier-demo/shipments/${created.data.id}`;
   const current = await api.get(shipmentPath, co);
@@ -284,6 +294,7 @@ test("TC-035 QD-01: cho phép sửa liên hệ khi lập và hủy vận đơn n
   }, 200);
   const afterCancel = await api.patch(path, co, {
     expected_version: afterDraft.version, recipient_phone: "0987654321",
+    reason: "Cập nhật điện thoại sau hủy vận đơn",
   });
   assert.equal(afterCancel.recipient_phone, "0987654321");
   assert.deepEqual(afterCancel.items, confirmed.items);
@@ -298,7 +309,11 @@ test("TC-035 QD-01: cho phép sửa liên hệ khi lập và hủy vận đơn n
   const raceAddress = "Địa chỉ QD-01 thắng trước vận đơn";
   const [edit, shipment] = await Promise.all([
     api.send(racePath, { method: "PATCH", session: co,
-      body: { expected_version: raceBefore.version, delivery_address: raceAddress } }),
+      body: {
+        expected_version: raceBefore.version,
+        delivery_address: raceAddress,
+        reason: "Cập nhật địa chỉ đồng thời lập vận đơn",
+      } }),
     makeShipment(racingAllocationId),
   ]);
   assert.equal(shipment.status, 201, JSON.stringify(shipment.data));

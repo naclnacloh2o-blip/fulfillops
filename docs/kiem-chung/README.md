@@ -1,5 +1,9 @@
 # FulfillOps · Nhận việc phần B
 
+> **Cập nhật sau khi ghép [#17](https://github.com/naclnacloh2o-blip/fulfillops/pull/17)** · [Duy Anh sửa tiếp #19](phan-b/review-18-19/DUY-ANH.md) · [Tuấn Anh sửa tiếp #18](phan-b/review-18-19/TUAN-ANH.md) · [Hai test tái hiện](phan-b/review-18-19/README.md#kiem-tra)
+>
+> Hai bạn dùng prompt riêng phía trên để cập nhật PR hiện có. Các kết quả bên dưới ghi nhận thời điểm kiểm tra trước khi ghép #17.
+
 [**Đọc prompt**](phan-b/PROMPT.md) · [**Xem từng vấn đề**](phan-b/TON-DONG.md) · [**Chạy lại trên máy khác**](phan-b/TAI-HIEN.md) · [Kết quả UI, API và DB](phan-b/minh-chung/observations.json)
 
 Đã kiểm ngày 21/12/2026 trên [main 57a5b56](https://github.com/naclnacloh2o-blip/fulfillops/commit/57a5b56291dca7daa57417d0fa9faff60d32e77c). Phần A đã xong 4/4. [Lịch sử kho #11](https://github.com/naclnacloh2o-blip/fulfillops/pull/11) đã ghép. Còn 5 nhóm việc bên dưới.

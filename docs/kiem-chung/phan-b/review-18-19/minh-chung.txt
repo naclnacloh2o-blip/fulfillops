@@ -1,0 +1,93 @@
+PR #18 · 32e772ffd3733e32dc7df905502460edda2bd689
+Đếm tên subtest trong 4 log TAP do tác giả đính kèm.
+unit-test  80
+auth-integration  3
+sprint3-integration  42
+database-integration  2
+127 lượt, 124 tên khác nhau. Ba tên xuất hiện trong cả auth và sprint3.
+TC-001 TC-003 TC-005: login, me, CSRF-protected logout and revocation
+TC-002 TC-005: auth rejects unauthenticated, invalid request, wrong origin and credentials
+TC-003 TC-005: sessions are independent and the historical driver role is rejected
+Admin được tách riêng vì DB có sẵn 3 tài khoản quản trị.
+
+PR #19 · c41352f0570a16e32d027117ae214463591d52d6
+Trích lần chạy bộ kiểm thử chuẩn của PR trên DB tạm.
+admin.log:ℹ tests 6
+admin.log:ℹ pass 6
+admin.log:ℹ fail 0
+admin.log:ℹ skipped 0
+release.log:ℹ tests 80
+release.log:ℹ pass 80
+release.log:ℹ fail 0
+release.log:ℹ skipped 0
+release.log:ℹ tests 4
+release.log:ℹ pass 4
+release.log:ℹ fail 0
+release.log:ℹ skipped 0
+release.log:ℹ tests 58
+release.log:ℹ pass 58
+release.log:ℹ fail 0
+release.log:ℹ skipped 0
+release.log:ℹ tests 52
+release.log:ℹ pass 52
+release.log:ℹ fail 0
+release.log:ℹ skipped 0
+✔ TC-029: chọn kết quả, ngày và xóa lọc khi phản hồi trước về muộn (83.053791ms)
+✔ B14 TC-028: hướng dẫn thử lại theo mã tra cứu, không phản chiếu lỗi lưu (2.061166ms)
+✔ B14 TC-029: 5 đặt, 3 giao, 1 hoàn, 1 mất (710.139625ms)
+✔ B14 TC-029: lọc trước phân trang theo lô, kết quả và ngày Việt Nam (2102.557625ms)
+✔ B14 TC-035: lỗi audit hoàn tác sửa đơn và vận đơn nháp (1034.882708ms)
+✔ B14 TC-037: 409 giữ nguyên cả hai kho, phân bổ, nhiệm vụ và sổ (1614.849208ms)
+✔ B14 TC-028: lỗi ghi đơn hai, SKU dòng ba và hai nháp hợp lệ (766.531792ms)
+✔ B14 NFR-06: kiểm người, giờ và thống kê lý do trên sáu ID sự kiện mới (1778.079333ms)
+ℹ ORDER_UPDATED có lý do: 0/2
+ℹ ORDER_CONFIRMED có lý do: 0/2
+ℹ CARRIER_SHIPMENT_HANDED_OVER có lý do: 0/2
+✔ B14 TC-029: hai SKU từ kho đến bàn giao, xem tiến độ không ghi dữ liệu (1375.089125ms)
+✔ B14 TC-004: Origin trước cấp phiên và hai header sau cấp phiên (414.941ms)
+
+Cùng 10 bài mới chạy với code main 57a5b56291dca7daa57417d0fa9faff60d32e77c
+✖ B14 TC-029: 5 đặt, 3 giao, 1 hoàn, 1 mất (916.174125ms)
+✖ B14 TC-029: lọc trước phân trang theo lô, kết quả và ngày Việt Nam (2088.282875ms)
+✔ B14 TC-035: lỗi audit hoàn tác sửa đơn và vận đơn nháp (904.264709ms)
+✔ B14 TC-037: 409 giữ nguyên cả hai kho, phân bổ, nhiệm vụ và sổ (821.451875ms)
+✔ B14 TC-028: lỗi ghi đơn hai, SKU dòng ba và hai nháp hợp lệ (368.443458ms)
+✔ B14 NFR-06: kiểm người, giờ và thống kê lý do trên sáu ID sự kiện mới (1584.958083ms)
+ℹ ORDER_UPDATED có lý do: 0/2
+ℹ ORDER_CONFIRMED có lý do: 0/2
+ℹ CARRIER_SHIPMENT_HANDED_OVER có lý do: 0/2
+✖ B14 TC-029: hai SKU từ kho đến bàn giao, xem tiến độ không ghi dữ liệu (784.866292ms)
+✔ B14 TC-004: Origin trước cấp phiên và hai header sau cấp phiên (424.338375ms)
+ℹ tests 8
+ℹ pass 5
+ℹ fail 3
+ℹ skipped 0
+✖ TC-029: chọn kết quả, ngày và xóa lọc khi phản hồi trước về muộn (93.189084ms)
+✖ B14 TC-028: hướng dẫn thử lại theo mã tra cứu, không phản chiếu lỗi lưu (41.123875ms)
+ℹ tests 2
+ℹ pass 0
+ℹ fail 2
+ℹ skipped 0
+
+Kiểm tra riêng API lịch sử đơn hàng trên hai bản
+Chế độ suite tại 57a5b56291dca7daa57417d0fa9faff60d32e77c
+status=CONFIRMED 400 INVALID_QUERY sameRows false
+fulfillment_status=DELIVERED 400 INVALID_QUERY sameRows false
+expected_delivery_at=2030-08-13 400 INVALID_QUERY sameRows false
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+Chế độ suite tại c41352f0570a16e32d027117ae214463591d52d6
+status=CONFIRMED 400 INVALID_QUERY sameRows false
+fulfillment_status=DELIVERED 200 OK sameRows true
+expected_delivery_at=2030-08-13 200 OK sameRows true
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+
+Kiểm tra riêng giao diện trên PR #19 qua JSDOM, HTTP giả lập
+listRequests ["/api/orders?page=1&page_size=20","/api/orders?page=1&page_size=20&fulfillment_status=DELIVERED","/api/orders?page=1&page_size=20"]
+filter DELIVERED unmatchedRowAppears true
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1

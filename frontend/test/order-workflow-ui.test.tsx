@@ -77,7 +77,7 @@ test("QD-01 điều phối viên chỉ sửa trường liên hệ đã đổi tr
   fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
   fireEvent.click(screen.getByRole("button", { name: "✎ Sửa địa chỉ / điện thoại" }));
   assert.equal(
-    (screen.getByLabelText(/Lý do sửa đơn/) as HTMLTextAreaElement).value,
+    (screen.getByLabelText(/Lý do sửa đơn/) as HTMLInputElement).value,
     "",
   );
 

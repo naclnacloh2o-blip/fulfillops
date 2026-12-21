@@ -627,39 +627,39 @@ export function OrdersPage({
                 }}
               />
             </div>
-            <label>
-              Điện thoại người nhận
-              <input type="tel" required={formMode === "create" || (confirmedContactEdit && !!selectedOrder.recipient_phone)} maxLength={25} value={formPhone} onChange={(event) => setFormPhone(event.target.value)} />
-            </label>
-            {!confirmedContactEdit && (
+            <div className="ops-grid ops-grid--2" style={{ marginBottom: "16px" }}>
               <label>
-                Hẹn giao (giờ Việt Nam)
-                <input
-                  type="datetime-local"
-                  step="0.001"
-                  value={formDeliveryTime}
-                  onChange={(event) =>
-                    setFormDeliveryTime(event.target.value)
-                  }
-                />
+                Điện thoại người nhận
+                <input type="tel" required={formMode === "create" || (confirmedContactEdit && !!selectedOrder.recipient_phone)} maxLength={25} value={formPhone} onChange={(event) => setFormPhone(event.target.value)} />
               </label>
-            )}
+              {!confirmedContactEdit && (
+                <label>
+                  Hẹn giao (giờ Việt Nam)
+                  <input
+                    type="datetime-local"
+                    step="0.001"
+                    value={formDeliveryTime}
+                    onChange={(event) =>
+                      setFormDeliveryTime(event.target.value)
+                    }
+                  />
+                </label>
+              )}
 
-            {formMode === "edit" && (
-              <label>
-                Lý do sửa đơn (bắt buộc, tối đa 500 ký tự)
-                <textarea
-                  value={formUpdateReason}
-                  onChange={(event) => setFormUpdateReason(event.target.value)}
-                  required
-                  minLength={1}
-                  maxLength={500}
-                  rows={3}
-                  placeholder="Nêu lý do nghiệp vụ của lần sửa này"
-                />
-              </label>
-            )}
-
+              {formMode === "edit" && (
+                <label className="ops-field--full">
+                  Lý do sửa đơn (bắt buộc, tối đa 500 ký tự)
+                  <input
+                    value={formUpdateReason}
+                    onChange={(event) => setFormUpdateReason(event.target.value)}
+                    required
+                    minLength={1}
+                    maxLength={500}
+                    placeholder="Nêu lý do nghiệp vụ của lần sửa này"
+                  />
+                </label>
+              )}
+            </div>
 
             {!confirmedContactEdit && (
               <div style={{ marginBottom: "14px" }}>

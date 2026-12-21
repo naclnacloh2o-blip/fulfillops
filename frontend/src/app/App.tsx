@@ -17,6 +17,14 @@ import { PartnerAdminPage } from "../features/admin/PartnerAdminPage";
 import { AdminPage } from "../features/admin/AdminPage";
 import { ApiError, request } from "../shared/api/client";
 import { StatusBadge, SupplyChainShowcase } from "../shared/ui/ops-ui";
+import {
+  applyTheme,
+  getSystemTheme,
+  readThemePreference,
+  saveThemePreference,
+  type Theme,
+  type ThemePreference,
+} from "../shared/ui/theme";
 
 const roleNames: Record<Role, string> = {
   ADMIN: "Quản trị viên",
@@ -159,12 +167,40 @@ function Brand({ light = false }: { light?: boolean }) {
   );
 }
 
+function ThemeToggle({
+  theme,
+  onToggle,
+}: {
+  theme: Theme;
+  onToggle: () => void;
+}) {
+  const label =
+    theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối";
+
+  return (
+    <button
+      className="theme-toggle"
+      type="button"
+      aria-label={label}
+      aria-pressed={theme === "dark"}
+      title={label}
+      onClick={onToggle}
+    >
+      <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+    </button>
+  );
+}
+
 function Login({
   onLogin,
   notice,
+  theme,
+  onToggleTheme,
 }: {
   onLogin: (session: Session) => void;
   notice: string;
+  theme: Theme;
+  onToggleTheme: () => void;
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -226,6 +262,7 @@ function Login({
       </section>
 
       <section className="login-form-area">
+        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         <div className="mobile-brand">
           <Brand />
         </div>
@@ -367,6 +404,8 @@ function Workspace({
   logoutError,
   path,
   navigate,
+  theme,
+  onToggleTheme,
 }: {
   session: Session;
   onLogout: () => void;
@@ -374,6 +413,8 @@ function Workspace({
   logoutError: string;
   path: string;
   navigate: (path: string) => void;
+  theme: Theme;
+  onToggleTheme: () => void;
 }) {
   const features = featureSets[session.user.role];
   const currentFeature = features.find((item) => item.path === path);
@@ -470,6 +511,7 @@ function Workspace({
               <small>{roleNames[session.user.role]}</small>
             </span>
           </div>
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
           <button
             className="logout-button"
             type="button"
@@ -636,11 +678,33 @@ function Workspace({
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
+  const [themePreference, setThemePreference] =
+    useState<ThemePreference>(() => readThemePreference());
+  const [systemTheme, setSystemTheme] = useState<Theme>(() => getSystemTheme());
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [path, setPath] = useState(window.location.pathname);
+  const theme = themePreference === "system" ? systemTheme : themePreference;
+
+  useEffect(() => {
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!media) return;
+    const syncSystemTheme = () =>
+      setSystemTheme(media.matches ? "dark" : "light");
+    media.addEventListener("change", syncSystemTheme);
+    return () => media.removeEventListener("change", syncSystemTheme);
+  }, []);
+
+  useEffect(() => {
+    applyTheme(theme);
+    saveThemePreference(themePreference);
+  }, [theme, themePreference]);
+
+  const toggleTheme = useCallback(() => {
+    setThemePreference(theme === "dark" ? "light" : "dark");
+  }, [theme]);
 
   const navigate = useCallback((next: string, replace = false) => {
     const nextUrl = new URL(next, window.location.origin);
@@ -757,6 +821,8 @@ export function App() {
       logoutError={error}
       path={path}
       navigate={navigate}
+      theme={theme}
+      onToggleTheme={toggleTheme}
     />
   ) : (
     <Login
@@ -765,6 +831,8 @@ export function App() {
         setSession(value);
       }}
       notice={notice}
+      theme={theme}
+      onToggleTheme={toggleTheme}
     />
   );
 }

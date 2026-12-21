@@ -554,7 +554,7 @@ export function OrdersPage({
                       height: "40px",
                       padding: "0 12px",
                       borderRadius: "8px",
-                      border: "1px solid #e4d6de",
+                      border: "1px solid var(--orders-input-border)",
                     }}
                   />
                   <button
@@ -593,7 +593,7 @@ export function OrdersPage({
                     height: "40px",
                     padding: "0 12px",
                     borderRadius: "8px",
-                    border: "1px solid #e4d6de",
+                    border: "1px solid var(--orders-input-border)",
                   }}
                 />
               </div>
@@ -623,7 +623,7 @@ export function OrdersPage({
                   height: "40px",
                   padding: "0 12px",
                   borderRadius: "8px",
-                  border: "1px solid #e4d6de",
+                  border: "1px solid var(--orders-input-border)",
                 }}
               />
             </div>
@@ -718,8 +718,8 @@ export function OrdersPage({
                         height: "40px",
                         padding: "0 10px",
                         borderRadius: "8px",
-                        border: "1px solid #e4d6de",
-                        background: "#fff",
+                        border: "1px solid var(--orders-input-border)",
+                        background: "var(--surface)",
                       }}
                     >
                       <option value="">-- Chọn sản phẩm --</option>
@@ -746,7 +746,7 @@ export function OrdersPage({
                         height: "40px",
                         padding: "0 12px",
                         borderRadius: "8px",
-                        border: "1px solid #e4d6de",
+                        border: "1px solid var(--orders-input-border)",
                       }}
                     />
                   )}
@@ -768,7 +768,7 @@ export function OrdersPage({
                       height: "40px",
                       padding: "0 12px",
                       borderRadius: "8px",
-                      border: "1px solid #e4d6de",
+                      border: "1px solid var(--orders-input-border)",
                     }}
                   />
 
@@ -845,8 +845,8 @@ export function OrdersPage({
               height: "40px",
               padding: "0 12px",
               borderRadius: "8px",
-              border: "1px solid #e4d6de",
-              background: "#fff",
+              border: "1px solid var(--orders-input-border)",
+              background: "var(--surface)",
             }}
           >
             <option value="">Tất cả trạng thái</option>
@@ -871,7 +871,7 @@ export function OrdersPage({
               height: "40px",
               padding: "0 12px",
               borderRadius: "8px",
-              border: "1px solid #e4d6de",
+              border: "1px solid var(--orders-input-border)",
             }}
           />
 
@@ -895,7 +895,7 @@ export function OrdersPage({
             value={batchInput}
             onChange={(e) => setBatchInput(e.target.value)}
             placeholder="import_batch_id (UUID)"
-            style={{ minWidth: "250px", height: "40px", padding: "0 12px", borderRadius: "8px", border: "1px solid #e4d6de" }}
+            style={{ minWidth: "250px", height: "40px", padding: "0 12px", borderRadius: "8px", border: "1px solid var(--orders-input-border)" }}
           />}
 
           <button type="submit" className="logout-button">
@@ -909,7 +909,7 @@ export function OrdersPage({
           >
             Làm mới ↻
           </button>
-          <span style={{ fontSize: "12px", color: "#756875" }}>
+          <span style={{ fontSize: "12px", color: "var(--orders-muted)" }}>
             Tổng số: <strong>{totalItems}</strong> đơn
           </span>
         </form>
@@ -938,7 +938,7 @@ export function OrdersPage({
               <thead>
                 <tr
                   style={{
-                    borderBottom: "1px solid #e7d8e0",
+                    borderBottom: "1px solid var(--orders-divider)",
                     textAlign: "left",
                   }}
                 >
@@ -964,7 +964,7 @@ export function OrdersPage({
                 {orders.map((item) => (
                   <tr
                     key={item.id}
-                    style={{ borderBottom: "1px solid #f2e6ec" }}
+                    style={{ borderBottom: "1px solid var(--orders-row-divider)" }}
                   >
                     <td style={{ padding: "10px 8px", fontWeight: 700 }}>
                       {item.order_code}
@@ -1152,7 +1152,7 @@ export function OrdersPage({
               (selectedOrder.status === "CONFIRMED" &&
                 isCoordinatorOrder(selectedOrder, role) &&
                 selectedOrder.can_edit_contact === true)) && (
-            <label style={{ display: "block", maxWidth: "520px", marginBottom: "14px", fontSize: "12px", fontWeight: 700 }}>Lý do hủy<input aria-label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={500} style={{ display: "block", width: "100%", height: "40px", marginTop: "6px", padding: "0 12px", borderRadius: "8px", border: "1px solid #e4d6de" }} /></label>
+            <label style={{ display: "block", maxWidth: "520px", marginBottom: "14px", fontSize: "12px", fontWeight: 700 }}>Lý do hủy<input aria-label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={500} style={{ display: "block", width: "100%", height: "40px", marginTop: "6px", padding: "0 12px", borderRadius: "8px", border: "1px solid var(--orders-input-border)" }} /></label>
           )}
 
           {isCoordinatorOrder(selectedOrder, role) && (
@@ -1162,7 +1162,7 @@ export function OrdersPage({
                 gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
                 gap: "12px",
                 padding: "12px",
-                background: "#f9ecf2",
+                background: "var(--orders-panel)",
                 borderRadius: "10px",
                 marginBottom: "16px",
                 fontSize: "12px",
@@ -1221,7 +1221,7 @@ export function OrdersPage({
               <thead>
                 <tr
                   style={{
-                    borderBottom: "1px solid #e7d8e0",
+                    borderBottom: "1px solid var(--orders-divider)",
                     textAlign: "left",
                   }}
                 >
@@ -1250,7 +1250,7 @@ export function OrdersPage({
                 {selectedOrder.items.map((item, idx) => (
                   <tr
                     key={`${item.product_code_snapshot}-${idx}`}
-                    style={{ borderBottom: "1px solid #f2e6ec" }}
+                    style={{ borderBottom: "1px solid var(--orders-row-divider)" }}
                   >
                     <td style={{ padding: "8px", fontWeight: 700 }}>
                       {item.product_code_snapshot}
@@ -1301,7 +1301,7 @@ export function OrdersPage({
               style={{
                 marginTop: "24px",
                 paddingTop: "16px",
-                borderTop: "1px solid #e7d8e0",
+                borderTop: "1px solid var(--orders-divider)",
               }}
             >
               <div
@@ -1316,7 +1316,7 @@ export function OrdersPage({
                 <h3 style={{ margin: 0, fontSize: "16px" }}>
                   Kết quả kiểm tra khả năng đáp ứng theo từng kho hoạt động
                 </h3>
-                <span style={{ fontSize: "11px", color: "#756875" }}>
+                <span style={{ fontSize: "11px", color: "var(--orders-muted)" }}>
                   Tính lúc: {formatVnDateTime(availability.calculated_at)} · Giữ
                   hàng: Không (chỉ đọc)
                 </span>
@@ -1360,11 +1360,11 @@ export function OrdersPage({
                   <div
                     key={wh.warehouse_id}
                     style={{
-                      border: "1px solid #ecdee6",
+                      border: "1px solid var(--orders-card-border)",
                       borderRadius: "10px",
                       padding: "14px",
                       marginBottom: "12px",
-                      background: "#fff",
+                      background: "var(--surface)",
                     }}
                   >
                     <div
@@ -1393,7 +1393,7 @@ export function OrdersPage({
                       <thead>
                         <tr
                           style={{
-                            borderBottom: "1px solid #e7d8e0",
+                            borderBottom: "1px solid var(--orders-divider)",
                             textAlign: "left",
                           }}
                         >
@@ -1416,7 +1416,7 @@ export function OrdersPage({
                         {wh.items.map((item) => (
                           <tr
                             key={item.product_code}
-                            style={{ borderBottom: "1px solid #f6edf1" }}
+                            style={{ borderBottom: "1px solid var(--orders-row-divider-subtle)" }}
                           >
                             <td style={{ padding: "6px", fontWeight: 700 }}>
                               {item.product_code}

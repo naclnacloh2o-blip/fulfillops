@@ -1,0 +1,268 @@
+
+> @fulfillops/backend@0.1.0 test:sprint3
+> node --test --test-concurrency=1 test/auth-api.integration.test.cjs test/migration-upgrade.integration.test.cjs test/sprint3-*.integration.test.cjs test/reconciliation.integration.test.cjs test/sprint3-catalog-inventory-http.cjs
+
+TAP version 13
+# Subtest: TC-002 TC-005: auth rejects unauthenticated, invalid request, wrong origin and credentials
+ok 1 - TC-002 TC-005: auth rejects unauthenticated, invalid request, wrong origin and credentials
+  ---
+  duration_ms: 304.325458
+  type: 'test'
+  ...
+# Subtest: TC-001 TC-003 TC-005: login, me, CSRF-protected logout and revocation
+ok 2 - TC-001 TC-003 TC-005: login, me, CSRF-protected logout and revocation
+  ---
+  duration_ms: 221.427708
+  type: 'test'
+  ...
+# Subtest: TC-003 TC-005: sessions are independent and the historical driver role is rejected
+ok 3 - TC-003 TC-005: sessions are independent and the historical driver role is rejected
+  ---
+  duration_ms: 736.699709
+  type: 'test'
+  ...
+# Subtest: TC-034 TC-047 TC-102: legacy provenance, balance, snapshot and append-only history survive migration
+ok 4 - TC-034 TC-047 TC-102: legacy provenance, balance, snapshot and append-only history survive migration
+  ---
+  duration_ms: 223.387625
+  type: 'test'
+  ...
+# Subtest: TC-053/056/057: result is role-scoped and concurrent supplement stays below the per-line ceiling
+ok 5 - TC-053/056/057: result is role-scoped and concurrent supplement stays below the per-line ceiling
+  ---
+  duration_ms: 585.602667
+  type: 'test'
+  ...
+# Subtest: TC-054/058/059: damaged return does not increase stock and physically reconciled failure can close short
+ok 6 - TC-054/058/059: damaged return does not increase stock and physically reconciled failure can close short
+  ---
+  duration_ms: 473.188709
+  type: 'test'
+  ...
+# Subtest: TC-054/055: origin return stays open after supplemental delivery and remains idempotent under concurrent over-return
+ok 7 - TC-054/055: origin return stays open after supplemental delivery and remains idempotent under concurrent over-return
+  ---
+  duration_ms: 506.125417
+  type: 'test'
+  ...
+# Subtest: QD-03: cancel only a held supplement, release once and cancel its task and draft
+ok 8 - QD-03: cancel only a held supplement, release once and cancel its task and draft
+  ---
+  duration_ms: 558.931333
+  type: 'test'
+  ...
+# Subtest: QD-03/04: handed-over supplement cannot be cancelled, next lot waits for its return
+ok 9 - QD-03/04: handed-over supplement cannot be cancelled, next lot waits for its return
+  ---
+  duration_ms: 532.448791
+  type: 'test'
+  ...
+# Subtest: QD-03: handover and cancellation cannot both change inventory
+ok 10 - QD-03: handover and cancellation cannot both change inventory
+  ---
+  duration_ms: 464.578375
+  type: 'test'
+  ...
+# Subtest: QD-05: close with exact loss evidence after a partial return, reject extra returns
+ok 11 - QD-05: close with exact loss evidence after a partial return, reject extra returns
+  ---
+  duration_ms: 496.970125
+  type: 'test'
+  ...
+# Subtest: TC-012 TC-013 TC-014 TC-015: CRUD đối tác, lọc danh mục và phạm vi kho có audit
+ok 12 - TC-012 TC-013 TC-014 TC-015: CRUD đối tác, lọc danh mục và phạm vi kho có audit
+  ---
+  duration_ms: 687.09775
+  type: 'test'
+  ...
+# Subtest: TC-016 TC-017 TC-018: mã danh mục, cảnh báo đổi đơn vị và inactive bảo toàn lịch sử
+ok 13 - TC-016 TC-017 TC-018: mã danh mục, cảnh báo đổi đơn vị và inactive bảo toàn lịch sử
+  ---
+  duration_ms: 118.98025
+  type: 'test'
+  ...
+# Subtest: TC-019 TC-020 TC-021 TC-022 TC-023 TC-024: tồn, ledger, inactive và tranh optimistic version
+ok 14 - TC-019 TC-020 TC-021 TC-022 TC-023 TC-024: tồn, ledger, inactive và tranh optimistic version
+  ---
+  duration_ms: 156.396959
+  type: 'test'
+  ...
+# Subtest: UC-06/08: API giới hạn kho và tồn theo kho được phân công
+ok 15 - UC-06/08: API giới hạn kho và tồn theo kho được phân công
+  ---
+  duration_ms: 601.166875
+  type: 'test'
+  ...
+# Subtest: UC-09/10: lý do bắt buộc, inactive vẫn kiểm kê và bộ lọc lịch sử hoạt động
+ok 16 - UC-09/10: lý do bắt buộc, inactive vẫn kiểm kê và bộ lọc lịch sử hoạt động
+  ---
+  duration_ms: 32.817167
+  type: 'test'
+  ...
+# Subtest: UC-04: Admin quản lý đối tác, mã bất biến, không có hạn mức lô và chống ghi đè
+ok 17 - UC-04: Admin quản lý đối tác, mã bất biến, không có hạn mức lô và chống ghi đè
+  ---
+  duration_ms: 23.736584
+  type: 'test'
+  ...
+# Subtest: TC-027: CSV sáu cột gom nhiều dòng, lưu số điện thoại và vẫn nhận mẫu Sprint 2
+ok 18 - TC-027: CSV sáu cột gom nhiều dòng, lưu số điện thoại và vẫn nhận mẫu Sprint 2
+  ---
+  duration_ms: 236.34725
+  type: 'test'
+  ...
+# Subtest: TC-028: thiếu hoặc mâu thuẫn số điện thoại rollback toàn bộ file
+ok 19 - TC-028: thiếu hoặc mâu thuẫn số điện thoại rollback toàn bộ file
+  ---
+  duration_ms: 9.383208
+  type: 'test'
+  ...
+# Subtest: TC-060: API nhập 5.000 dòng sáu cột trong tối đa 30 giây
+ok 20 - TC-060: API nhập 5.000 dòng sáu cột trong tối đa 30 giây
+  ---
+  duration_ms: 1738.061583
+  type: 'test'
+  ...
+# CSV 5.000 dòng qua API/PostgreSQL: 1735 ms
+# Subtest: TC-042 transfers an open task with a reason without changing its reservation
+ok 21 - TC-042 transfers an open task with a reason without changing its reservation
+  ---
+  duration_ms: 732.246
+  type: 'test'
+  ...
+# Subtest: TC-060: lô ISSUED trước nâng cấp có DEDUCT đi bàn giao mà tồn giữ nguyên
+ok 22 - TC-060: lô ISSUED trước nâng cấp có DEDUCT đi bàn giao mà tồn giữ nguyên
+  ---
+  duration_ms: 536.928375
+  type: 'test'
+  ...
+# Subtest: TC-050: bàn giao đua hủy cùng đơn chỉ ghi DEDUCT hoặc RELEASE
+ok 23 - TC-050: bàn giao đua hủy cùng đơn chỉ ghi DEDUCT hoặc RELEASE
+  ---
+  duration_ms: 508.88575
+  type: 'test'
+  ...
+# Subtest: TC-048: từ chối kiện đủ giữ READY, kiểm thiếu chuyển BLOCKED và tồn giữ nguyên
+ok 24 - TC-048: từ chối kiện đủ giữ READY, kiểm thiếu chuyển BLOCKED và tồn giữ nguyên
+  ---
+  duration_ms: 516.536708
+  type: 'test'
+  ...
+# Subtest: TC-050: lỗi ghi audit bàn giao hoàn tác DEDUCT và trạng thái
+ok 25 - TC-050: lỗi ghi audit bàn giao hoàn tác DEDUCT và trạng thái
+  ---
+  duration_ms: 501.840917
+  type: 'test'
+  ...
+# Subtest: TC-035: hai người sửa cùng phiên bản khi có vận đơn nháp, chỉ một người lưu được
+ok 26 - TC-035: hai người sửa cùng phiên bản khi có vận đơn nháp, chỉ một người lưu được
+  ---
+  duration_ms: 499.967
+  type: 'test'
+  ...
+# Subtest: TC-035: sửa liên hệ sau khi đối tác từ chối, khóa sau bàn giao thành công
+ok 27 - TC-035: sửa liên hệ sau khi đối tác từ chối, khóa sau bàn giao thành công
+  ---
+  duration_ms: 591.788583
+  type: 'test'
+  ...
+# Subtest: TC-035: sửa liên hệ và bàn giao cùng lúc không thể cùng thành công với dữ liệu cũ
+ok 28 - TC-035: sửa liên hệ và bàn giao cùng lúc không thể cùng thành công với dữ liệu cũ
+  ---
+  duration_ms: 495.349125
+  type: 'test'
+  ...
+# Subtest: TC-044 TC-045 TC-047 TC-049 TC-050: READY keeps stock and handover deducts exactly once
+ok 29 - TC-044 TC-045 TC-047 TC-049 TC-050: READY keeps stock and handover deducts exactly once
+  ---
+  duration_ms: 538.152833
+  type: 'test'
+  ...
+# Subtest: TC-013: ngừng đối tác chặn nghiệp vụ mới, cho đổi nháp và không cản trở đối soát cũ
+ok 30 - TC-013: ngừng đối tác chặn nghiệp vụ mới, cho đổi nháp và không cản trở đối soát cũ
+  ---
+  duration_ms: 949.824584
+  type: 'test'
+  ...
+# Subtest: TC-018: kho và sản phẩm inactive chặn luồng mới nhưng nhiệm vụ cũ vẫn hoàn tất
+ok 31 - TC-018: kho và sản phẩm inactive chặn luồng mới nhưng nhiệm vụ cũ vẫn hoàn tất
+  ---
+  duration_ms: 552.319584
+  type: 'test'
+  ...
+# Subtest: TC-025/026/030/031/032/033: kiểm tra chỉ đọc, trọn đơn tại một kho và khóa snapshot
+ok 32 - TC-025/026/030/031/032/033: kiểm tra chỉ đọc, trọn đơn tại một kho và khóa snapshot
+  ---
+  duration_ms: 338.399416
+  type: 'test'
+  ...
+# Subtest: TC-031: điều phối viên chọn kho thứ hai đủ hàng, bỏ qua kho ngừng hoạt động
+ok 33 - TC-031: điều phối viên chọn kho thứ hai đủ hàng, bỏ qua kho ngừng hoạt động
+  ---
+  duration_ms: 275.747334
+  type: 'test'
+  ...
+# Subtest: TC-034: hai đơn tranh tồn và lỗi ghi audit rollback xác nhận, lô, tác vụ và sổ tồn
+ok 34 - TC-034: hai đơn tranh tồn và lỗi ghi audit rollback xác nhận, lô, tác vụ và sổ tồn
+  ---
+  duration_ms: 461.578209
+  type: 'test'
+  ...
+# Subtest: TC-005/006/007/029/036/037/038: truy cập theo nhiệm vụ, phân bổ lại và hủy đồng bộ
+ok 35 - TC-005/006/007/029/036/037/038: truy cập theo nhiệm vụ, phân bổ lại và hủy đồng bộ
+  ---
+  duration_ms: 600.714375
+  type: 'test'
+  ...
+# Subtest: TC-060: p95 đánh giá khả năng đáp ứng trên 12 kho và 24 dòng hàng
+ok 36 - TC-060: p95 đánh giá khả năng đáp ứng trên 12 kho và 24 dòng hàng
+  ---
+  duration_ms: 453.769209
+  type: 'test'
+  ...
+# availability HTTP p95=8.9ms (30 requests, 12 fixture warehouses × 24 items)
+# Subtest: TC-035 QD-01: cho phép sửa liên hệ khi lập và hủy vận đơn nháp
+ok 37 - TC-035 QD-01: cho phép sửa liên hệ khi lập và hủy vận đơn nháp
+  ---
+  duration_ms: 377.387042
+  type: 'test'
+  ...
+# Subtest: TC-039: gán, chuyển và gỡ kho có nhật ký, từ chối kho ngừng hoạt động
+ok 38 - TC-039: gán, chuyển và gỡ kho có nhật ký, từ chối kho ngừng hoạt động
+  ---
+  duration_ms: 438.415708
+  type: 'test'
+  ...
+# Subtest: TC-035: sau xác nhận, khóa dòng hàng và từ chối sửa lẫn liên hệ với số lượng
+ok 39 - TC-035: sau xác nhận, khóa dòng hàng và từ chối sửa lẫn liên hệ với số lượng
+  ---
+  duration_ms: 236.954583
+  type: 'test'
+  ...
+# Subtest: TC-040..043: chặn chuyển kho khi còn việc, xử lý sai lệch và bàn giao nhiệm vụ
+ok 40 - TC-040..043: chặn chuyển kho khi còn việc, xử lý sai lệch và bàn giao nhiệm vụ
+  ---
+  duration_ms: 1180.001625
+  type: 'test'
+  ...
+# Subtest: TC-046, TC-042: sửa, hủy nháp giữ nguyên số dư và khóa thao tác sau bàn giao
+ok 41 - TC-046, TC-042: sửa, hủy nháp giữ nguyên số dư và khóa thao tác sau bàn giao
+  ---
+  duration_ms: 1010.549834
+  type: 'test'
+  ...
+# Subtest: TC-002, TC-004: từ chối đăng nhập đồng nhất và chặn ghi với phiên không hợp lệ
+ok 42 - TC-002, TC-004: từ chối đăng nhập đồng nhất và chặn ghi với phiên không hợp lệ
+  ---
+  duration_ms: 1119.989583
+  type: 'test'
+  ...
+1..42
+# tests 42
+# suites 0
+# pass 42
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 22282.029833

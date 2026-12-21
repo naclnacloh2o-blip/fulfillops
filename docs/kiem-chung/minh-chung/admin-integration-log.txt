@@ -1,0 +1,153 @@
+
+> @fulfillops/backend@0.1.0 test:admin:integration
+> node --test test/admin-users-http.cjs
+
+TAP version 13
+# Subtest: TC-008: bootstrap is idempotent, account operations are Admin-only and auditable
+not ok 1 - TC-008: bootstrap is idempotent, account operations are Admin-only and auditable
+  ---
+  duration_ms: 13.242125
+  type: 'test'
+  location: '/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:40:1'
+  failureType: 'hookFailed'
+  error: |-
+    Use a fresh disposable test database without existing Admin accounts.
+    
+    3 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:28:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: TC-001/003: Admin can restore its session and log out only the current device
+not ok 2 - TC-001/003: Admin can restore its session and log out only the current device
+  ---
+  duration_ms: 0.31425
+  type: 'test'
+  location: '/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:67:1'
+  failureType: 'hookFailed'
+  error: |-
+    Use a fresh disposable test database without existing Admin accounts.
+    
+    3 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:28:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: TC-006: warehouse staff can read products but price is omitted from list and detail
+not ok 3 - TC-006: warehouse staff can read products but price is omitted from list and detail
+  ---
+  duration_ms: 0.035125
+  type: 'test'
+  location: '/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:77:1'
+  failureType: 'hookFailed'
+  error: |-
+    Use a fresh disposable test database without existing Admin accounts.
+    
+    3 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:28:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: TC-010: password reset, role change and disable each revoke every prior session
+not ok 4 - TC-010: password reset, role change and disable each revoke every prior session
+  ---
+  duration_ms: 0.024167
+  type: 'test'
+  location: '/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:92:1'
+  failureType: 'hookFailed'
+  error: |-
+    Use a fresh disposable test database without existing Admin accounts.
+    
+    3 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:28:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: TC-011: staff with open work can be disabled and must hand off before changing role
+not ok 5 - TC-011: staff with open work can be disabled and must hand off before changing role
+  ---
+  duration_ms: 0.03475
+  type: 'test'
+  location: '/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:112:1'
+  failureType: 'hookFailed'
+  error: |-
+    Use a fresh disposable test database without existing Admin accounts.
+    
+    3 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:28:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: TC-009: the last active Admin is protected even during simultaneous changes
+not ok 6 - TC-009: the last active Admin is protected even during simultaneous changes
+  ---
+  duration_ms: 0.026084
+  type: 'test'
+  location: '/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:149:1'
+  failureType: 'hookFailed'
+  error: |-
+    Use a fresh disposable test database without existing Admin accounts.
+    
+    3 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/Users/luongtuananh/Documents/GitHub/fulfillops/backend/test/admin-users-http.cjs:28:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 0
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 69.960666
+npm error Lifecycle script `test:admin:integration` failed with error:
+npm error code 1
+npm error path /Users/luongtuananh/Documents/GitHub/fulfillops/backend
+npm error workspace @fulfillops/backend@0.1.0
+npm error location /Users/luongtuananh/Documents/GitHub/fulfillops/backend
+npm error command failed
+npm error command sh -c node --test test/admin-users-http.cjs

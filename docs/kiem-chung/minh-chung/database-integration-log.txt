@@ -1,0 +1,26 @@
+
+> @fulfillops/backend@0.1.0 test:database
+> node --test test/database.integration.test.cjs
+
+TAP version 13
+# Subtest: migration tạo đủ chín bảng nghiệp vụ, index production và ba tài khoản demo
+ok 1 - migration tạo đủ chín bảng nghiệp vụ, index production và ba tài khoản demo
+  ---
+  duration_ms: 20.170125
+  type: 'test'
+  ...
+# Subtest: constraint chặn giá âm, mã trùng và khóa ngoại sai trong transaction rollback
+ok 2 - constraint chặn giá âm, mã trùng và khóa ngoại sai trong transaction rollback
+  ---
+  duration_ms: 9.279792
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 87.522833

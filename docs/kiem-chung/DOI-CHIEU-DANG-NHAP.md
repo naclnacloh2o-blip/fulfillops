@@ -24,3 +24,6 @@
 - **Đề xuất làm rõ cho `TC-004` (`docs/sprint-3/04-test-cases.md`):**
   > Tách rõ điều kiện tiền đề bắt đầu khi **đã có phiên**. Đăng nhập lần đầu có `Origin` (chưa có `CSRF`) trả `200`; sau khi có phiên, lệnh ghi dữ liệu và đăng xuất thiếu/sai `Origin` hoặc `CSRF` bị từ chối (`403`, hoặc `400`/`403` theo test tích hợp); đăng xuất hợp lệ trả `204`; dùng phiên hết hạn hoặc đã thu hồi trả `401`.
 - **Ghi chú nhãn test:** `TC-004` ở Sprint 1 (`docs/testing/test-cases-sprint-1.md:16`) kiểm thử phân quyền đọc catalog (`401`/`403`), khác phạm vi với `TC-004` ở Sprint 3 (`AC-01.4`). Giữ nguyên mã và ghi chú rõ phạm vi Sprint 3.
+
+## 3. Bằng chứng chạy thực tế
+- Log chạy bài test tích hợp `TC-002, TC-004`: [dang-nhap-log.txt](minh-chung/dang-nhap-log.txt)

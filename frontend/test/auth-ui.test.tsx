@@ -24,6 +24,7 @@ Object.defineProperty(globalThis, "navigator", {
 const { render, screen, fireEvent, cleanup, waitFor } =
   await import("@testing-library/react");
 const { App } = await import("../src/app/App");
+const { saveThemePreference } = await import("../src/shared/ui/theme");
 const session = {
   user: { id: "demo", username: "warehouse01", role: "WAREHOUSE_STAFF" },
   session_expires_at: "2099-01-01T00:00:00.000Z",
@@ -38,7 +39,11 @@ afterEach(() => {
   cleanup();
   window.history.replaceState(null, "", "/");
   document.cookie = "fulfillops_csrf=; Max-Age=0; path=/";
-  window.localStorage.removeItem("fulfillops-theme");
+  try {
+    window.localStorage.removeItem("fulfillops-theme");
+  } catch {
+    // Một số ca kiểm thử chủ động mô phỏng trình duyệt chặn Storage.
+  }
   delete document.documentElement.dataset.theme;
   document.documentElement.style.colorScheme = "";
 });
@@ -63,7 +68,14 @@ test("giao diện login → workspace đúng role → logout với CSRF", async 
     }
     if (path.startsWith("/api/orders?")) {
       return json({
-        items: [{ id: "o1", order_code: "dh-ui-001", status: "DRAFT", item_type_count: 1 }],
+        items: [
+          {
+            id: "o1",
+            order_code: "dh-ui-001",
+            status: "DRAFT",
+            item_type_count: 1,
+          },
+        ],
         pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1 },
       });
     }
@@ -113,14 +125,116 @@ test("dark mode follows the saved choice across app reloads", async () => {
   assert.equal(document.documentElement.dataset.theme, "dark");
 });
 
+test("dark mode follows the system choice when no preference was saved", async () => {
+  const previousMatchMedia = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: (query: string) => ({
+      matches: query === "(prefers-color-scheme: dark)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }),
+  });
+  try {
+    globalThis.fetch = async () =>
+      json({ code: "AUTHENTICATION_REQUIRED" }, 401);
+    render(<App />);
+    assert.ok(
+      await screen.findByRole("button", { name: "Chuyển sang giao diện sáng" }),
+    );
+    assert.equal(document.documentElement.dataset.theme, "dark");
+    assert.equal(window.localStorage.getItem("fulfillops-theme"), null);
+  } finally {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: previousMatchMedia,
+    });
+  }
+});
+
+test("blocked Storage keeps the app usable and the manual theme in memory", async () => {
+  const storageDescriptor = Object.getOwnPropertyDescriptor(
+    window,
+    "localStorage",
+  );
+  assert.ok(storageDescriptor);
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    get() {
+      throw new DOMException("Storage blocked", "SecurityError");
+    },
+  });
+  try {
+    globalThis.fetch = async () =>
+      json({ code: "AUTHENTICATION_REQUIRED" }, 401);
+    render(<App />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Chuyển sang giao diện tối" }),
+    );
+    assert.ok(
+      await screen.findByRole("button", { name: "Chuyển sang giao diện sáng" }),
+    );
+    assert.equal(document.documentElement.dataset.theme, "dark");
+    assert.ok(screen.getByLabelText("Tên đăng nhập"));
+  } finally {
+    Object.defineProperty(window, "localStorage", storageDescriptor);
+  }
+});
+
+test("failed Storage reads and writes keep the app usable", async () => {
+  const storageDescriptor = Object.getOwnPropertyDescriptor(
+    window,
+    "localStorage",
+  );
+  assert.ok(storageDescriptor);
+  const blockedStorage = {
+    getItem() {
+      throw new DOMException("Storage blocked", "SecurityError");
+    },
+    setItem() {
+      throw new DOMException("Storage blocked", "SecurityError");
+    },
+    removeItem() {
+      throw new DOMException("Storage blocked", "SecurityError");
+    },
+  } as unknown as Storage;
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    get() {
+      return blockedStorage;
+    },
+  });
+  try {
+    assert.doesNotThrow(() => saveThemePreference("system"));
+    globalThis.fetch = async () =>
+      json({ code: "AUTHENTICATION_REQUIRED" }, 401);
+    render(<App />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Chuyển sang giao diện tối" }),
+    );
+    assert.ok(
+      await screen.findByRole("button", { name: "Chuyển sang giao diện sáng" }),
+    );
+    assert.equal(document.documentElement.dataset.theme, "dark");
+    assert.ok(screen.getByLabelText("Tên đăng nhập"));
+  } finally {
+    Object.defineProperty(window, "localStorage", storageDescriptor);
+  }
+});
+
 test("TC-038: workspace reports the API and database states independently", async () => {
   globalThis.fetch = async (input) => {
     const path = String(input);
     if (path === "/api/auth/me") {
-      return json({ ...session, user: { id: "co", username: "coordinator01", role: "COORDINATOR" } });
+      return json({
+        ...session,
+        user: { id: "co", username: "coordinator01", role: "COORDINATOR" },
+      });
     }
     if (path === "/api/health") return json({ status: "ok" });
-    if (path === "/api/health/database") return json({ code: "DATABASE_UNAVAILABLE" }, 503);
+    if (path === "/api/health/database")
+      return json({ code: "DATABASE_UNAVAILABLE" }, 503);
     throw new Error("unexpected request " + path);
   };
   render(<App />);

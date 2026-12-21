@@ -1286,7 +1286,7 @@ pre {
 }
 
 .feature-bottom:hover {
-  color: var(--brand-dark);
+  color: var(--brand-accent);
 }
 
 .workspace-note {

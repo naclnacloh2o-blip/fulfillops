@@ -4,8 +4,12 @@ export type ThemePreference = Theme | "system";
 const THEME_STORAGE_KEY = "fulfillops-theme";
 
 export function readThemePreference(): ThemePreference {
-  const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-  return stored === "light" || stored === "dark" ? stored : "system";
+  try {
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return stored === "light" || stored === "dark" ? stored : "system";
+  } catch {
+    return "system";
+  }
 }
 
 export function getSystemTheme(): Theme {
@@ -20,6 +24,11 @@ export function applyTheme(theme: Theme) {
 }
 
 export function saveThemePreference(preference: ThemePreference) {
-  if (preference === "system") window.localStorage.removeItem(THEME_STORAGE_KEY);
-  else window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+  try {
+    const storage = window.localStorage;
+    if (preference === "system") storage.removeItem(THEME_STORAGE_KEY);
+    else storage.setItem(THEME_STORAGE_KEY, preference);
+  } catch {
+    // Giữ lựa chọn trong state khi trình duyệt không cho phép dùng Storage.
+  }
 }

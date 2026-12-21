@@ -12,7 +12,12 @@ import {
   MOVEMENT_TYPE_LABELS,
   StatusBadge,
 } from "../../shared/ui/ops-ui";
-import { formatVnd, UNIT_LABELS, type ProductUnit } from "../orders/orders-api";
+import {
+  formatVnd,
+  formatVnDateTime,
+  UNIT_LABELS,
+  type ProductUnit,
+} from "../orders/orders-api";
 import {
   catalogApi,
   type InventoryItem,
@@ -29,6 +34,15 @@ const emptyProduct = {
   unit_weight_kg: "",
 };
 const emptyWarehouse = { warehouse_code: "", name: "", address: "" };
+const emptyMovementFilters = { movementType: "", from: "", to: "" };
+type MovementFilters = typeof emptyMovementFilters;
+
+function movementDateBoundary(value: string, inclusiveEnd: boolean) {
+  const midnight = new Date(`${value}T00:00:00+07:00`).getTime();
+  return new Date(
+    midnight + (inclusiveEnd ? 24 * 60 * 60 * 1000 : 0),
+  ).toISOString();
+}
 
 function errorText(error: unknown, fallback: string) {
   if (!(error instanceof Error)) return fallback;
@@ -94,8 +108,13 @@ export function CatalogInventoryPage({
   >(null);
   const [editWarehouseId, setEditWarehouseId] = useState<string | null>(null);
   const [movements, setMovements] = useState<InventoryMovement[] | null>(null);
+  const [movementLoadFailed, setMovementLoadFailed] = useState(false);
   const [movementPage, setMovementPage] = useState(1);
   const [movementTotalPages, setMovementTotalPages] = useState(1);
+  const [movementFilters, setMovementFilters] =
+    useState<MovementFilters>(emptyMovementFilters);
+  const [appliedMovementFilters, setAppliedMovementFilters] =
+    useState<MovementFilters>(emptyMovementFilters);
   const [loadedPair, setLoadedPair] = useState<{
     key: string;
     item: InventoryItem | null;
@@ -130,6 +149,7 @@ export function CatalogInventoryPage({
     setPage(1);
     setProductId("");
     setMovements(null);
+    setMovementLoadFailed(false);
   }, [mode]);
 
   const loadProducts = useCallback(
@@ -386,7 +406,10 @@ export function CatalogInventoryPage({
     setQuantity(item ? String(item.quantity) : "");
   }
 
-  async function showMovements(nextPage = movementPage) {
+  async function showMovements(
+    nextPage = 1,
+    filters = appliedMovementFilters,
+  ) {
     if (!warehouseId || !productId) return;
     setBusy(true);
     setError("");
@@ -394,12 +417,24 @@ export function CatalogInventoryPage({
       const response = await catalogApi.listMovements(
         warehouseId,
         productId,
-        nextPage,
+        {
+          page: nextPage,
+          movement_type: filters.movementType || undefined,
+          from: filters.from
+            ? movementDateBoundary(filters.from, false)
+            : undefined,
+          to: filters.to ? movementDateBoundary(filters.to, true) : undefined,
+        },
       );
       setMovements(response.items);
       setMovementPage(response.pagination.page);
       setMovementTotalPages(Math.max(1, response.pagination.total_pages));
+      setMovementLoadFailed(false);
     } catch (err) {
+      setMovements([]);
+      setMovementPage(1);
+      setMovementTotalPages(1);
+      setMovementLoadFailed(true);
       setError(
         err instanceof Error
           ? err.message
@@ -408,6 +443,27 @@ export function CatalogInventoryPage({
     } finally {
       setBusy(false);
     }
+  }
+
+  function applyMovementFilters(event: FormEvent) {
+    event.preventDefault();
+    if (
+      movementFilters.from &&
+      movementFilters.to &&
+      movementFilters.from > movementFilters.to
+    ) {
+      setError("Ngày bắt đầu không được sau ngày kết thúc.");
+      return;
+    }
+    const filters = { ...movementFilters };
+    setAppliedMovementFilters(filters);
+    void showMovements(1, filters);
+  }
+
+  function clearMovementFilters() {
+    setMovementFilters(emptyMovementFilters);
+    setAppliedMovementFilters(emptyMovementFilters);
+    void showMovements(1, emptyMovementFilters);
   }
 
   return (
@@ -1009,6 +1065,8 @@ export function CatalogInventoryPage({
                       setLoadedPair(null);
                       setProductId(e.target.value);
                       setMovements(null);
+                      setMovementFilters(appliedMovementFilters);
+                      setMovementLoadFailed(false);
                       setMovementPage(1);
                     }}
                   >
@@ -1105,64 +1163,166 @@ export function CatalogInventoryPage({
             {movements && (
               <div className="movement-list">
                 <h3>Lịch sử biến động tồn kho</h3>
-                {movements.length === 0 ? (
-                  <EmptyState
-                    compact
-                    title="Chưa phát sinh biến động"
-                    description="Các phiếu khởi tạo, điều chỉnh, giữ hàng và xuất kho sẽ hiển thị tại đây."
-                  />
-                ) : (
-                  movements.map((movement) => (
-                    <article key={movement.id}>
-                      <div className="badge-group">
-                        <StatusBadge
-                          tone={
-                            movement.delta_on_hand > 0
-                              ? "success"
-                              : movement.delta_on_hand < 0
-                                ? "warning"
-                                : "info"
-                          }
-                          label={
-                            MOVEMENT_TYPE_LABELS[movement.movement_type] ??
-                            "Biến động tồn"
-                          }
-                        />
-                        <span className="code-tag">
-                          {movement.movement_type}
-                        </span>
-                        <span>
-                          Tồn {movement.before_on_hand ?? "Chưa khai báo"} →{" "}
+                <form
+                  className="ops-grid ops-grid--2"
+                  aria-label="Lọc lịch sử biến động"
+                  onSubmit={applyMovementFilters}
+                >
+                  <label>
+                    Loại biến động
+                    <select
+                      aria-label="Loại biến động"
+                      value={movementFilters.movementType}
+                      onChange={(event) =>
+                        setMovementFilters((current) => ({
+                          ...current,
+                          movementType: event.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">Tất cả loại</option>
+                      {Object.entries(MOVEMENT_TYPE_LABELS).map(
+                        ([type, label]) => (
+                          <option key={type} value={type}>
+                            {label}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                  <label>
+                    Từ ngày
+                    <input
+                      aria-label="Từ ngày"
+                      type="date"
+                      value={movementFilters.from}
+                      onChange={(event) =>
+                        setMovementFilters((current) => ({
+                          ...current,
+                          from: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label>
+                    Đến ngày
+                    <input
+                      aria-label="Đến ngày"
+                      type="date"
+                      value={movementFilters.to}
+                      onChange={(event) =>
+                        setMovementFilters((current) => ({
+                          ...current,
+                          to: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <div className="ops-card__footer-end">
+                    <button
+                      className="primary-button compact"
+                      type="submit"
+                      disabled={busy}
+                    >
+                      Lọc lịch sử
+                    </button>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={clearMovementFilters}
+                    >
+                      Xóa bộ lọc
+                    </button>
+                  </div>
+                </form>
+                {!movementLoadFailed &&
+                  (movements.length === 0 ? (
+                    <EmptyState
+                      compact
+                      title="Không có biến động phù hợp"
+                      description="Thử đổi khoảng ngày hoặc loại biến động."
+                    />
+                  ) : (
+                    movements.map((movement) => (
+                      <article key={movement.id}>
+                        <div className="badge-group">
+                          <StatusBadge
+                            tone={
+                              movement.delta_on_hand > 0
+                                ? "success"
+                                : movement.delta_on_hand < 0
+                                  ? "warning"
+                                  : "info"
+                            }
+                            label={
+                              MOVEMENT_TYPE_LABELS[movement.movement_type] ??
+                              "Biến động tồn"
+                            }
+                          />
+                          <span className="code-tag">
+                            {movement.movement_type}
+                          </span>
+                        </div>
+                        <div>
+                          Tồn thực tế:{" "}
+                          {movement.before_on_hand ?? "Chưa khai báo"} →{" "}
                           <strong>{movement.after_on_hand}</strong> (
                           {movement.delta_on_hand >= 0 ? "+" : ""}
                           {movement.delta_on_hand})
-                        </span>
-                      </div>
-                      <small>
-                        {new Date(movement.created_at).toLocaleString("vi-VN")}{" "}
-                        · Người thực hiện: {movement.actor_id}
-                        {movement.reason ? ` · Ghi chú: ${movement.reason}` : ""}
-                      </small>
-                    </article>
-                  ))
+                        </div>
+                        <div>
+                          Tồn giữ:{" "}
+                          {movement.before_reserved ?? "Chưa khai báo"} →{" "}
+                          <strong>{movement.after_reserved}</strong> (
+                          {movement.delta_reserved >= 0 ? "+" : ""}
+                          {movement.delta_reserved})
+                        </div>
+                        <small>
+                          {formatVnDateTime(movement.created_at)}{" "}
+                          · Người thực hiện: {movement.actor_id}
+                          {movement.reason
+                            ? ` · Ghi chú: ${movement.reason}`
+                            : ""}
+                          {movement.reference_type
+                            ? ` · Nghiệp vụ nguồn: ${movement.reference_type}`
+                            : ""}
+                          {movement.reference_id
+                            ? ` · Mã: ${movement.reference_id}`
+                            : ""}
+                        </small>
+                      </article>
+                    ))
+                  ))}
+                {!movementLoadFailed && (
+                  <div className="pagination">
+                    <button
+                      disabled={busy || movementPage <= 1}
+                      onClick={() =>
+                        void showMovements(
+                          movementPage - 1,
+                          appliedMovementFilters,
+                        )
+                      }
+                    >
+                      ← Mới hơn
+                    </button>
+                    <span>
+                      Trang {movementPage}/{movementTotalPages}
+                    </span>
+                    <button
+                      disabled={busy || movementPage >= movementTotalPages}
+                      onClick={() =>
+                        void showMovements(
+                          movementPage + 1,
+                          appliedMovementFilters,
+                        )
+                      }
+                    >
+                      Cũ hơn →
+                    </button>
+                  </div>
                 )}
-                <div className="pagination">
-                  <button
-                    disabled={busy || movementPage <= 1}
-                    onClick={() => void showMovements(movementPage - 1)}
-                  >
-                    ← Mới hơn
-                  </button>
-                  <span>
-                    Trang {movementPage}/{movementTotalPages}
-                  </span>
-                  <button
-                    disabled={busy || movementPage >= movementTotalPages}
-                    onClick={() => void showMovements(movementPage + 1)}
-                  >
-                    Cũ hơn →
-                  </button>
-                </div>
               </div>
             )}
           </section>

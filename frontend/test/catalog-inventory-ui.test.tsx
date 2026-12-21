@@ -224,7 +224,7 @@ test("TC-036 inventory: phân biệt 0/unknown và gửi optimistic version", as
   assert.ok(await screen.findByText(/chưa ghi nhận tồn kho/i));
 });
 
-test("TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọc khi phân trang", async () => {
+async function openMovementHistory() {
   const movementPaths: string[] = [];
   globalThis.fetch = async (input) => {
     const path = String(input);
@@ -242,9 +242,9 @@ test("TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọ
           before_reserved: 0,
           delta_reserved: 0,
           after_reserved: 0,
-          reason: "Kiểm kê",
+          reason: path.includes("/p2/") ? "Kiểm kê SP-02" : "Kiểm kê SP-01",
           actor_id: "u1",
-          created_at: "2026-03-01T10:00:00.000Z",
+          created_at: "2026-02-28T17:00:00.000Z",
           reference_type: "MANUAL",
         }],
         pagination: {
@@ -264,6 +264,9 @@ test("TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọ
       return json(page([{
         id: "p1", product_code: "SP-01", name: "Bàn phím", unit: "cai",
         current_unit_price_vnd: "250000", unit_weight_kg: null, active: true,
+      }, {
+        id: "p2", product_code: "SP-02", name: "Chuột", unit: "cai",
+        current_unit_price_vnd: "100000", unit_weight_kg: null, active: true,
       }]));
     return json({
       ...page([{
@@ -289,7 +292,51 @@ test("TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọ
   fireEvent.click(
     await screen.findByRole("button", { name: "Xem lịch sử biến động" }),
   );
-  assert.ok(await screen.findByText(/Ghi chú: Kiểm kê/));
+  await screen.findByText(/Ghi chú: Kiểm kê SP-01/);
+  return { movementPaths, productSelect };
+}
+
+test("TC-024 inventory: đổi sản phẩm bỏ lựa chọn chưa áp dụng, giữ đúng bộ lọc đã gửi", async () => {
+  const { movementPaths, productSelect } = await openMovementHistory();
+  const type = screen.getByLabelText("Loại biến động");
+  const from = screen.getByLabelText("Từ ngày");
+  fireEvent.change(type, { target: { value: "ADJUST" } });
+  fireEvent.change(from, { target: { value: "2026-03-01" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lọc lịch sử" }));
+  await waitFor(() => assert.equal(productSelect.hasAttribute("disabled"), false));
+  assert.equal(movementPaths.length, 2);
+
+  fireEvent.change(type, { target: { value: "RESERVE" } });
+  fireEvent.change(from, { target: { value: "2026-03-02" } });
+  fireEvent.change(productSelect, { target: { value: "p2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Xem lịch sử biến động" }));
+  await screen.findByText(/Ghi chú: Kiểm kê SP-02/);
+  const url = new URL(movementPaths.at(-1)!, "http://localhost");
+  assert.equal(url.pathname, "/api/warehouses/w1/inventory/p2/movements");
+  assert.equal(url.searchParams.get("page"), "1");
+  assert.equal(url.searchParams.get("movement_type"), "ADJUST");
+  assert.equal(url.searchParams.get("from"), "2026-02-28T17:00:00.000Z");
+  assert.equal((screen.getByLabelText("Loại biến động") as HTMLSelectElement).value, "ADJUST");
+  assert.equal((screen.getByLabelText("Từ ngày") as HTMLInputElement).value, "2026-03-01");
+  assert.match(screen.getByRole("article").textContent ?? "", /ADJUST/);
+  assert.equal(screen.queryByText(/Kiểm kê SP-01/), null);
+});
+
+test("TC-024 inventory: hiển thị đầu ngày Việt Nam dù máy đang dùng UTC", async (t) => {
+  const previous = process.env.TZ;
+  t.after(() => {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  });
+  process.env.TZ = "UTC";
+  await openMovementHistory();
+  const card = screen.getByRole("article").textContent ?? "";
+  assert.match(card, /00:00:00/);
+  assert.match(card, /0?1\/0?3\/(?:20)?26/);
+});
+
+test("TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọc khi phân trang", async () => {
+  const { movementPaths } = await openMovementHistory();
 
   fireEvent.change(screen.getByLabelText("Loại biến động"), {
     target: { value: "ADJUST" },
@@ -553,4 +600,3 @@ test("TC-024 inventory: xóa kết quả cũ khi lọc lỗi và nạp lại khi
   assert.equal(new URL(movementPaths[1], "http://localhost").searchParams.get("movement_type"), "RELEASE");
   assert.equal(new URL(movementPaths[2], "http://localhost").searchParams.get("movement_type"), "RELEASE");
 });
-

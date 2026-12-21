@@ -12,7 +12,12 @@ import {
   MOVEMENT_TYPE_LABELS,
   StatusBadge,
 } from "../../shared/ui/ops-ui";
-import { formatVnd, UNIT_LABELS, type ProductUnit } from "../orders/orders-api";
+import {
+  formatVnd,
+  formatVnDateTime,
+  UNIT_LABELS,
+  type ProductUnit,
+} from "../orders/orders-api";
 import {
   catalogApi,
   type InventoryItem,
@@ -1060,6 +1065,7 @@ export function CatalogInventoryPage({
                       setLoadedPair(null);
                       setProductId(e.target.value);
                       setMovements(null);
+                      setMovementFilters(appliedMovementFilters);
                       setMovementLoadFailed(false);
                       setMovementPage(1);
                     }}
@@ -1273,7 +1279,7 @@ export function CatalogInventoryPage({
                           {movement.delta_reserved})
                         </div>
                         <small>
-                          {new Date(movement.created_at).toLocaleString("vi-VN")}{" "}
+                          {formatVnDateTime(movement.created_at)}{" "}
                           · Người thực hiện: {movement.actor_id}
                           {movement.reason
                             ? ` · Ghi chú: ${movement.reason}`

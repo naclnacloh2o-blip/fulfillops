@@ -133,7 +133,7 @@ Mỗi liên kết dưới đây phản ánh đúng quan hệ giải quyết vấ
 | `TC-021` | `AC-09.2` | `UC-09` | `FEAT-05` |
 | `TC-022` | `AC-09.3`, `NFR-05` | `UC-09` | `FEAT-05` |
 | `TC-023` | `AC-09.4`, `AC-07.4` | `UC-09`, `UC-07` | `FEAT-05`, `FEAT-04` |
-| `TC-024` | `AC-10.1`, `AC-10.2`, `NFR-06`, `NFR-09` | `UC-10` | `FEAT-05` · bộ lọc read-only trên endpoint lịch sử hiện có |
+| `TC-024` | `AC-10.1`, `AC-10.2`, `NFR-06`, `NFR-09` | `UC-10` | `FEAT-05` |
 | `TC-025` | `AC-11.1`, `AC-11.2`, `NFR-08` | `UC-11` | `FEAT-06` |
 | `TC-026` | `AC-11.3` | `UC-11` | `FEAT-06` |
 | `TC-027` | `AC-12.1`, `NFR-04` | `UC-12` | `FEAT-06` |
@@ -181,7 +181,7 @@ Mỗi cụm PBI và Use Case đối chiếu trực tiếp với mã nguồn tron
 | :--- | :--- | :--- | :--- |
 | `PBI-01` · `UC-01..03` | `AC-01.1..03.4` | `modules/auth`, `modules/admin/admin-users*` | `TC-001`–`TC-011`: **11/11 PASS** (`admin-users-http.cjs`, `auth-api.integration.test.cjs`, `sprint3-orders.integration.test.cjs`). |
 | `PBI-02` · `UC-04` | `AC-04.1..04.3` | `modules/admin/admin-carriers*`, `modules/transport` | `TC-012`, `TC-013`: **2/2 PASS** (`sprint3-catalog-inventory-http.cjs`, `sprint3-inactive-lifecycle.integration.test.cjs`). |
-| `PBI-03` · `UC-05..10` | `AC-05.1..10.2` | `modules/products`, `modules/warehouses`, `modules/inventory` | `TC-014`–`TC-024`: **11/11 PASS** (`catalog.test.cjs`, `inventory.test.cjs`, `sprint3-catalog-inventory-http.cjs`, `sprint3-inactive-lifecycle.integration.test.cjs`). |
+| `PBI-03` · `UC-05..10` | `AC-05.1..10.2` | `modules/products`, `modules/warehouses`, `modules/inventory` | `TC-014`–`TC-024`: **11/11 PASS** (`catalog.test.cjs`, `inventory.test.cjs`, `sprint3-catalog-inventory-http.cjs`, `sprint3-inactive-lifecycle.integration.test.cjs`). Với `TC-024`, đối chiếu thêm [bộ lọc, số dư và thử lại trên giao diện với API giả lập](../../frontend/test/catalog-inventory-ui.test.tsx) và [số dư, quyền đọc và tính bất biến qua HTTP](../../backend/test/sprint3-catalog-extra.integration.test.cjs). |
 | `PBI-04` · `UC-11..13` | `AC-11.1..13.2` | `modules/orders`, `orders/csv-order-import` | `TC-025`–`TC-029`: **5/5 PASS** (`sprint3-orders.integration.test.cjs`, `sprint3-csv-http.integration.test.cjs`). |
 | `PBI-05` · `UC-14..16` | `AC-14.1..16.4` | `modules/orders`, `modules/fulfillment/reserve-order-allocation`, `modules/transport` | `TC-030`–`TC-038`: **9/9 PASS** (bao gồm `TC-035` sửa liên hệ `QD-01` từ PR #6 `667aa0b`). |
 | `PBI-06` · `UC-17..19` | `AC-17.1..19.3` | `modules/fulfillment` (`updateTask`, `PATCH /api/fulfillment/tasks/:id`), `FulfillmentPage.tsx` | `TC-039`–`TC-044`: **6/6 PASS** (bao gồm `TC-042` chuyển giao nhiệm vụ có lý do từ PR #7 `938e474` và `sprint3-task-lifecycle.integration.test.cjs`). |

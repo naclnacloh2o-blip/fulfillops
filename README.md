@@ -1,6 +1,6 @@
-> **Nhóm 14 · [Đang nhận việc phần B](docs/kiem-chung/README.md)** · Phần A đã ghép đủ 4/4 vào [main tại a788df6](https://github.com/naclnacloh2o-blip/fulfillops/commit/a788df6b0b62165816a952363ab12e7c2a77076e).
+> **Nhóm 14 · [Nhận việc phần B](docs/kiem-chung/README.md)** · [Danh sách còn lại](docs/kiem-chung/phan-b/TON-DONG.md) · [Cách tái hiện](docs/kiem-chung/phan-b/TAI-HIEN.md) · [Prompt cho AI](docs/kiem-chung/phan-b/PROMPT.md)
 >
-> Nhánh này dùng để đọc checklist. Tạo nhánh sửa từ main mới nhất. [Xem cách nhận việc và prompt](docs/kiem-chung/PROMPT.md). Các số liệu trong README gốc bên dưới thuộc đợt nghiệm thu trước.
+> Nhánh `qa/doi-chieu-sprint-3` lưu tài liệu và bằng chứng. Tạo nhánh sửa từ `origin/main` mới nhất. Phần A và lịch sử kho #11 đã ghép. Hướng dẫn dự án bên dưới thuộc bản cũ của nhánh QA.
 
 # FulfillOps — Hệ thống điều phối thực hiện đơn hàng
 

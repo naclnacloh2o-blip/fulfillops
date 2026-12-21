@@ -1,0 +1,29 @@
+
+> fulfillops@0.1.0 build
+> npm run build --workspaces --if-present
+
+
+> @fulfillops/frontend@0.1.0 build
+> npm run check && vite build
+
+
+> @fulfillops/frontend@0.1.0 check
+> tsc --noEmit
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 35 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                            0.57 kB │ gzip:   0.37 kB
+dist/assets/empty-parcel-DnXzJSRk.jpg     57.96 kB
+dist/assets/parcel-barcode-BoRZUCNl.jpg   75.34 kB
+dist/assets/carrier-truck-Cprh-0IY.jpg   128.33 kB
+dist/assets/warehouse-ops-CyS0WpLF.jpg   168.66 kB
+dist/assets/index-TPp9Nlg7.css            32.71 kB │ gzip:   6.74 kB
+dist/assets/index-B0FtQuOr.js            371.62 kB │ gzip: 103.21 kB
+
+✓ built in 467ms
+
+> @fulfillops/backend@0.1.0 build
+> nest build

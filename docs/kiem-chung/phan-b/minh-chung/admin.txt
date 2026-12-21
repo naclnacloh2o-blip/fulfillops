@@ -1,0 +1,18 @@
+
+> @fulfillops/backend@0.1.0 test:admin:integration
+> node --test test/admin-users-http.cjs
+
+✔ TC-008: bootstrap is idempotent, account operations are Admin-only and auditable (3097.9075ms)
+✔ TC-001/003: Admin can restore its session and log out only the current device (451.179084ms)
+✔ TC-006: warehouse staff can read products but price is omitted from list and detail (969.5805ms)
+✔ TC-010: password reset, role change and disable each revoke every prior session (3228.255375ms)
+✔ TC-011: staff with open work can be disabled and must hand off before changing role (2512.790666ms)
+✔ TC-009: the last active Admin is protected even during simultaneous changes (976.407833ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11413.741083

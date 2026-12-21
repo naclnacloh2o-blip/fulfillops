@@ -1,0 +1,11 @@
+
+> fulfillops@0.1.0 check
+> npm run check --workspaces --if-present
+
+
+> @fulfillops/frontend@0.1.0 check
+> tsc --noEmit
+
+
+> @fulfillops/backend@0.1.0 check
+> tsc --noEmit

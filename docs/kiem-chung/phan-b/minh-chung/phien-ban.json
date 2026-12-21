@@ -1,0 +1,38 @@
+{
+  "repo": "naclnacloh2o-blip/fulfillops",
+  "checked_on": "2026-12-21",
+  "main": "57a5b56291dca7daa57417d0fa9faff60d32e77c",
+  "qa/doi-chieu-sprint-3": "7cbc21a38697c967de11dded9fdff5fb9b352449",
+  "pulls": [
+    {
+      "number": 17,
+      "state": "open",
+      "title": "docs: tách kỳ vọng TC-037 trước và sau bàn giao",
+      "html_url": "https://github.com/naclnacloh2o-blip/fulfillops/pull/17",
+      "merged_at": null,
+      "head_sha": "c897445054aa1011fab9e377a10bd6a91dcaa0f7",
+      "author": "phantrungkienpe-png",
+      "base": "main"
+    },
+    {
+      "number": 12,
+      "state": "open",
+      "title": "feat(frontend): add persistent dark mode",
+      "html_url": "https://github.com/naclnacloh2o-blip/fulfillops/pull/12",
+      "merged_at": null,
+      "head_sha": "070a3df1b21c838c375eb431c6dceb443dd49ceb",
+      "author": "giaotn",
+      "base": "main"
+    },
+    {
+      "number": 11,
+      "state": "closed",
+      "title": "feat(inventory): add read-only movement history filters",
+      "html_url": "https://github.com/naclnacloh2o-blip/fulfillops/pull/11",
+      "merged_at": "2026-12-21T09:15:02Z",
+      "head_sha": "45d66789e2caf099d095dec28d5e1505188f3d66",
+      "author": "giaotn",
+      "base": "main"
+    }
+  ]
+}

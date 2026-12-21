@@ -1,4 +1,6 @@
-# Tái hiện hai phản hồi đến muộn
+# Tái hiện hai lỗi phần A đã sửa
+
+> Tài liệu này dùng để xem lại lần kiểm cũ. Mở [tồn đọng phần B](phan-b/TON-DONG.md), [cách tái hiện](phan-b/TAI-HIEN.md) hoặc [prompt hiện hành](phan-b/PROMPT.md) để nhận việc.
 
 **Hai lỗi phần A đã sửa.** [Xem kết quả và việc phần B](README.md) · [Mã đơn](lam-ngay/02-ma-don.md) · [Thông báo](lam-ngay/04-thong-bao.md)
 

@@ -1,0 +1,64 @@
+{
+  "commit": "57a5b56291dca7daa57417d0fa9faff60d32e77c",
+  "doc04": 60,
+  "doc05": 60,
+  "trace_columns": [
+    {
+      "tc": "TC-023",
+      "line04": 58,
+      "line05": 135,
+      "only04": [],
+      "only05": [
+        "UC-07"
+      ]
+    },
+    {
+      "tc": "TC-035",
+      "line04": 77,
+      "line05": 147,
+      "only04": [
+        "NFR-04",
+        "NFR-05"
+      ],
+      "only05": []
+    },
+    {
+      "tc": "TC-049",
+      "line04": 105,
+      "line05": 161,
+      "only04": [],
+      "only05": [
+        "UC-07"
+      ]
+    },
+    {
+      "tc": "TC-054",
+      "line04": 117,
+      "line05": 166,
+      "only04": [],
+      "only05": [
+        "UC-07"
+      ]
+    }
+  ],
+  "outside_trace_columns": [
+    {
+      "tc": "TC-013",
+      "line04": 41,
+      "line05": 125,
+      "mentioned_outside_trace_column": [
+        "UC-20"
+      ]
+    },
+    {
+      "tc": "TC-048",
+      "line04": 104,
+      "line05": 160,
+      "mentioned_outside_trace_column": [
+        "UC-18"
+      ]
+    }
+  ],
+  "doc05_forward_reverse": [],
+  "note": "So mã ghi rõ trong bảng, không tự mở rộng khoảng mã viết tắt. Đọc ngữ cảnh và assertion trước khi kết luận."
+}

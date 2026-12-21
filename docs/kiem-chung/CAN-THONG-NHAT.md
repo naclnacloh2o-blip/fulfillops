@@ -1,4 +1,6 @@
-# Phần B · Các việc cần thống nhất sau phần A
+# Đối chiếu trước khi ghép #11
+
+> Tài liệu này dùng để xem lại lần kiểm cũ. Mở [tồn đọng phần B](phan-b/TON-DONG.md), [cách tái hiện](phan-b/TAI-HIEN.md) hoặc [prompt hiện hành](phan-b/PROMPT.md) để nhận việc.
 
 [Bảng nhận việc](README.md) · [Prompt](PROMPT.md) · [Bằng chứng sau #16](minh-chung/sau-pr16.json)
 

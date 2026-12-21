@@ -1,26 +1,27 @@
 # FulfillOps · Nhận việc phần B
 
-**Phần A đã ghép đủ 4/4 vào [main tại a788df6](https://github.com/naclnacloh2o-blip/fulfillops/commit/a788df6b0b62165816a952363ab12e7c2a77076e).** Nhắn tên việc vào nhóm, ví dụ “Mình nhận đối chiếu tài liệu”. Mỗi người chọn một việc để tránh sửa trùng.
+[**Đọc prompt**](phan-b/PROMPT.md) · [**Xem từng vấn đề**](phan-b/TON-DONG.md) · [**Chạy lại trên máy khác**](phan-b/TAI-HIEN.md) · [Kết quả UI, API và DB](phan-b/minh-chung/observations.json)
 
-[Prompt và cách lấy đúng nhánh](PROMPT.md) · [Cách tái hiện từng vấn đề](CAN-THONG-NHAT.md) · [Kết quả kiểm trên bản vừa ghép](minh-chung/sau-pr16.json)
+Đã kiểm ngày 21/12/2026 trên [main 57a5b56](https://github.com/naclnacloh2o-blip/fulfillops/commit/57a5b56291dca7daa57417d0fa9faff60d32e77c). Phần A đã xong 4/4. [Lịch sử kho #11](https://github.com/naclnacloh2o-blip/fulfillops/pull/11) đã ghép. Còn 5 nhóm việc bên dưới.
 
-## B · Ba việc có thể bắt đầu song song
+Nhắn tên việc vào nhóm để tránh sửa trùng. Nếu nhận một việc, ghi rõ mã B1–B5 trong yêu cầu gửi AI. Lấy code từ `origin/main` mới nhất và mở PR riêng vào `main`. Chỉ đọc tài liệu và lấy script từ nhánh QA này. Không gộp nhánh QA vào nhánh sửa.
 
-| Việc | Làm trước | Gửi lại gì |
+## B · Có thể bắt đầu ngay
+
+| Việc | Phạm vi | Khi gửi PR |
 |---|---|---|
-| **[Tài liệu và test](CAN-THONG-NHAT.md#so-du-sau-ban-giao)** | Tách TC-037 trước và sau bàn giao. Đối chiếu [nhãn test](CAN-THONG-NHAT.md#nhan-test) và [6 dòng truy vết](CAN-THONG-NHAT.md#truy-vet). | Bảng câu cũ, căn cứ, câu đề xuất. Giữ mã TC. Chờ chốt rồi một người cập nhật DOC-04 và DOC-05. |
-| **[Lịch sử kho](CAN-THONG-NHAT.md#loc-ton-kho)** | Phối hợp với Giao trên [PR #11](https://github.com/naclnacloh2o-blip/fulfillops/pull/11). Giữ bộ lọc đã hoạt động. Sửa trường hợp đổi lọc lỗi vẫn hiện dữ liệu cũ, bổ sung [tồn giữ và nguồn](CAN-THONG-NHAT.md#ton-dang-giu). | Ảnh và test khi chuyển từ giữ sang nhả gặp lỗi. Đối chiếu hai lần giữ 10 và 5, màn hình phải hiện `0 → 10 → 15` và đúng nguồn. |
-| **[Đăng nhập](CAN-THONG-NHAT.md#dang-nhap)** | Đối chiếu AC-01.4 và TC-004 theo thời điểm cấp phiên. | Bảng điều kiện đăng nhập, đăng xuất và ghi dữ liệu, kèm HTTP thực tế và câu sửa đề xuất. Giữ cơ chế xác thực hiện tại. |
+| [B1 · Tài liệu và test](phan-b/TON-DONG.md#b1) | Rà nhãn theo đúng Sprint, 4 dòng lệch ở cột truy vết và 2 dòng nhắc ngoài cột. Kiên đã tách TC-037 trong [#17](https://github.com/naclnacloh2o-blip/fulfillops/pull/17). Kiểm tra trạng thái PR trước khi sửa. | Ghi căn cứ cho từng dòng, kiểm hai chiều và bổ sung bằng chứng hoàn tác TC-035. Tránh sửa trùng TC-037. |
+| [B2 · Đăng nhập](phan-b/TON-DONG.md#b2) | Đồng bộ UC-01, AC-01.4 và TC-004 với thời điểm cấp phiên. | Đối chiếu HTTP khi đăng nhập, ghi đơn, đăng xuất và dùng lại phiên đã thu hồi. |
 
-## B · Ba việc cần chốt trước khi sửa
+## B · Cần thống nhất quy tắc trước khi đổi hành vi
 
-| Việc | Cần thống nhất | Cách nghiệm thu sau khi chốt |
+| Việc | Cần chốt | Cách nghiệm thu |
 |---|---|---|
-| **[Lỗi lưu CSV](CAN-THONG-NHAT.md#loi-luu-csv)** | Cách báo lỗi lưu khi không xác định được dòng. File mẫu ở A đã sửa xong. | Gây lỗi ghi đơn thứ hai trên DB thử. Không lưu dở lô, báo được cách xử lý và giữ kín thông tin hệ thống. |
-| **[Nhật ký](CAN-THONG-NHAT.md#pham-vi-nhat-ky)** | Với từng thao tác, xác định nguồn lý do do người nhập hoặc do hệ thống ghi. | Làm lại [ba thao tác](CAN-THONG-NHAT.md#ly-do), kiểm 6 bản ghi mới. Giữ nguyên dữ liệu lịch sử. |
-| **[Đơn hàng](CAN-THONG-NHAT.md#tien-do)** | Chốt số liệu từng sản phẩm và cách [lọc kết quả, hạn giao](CAN-THONG-NHAT.md#loc-don), kể cả đơn chưa có hạn. | Làm tiến độ trước, bộ lọc sau vì cùng dùng `OrdersPage.tsx`. Thử nhiều sản phẩm, lô bù đã hủy, phân trang và quyền theo kho. |
+| [B3 · Lỗi lưu CSV](phan-b/TON-DONG.md#b3) | Thông báo khi không thể xác định dòng lỗi. | Tái hiện lỗi lưu đơn thứ hai, SKU sai dòng 3 và file hợp lệ. Không lưu dở lô. |
+| [B4 · Nhật ký](phan-b/TON-DONG.md#b4) | Nguồn lý do khi sửa đơn, xác nhận và bàn giao. | Kiểm sáu bản ghi mới, giữ lịch sử cũ. |
+| [B5 · Đơn hàng](phan-b/TON-DONG.md#b5) | Số lượng từng sản phẩm, cách lọc kết quả và hạn giao, kể cả đơn chưa có hạn. | Làm tiến độ trước rồi bộ lọc. Thử nhiều sản phẩm, lô bù đã hủy, phân trang và quyền kho. |
 
-Mỗi việc cần dòng tài liệu quy định, dữ liệu đầu vào, thao tác, kết quả mong đợi, kết quả thực tế và ảnh hoặc log. Nếu đề xuất sửa code, cho thấy cùng một test phát hiện lỗi trước sửa và đạt sau sửa. Có chỗ chưa rõ thì gửi Khôi đúng câu đang vướng kèm ví dụ để chốt.
+Mỗi việc cần dòng tài liệu quy định, dữ liệu đầu vào, thao tác, kết quả mong đợi, thực tế và ảnh hoặc log. Với lỗi code, cùng test phải phát hiện lỗi trước sửa và đạt sau sửa. Gửi Khôi điểm chưa rõ kèm ví dụ cụ thể.
 
 ## A · Đã hoàn thành
 

@@ -1,4 +1,4 @@
-# Đối chiếu phần B trên main 57a5b56
+# Đối chiếu phần B sau khi tích hợp #19
 
 Vị trí theo dòng bản nền trong docs/sprint-3. Bác bỏ nếu lệch bất kỳ giá trị nào hoặc thao tác bị từ chối làm đổi dữ liệu nghiệp vụ.
 
@@ -7,7 +7,7 @@ Vị trí theo dòng bản nền trong docs/sprint-3. Bác bỏ nếu lệch b�
 |B1 DOC-04:32–130, DOC-05:37,97–98,147|Rà 60 TC hai chiều. Điều phối sửa liên hệ trên vận đơn nháp cùng phiên bản và chặn ghi ORDER_UPDATED. Đổi kho đơn 10 sang kho thiếu, ngừng hoặc sau bàn giao.|Không lệch UC/AC/NFR. Một lần thắng tranh phiên bản, lỗi audit 500 hoàn tác. Ba lỗi 409 giữ tồn/giữ/DEDUCT 100/10/0 hai lần rồi 90/0/1. Đã nhận nguyên dòng TC-037 của Kiên từ #17 qua main 480e38f.|
 |B2 UC-01 AC-01.4 DOC-02:75–92 TC-004 DOC-04:32|Điều phối login thiếu/đủ Origin chưa có CSRF, tạo đơn và logout thiếu từng header, logout đủ rồi dùng cookie cũ|400/200, bốn lần 403, 204/401|
 |B3 UC-12 AC-12.2 DOC-02:388–393 TC-028 DOC-04:70|Điều phối nhập hai đơn, lỗi ghi đơn hai, SKU sai dòng 3 rồi file đúng|500 không lộ DB, 422 đúng dòng, cả hai không lưu đơn/item/audit. 201 hai nháp|
-|B4 NFR-06 DOC-03:27|Điều phối sửa hai lần, xác nhận và bàn giao hai đơn. Đọc theo ID|Cần đủ người, giờ và lý do. **Chưa đạt** vì 0/6 có lý do.|
+|B4 NFR-06 DOC-03:27|Điều phối sửa hai lần, xác nhận và bàn giao hai đơn. Đọc theo ID|Cả 6 sự kiện phải có người, giờ và lý do đúng theo từng đơn hoặc vận đơn.|
 |B5 UC-13 AC-13.1–2 DOC-02:409–427 TC-029 DOC-04:71|Điều phối xem đơn 5 giao 3 hoàn 1 mất 1, nhiều SKU, hủy bù. Lọc cùng trạng thái theo kết quả, hạn, lô và trang. Thử tài khoản kho|Thiếu 2, đủ chỉ số theo SKU, không cộng lặp, tổng đúng, chỉ đọc, kho không thấy dữ liệu ngoài quyền|
 
 ## Bằng chứng và giới hạn
@@ -16,14 +16,31 @@ Vị trí theo dòng bản nền trong docs/sprint-3. Bác bỏ nếu lệch b�
 - TC-012 tồn 0 và TC-036/037 giao diện là Sprint 1. Sprint 3 xem sprint3-catalog-extra cho đối tác, sprint3-orders cho chọn kho, không chia đơn, xác nhận nguyên tử, tranh tồn và đổi kho. Các unit test giữ hàng, cộng dồn SKU và lý do đổi kho chỉ kiểm từng điều kiện. Trong sprint3-handover-legacy, ca tranh phiên bản đã có cho 200/409. Bổ sung chặn INSERT audit của đúng đơn nháp và ba lỗi đổi kho INSUFFICIENT_AVAILABLE_STOCK, WAREHOUSE_INACTIVE, ORDER_ALREADY_HANDED_OVER. So dấu vết nội dung chín bảng trước/sau gồm cả hai kho, lô và nhiệm vụ. Không sửa logic tồn.
 - B2. DOC-02 dòng 85 cũ gộp đăng nhập vào nhóm cần CSRF. SPEC-001 dòng 56–59 và sprint3-session chứng minh Origin trước, CSRF sau khi cấp phiên. HTTP đúng như bảng. Giữ test phiên hết hạn. Đối chiếu riêng của thành viên ở #18.
 - B3. Trước đây UC-12 gộp lỗi lưu vào lỗi theo dòng. SPEC-003 dòng 102–105 và test TC-028 trên PostgreSQL xác nhận ba kết quả trong bảng. Trigger chỉ chặn mã đơn thứ hai. 500 có X-Request-Id và details rỗng. Khi giả lập 500 chứa thông tin nội bộ, frontend cũ hiển thị nguyên message. Bản thử hiện hướng dẫn thử lại kèm mã nếu có.
-- B4 **chưa đạt**. Hai đơn mới, mỗi đơn sửa một lần, xác nhận và bàn giao một lần. Kiểm theo đúng ID đơn/vận đơn. Cả sáu có người và giờ nhưng 0/6 có reason. orders.service ghi thay đổi và xác nhận, carrier-shipment.service ghi kiểm đếm và chứng từ, order-write mặc định reason null. Test chỉ đo tình trạng này. Không ghi lại lịch sử.
+- B4 trước sửa tại `54d2151`. Hai đơn mới, mỗi đơn sửa một lần, xác nhận và bàn giao một lần. Kiểm theo đúng ID đơn/vận đơn. Cả sáu có người và giờ nhưng 0/6 có reason. orders.service ghi thay đổi và xác nhận, carrier-shipment.service ghi kiểm đếm và chứng từ, order-write mặc định reason null. Test chỉ đo tình trạng này. Không ghi lại lịch sử.
 - B5. API cũ chỉ trả đặt/giao, bộ lọc trả 400 unknown_query_param. Test reconciliation.integration dựng dữ liệu lô trong PostgreSQL, gọi HTTP thật cho kết quả, hoàn, đóng thiếu, đối soát và tiến độ. Đã kiểm 5/3/1/1, lô bù hủy, hai SKU, 403 của kho, kiểm chỉ đọc, hai ngày liền kề, đơn không hạn, cùng lô CONFIRMED có DELIVERED và IN_TRANSIT, hai trang. UI dùng JSDOM và fetch giả lập trong order-workflow-ui, gồm xóa lọc khi phản hồi cũ đến muộn. Chưa đo tải lớn cho bộ lọc kết quả, phải duyệt ứng viên theo nhóm 250.
 
-## Đề xuất chờ Khôi quyết định
+## Quy tắc áp dụng và cách tái hiện
 
-1. Khi lưu CSV lỗi không xác định dòng, dùng thông báo thử lại với mã tra cứu nếu có như bản thử?
-2. Có yêu cầu nhập lý do khi sửa liên hệ, xác nhận và bàn giao hay chỉ khi sửa? Đề xuất người sửa nhập lý do, hai thao tác còn lại giữ ngữ cảnh hệ thống và xin chốt tiêu chí NFR-06. Chứng từ không thay thế lý do.
-3. Chốt lọc một ngày giờ Việt Nam như SPEC-005 bản thử? Ví dụ 23:59:59 ngày 13 và 00:00 ngày 14 thuộc hai ngày khác nhau. Chỉ loại đơn chưa hẹn khi có lọc ngày.
+- B3 giữ thông báo thử lại và mã tra cứu nếu có khi lỗi lưu CSV không xác định dòng.
+- B4 yêu cầu người sửa nhập lý do khi sửa đơn nháp hoặc liên hệ. Sau khi giữ đủ hàng, hệ thống ghi kho đã giữ hàng. Sau khi kiểm đếm khớp, hệ thống ghi số dòng khớp phân bổ. Chứng từ lưu riêng. Không điền lại lịch sử cũ.
+- B5 lọc từ 00 giờ Việt Nam đến trước 00 giờ hôm sau, loại đơn chưa hẹn chỉ khi lọc ngày.
+
+Từ bản clone đầy đủ ở bản tích hợp, dùng Node theo `.nvmrc`, npm, Bash, Python 3, curl, OpenSSL, PostgreSQL 16 (các lệnh initdb, pg_ctl và createdb có trong PATH). Chạy bằng tài khoản thường, để trống các cổng 55637, 3547, 5547. Lấy riêng script QA, giữ nguyên mã nguồn đang thử.
+
+```bash
+set -e
+git rev-parse HEAD
+npm ci
+npm run setup
+npm run check
+npm run lint
+npm run build
+kit=$(mktemp -d)
+git show 70a1cbfd69a921174f39f44149d17d85d3a0ed6e:docs/kiem-chung/phan-b/tai-hien/run.sh > "$kit/run.sh"
+bash "$kit/run.sh" suite
+```
+
+Script tạo DB riêng, chạy migration, seed, API và Vite, kiểm tra admin trước release rồi dừng dịch vụ. Đọc `out/release.log` trong thư mục thử được in ra. Tìm `B14 NFR-06` trong `backend/test/sprint3-handover-legacy.integration.test.cjs`. Ca này đối chiếu nội dung lý do theo ID cho hai đơn (một và hai dòng hàng), kiểm tra ba nhóm mỗi nhóm 2/2. Thử thiếu lý do, chỉ dấu cách hoặc 501 ký tự phải trả 422 và không đổi dữ liệu. Trên bản cũ thiếu lý do vẫn trả 200. Không suy rộng kết quả B4 cho toàn bộ NFR-06.
 
 ## Lần kiểm tra trước trên nền 57a5b56
 
@@ -77,4 +94,4 @@ Windows, Git Bash, Node 24.21.0. Chạy `npm ci`, `npm run setup`, `npm run buil
 
 `bash ../tai-hien/run.sh suite` sau sửa đạt **202/202**, 0 lỗi, 0 bỏ qua. Gồm 6 admin, 80 backend unit, 4 frontend API, 59 frontend TS/React và 53 tích hợp Sprint 3.
 
-B4 vẫn **chưa đạt**. Mỗi nhóm ORDER_UPDATED, ORDER_CONFIRMED và CARRIER_SHIPMENT_HANDED_OVER có 0/2 lý do. Chưa có quyết định trong tài liệu QA và thảo luận PR khi kiểm tra. [Đã hỏi Khôi](https://github.com/naclnacloh2o-blip/fulfillops/pull/19#issuecomment-7915198995) về nguồn lý do, thông báo lỗi CSV và ngày UTC+7 với đơn chưa hẹn. Khi chốt nguồn, cần kiểm bắt buộc lý do trên sáu sự kiện mới. Xem thêm [đối chiếu BR-039](../specs/SPEC-005-transport.md#br-039--fulfillment-projection-của-order) cho đóng thiếu và bàn giao đối tác.
+Tại `54d2151`, B4 mới thống kê được 0/6 lý do. Quy tắc và cách kiểm sau sửa ở đầu tài liệu.

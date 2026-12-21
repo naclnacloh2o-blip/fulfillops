@@ -763,6 +763,7 @@ export class OrdersService {
         await writeAuditLog(tx, {
           actorId: actorId ?? null,
           action: "ORDER_UPDATED",
+          reason: input.reason,
           entityType: "ORDER",
           entityId: existing.id,
           beforeState: {
@@ -874,6 +875,7 @@ export class OrdersService {
       await writeAuditLog(tx, {
         actorId: actorId ?? null,
         action: "ORDER_CONFIRMED",
+        reason: `Kho ${warehouseId} đã giữ đủ hàng cho toàn bộ đơn.`,
         entityType: "ORDER",
         entityId: existing.id,
         beforeState: { status: existing.status },

@@ -443,6 +443,7 @@ export function validateUpdateOrderBody(body: unknown): UpdateOrderInput {
 
   const allowedKeys = new Set([
     "expected_version",
+    "reason",
     "order_code",
     "recipient_name",
     "delivery_address",
@@ -458,7 +459,14 @@ export function validateUpdateOrderBody(body: unknown): UpdateOrderInput {
     }
   }
 
-  const result: UpdateOrderInput = validateDeliveryMetadata(record, details);
+  const reason = typeof record.reason === "string" ? record.reason.trim() : "";
+  if (!reason || reason.length > 500) {
+    details.push({ field: "reason", reason: "invalid_reason" });
+  }
+  const result: UpdateOrderInput = {
+    ...validateDeliveryMetadata(record, details),
+    reason,
+  };
 
   if ("expected_version" in record) {
     const expectedVersion = parsePositiveIntStrict(
@@ -536,7 +544,7 @@ export function validateUpdateOrderBody(body: unknown): UpdateOrderInput {
     );
   }
 
-  if (Object.keys(result).every((key) => key === "expected_version")) {
+  if (Object.keys(result).every((key) => key === "expected_version" || key === "reason")) {
     throw apiError(
       422,
       "VALIDATION_FAILED",

@@ -854,6 +854,7 @@ export class CarrierShipmentService {
       await writeAuditLog(tx, {
         actorId,
         action: "CARRIER_SHIPMENT_HANDED_OVER",
+        reason: `Kiểm đếm khớp số lượng phân bổ trên cả ${input.lines.length} dòng hàng.`,
         entityType: "CARRIER_SHIPMENT",
         entityId: id,
         beforeState: shipmentView(before, now) as Prisma.InputJsonObject,

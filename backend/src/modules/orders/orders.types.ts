@@ -21,6 +21,7 @@ export interface CreateOrderInput {
 }
 
 export interface UpdateOrderInput {
+  reason: string;
   expected_version?: number;
   order_code?: string;
   recipient_name?: string;

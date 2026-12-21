@@ -296,6 +296,7 @@ export const ordersApi = {
       expected_delivery_at?: string | null;
       items?: { product_id: string; quantity: number; unit_price_vnd?: string }[];
       expected_version?: number;
+      reason: string;
     },
   ) =>
     request<CoordinatorOrderDetail>(`/api/orders/${encodeURIComponent(id)}`, {

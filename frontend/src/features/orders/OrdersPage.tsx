@@ -90,6 +90,7 @@ export function OrdersPage({
   const [formAddress, setFormAddress] = useState("");
   const [formPhone, setFormPhone] = useState("");
   const [formDeliveryTime, setFormDeliveryTime] = useState("");
+  const [formUpdateReason, setFormUpdateReason] = useState("");
   const [formItems, setFormItems] = useState<FormItemRow[]>([
     { product_id: "", quantity: "1" },
   ]);
@@ -167,6 +168,7 @@ export function OrdersPage({
     ++codeSuggestionSessionRef.current;
     codeInputEditedRef.current = false;
     setFormMode("closed");
+    setFormUpdateReason("");
   }
 
   async function openOrderDetail(id: string) {
@@ -272,6 +274,7 @@ export function OrdersPage({
     setFormAddress("");
     setFormPhone("");
     setFormDeliveryTime("");
+    setFormUpdateReason("");
     const activeFirst = catalogProducts.find((p) => p.active);
     setFormItems([
       { product_id: activeFirst ? activeFirst.id : "", quantity: "1" },
@@ -306,6 +309,7 @@ export function OrdersPage({
     setFormAddress(order.delivery_address);
     setFormPhone(order.recipient_phone ?? "");
     setFormDeliveryTime(toVietnamDateTimeInput(order.expected_delivery_at));
+    setFormUpdateReason("");
     setFormItems(
       order.items.map((item) => ({
         product_id: item.product_id,
@@ -369,6 +373,7 @@ export function OrdersPage({
           isCoordinatorOrder(selectedOrder, role) &&
           selectedOrder.status === "CONFIRMED";
         const updated = await ordersApi.updateOrder(selectedOrder.id, {
+          reason: formUpdateReason.trim(),
           ...(contactOnly
             ? {
                 ...(formAddress !== selectedOrder.delivery_address
@@ -640,6 +645,21 @@ export function OrdersPage({
               </label>
             )}
 
+            {formMode === "edit" && (
+              <label>
+                Lý do sửa đơn (bắt buộc, tối đa 500 ký tự)
+                <textarea
+                  value={formUpdateReason}
+                  onChange={(event) => setFormUpdateReason(event.target.value)}
+                  required
+                  minLength={1}
+                  maxLength={500}
+                  rows={3}
+                  placeholder="Nêu lý do nghiệp vụ của lần sửa này"
+                />
+              </label>
+            )}
+
 
             {!confirmedContactEdit && (
               <div style={{ marginBottom: "14px" }}>
@@ -782,7 +802,11 @@ export function OrdersPage({
             <button
               type="submit"
               className="primary-button"
-              disabled={formBusy || (confirmedContactEdit && !contactEditChanged)}
+              disabled={
+                formBusy ||
+                (formMode === "edit" && !formUpdateReason.trim()) ||
+                (confirmedContactEdit && !contactEditChanged)
+              }
               style={{ maxWidth: "260px", marginTop: "10px" }}
             >
               {formBusy

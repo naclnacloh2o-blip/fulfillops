@@ -71,8 +71,27 @@ test("QD-01 điều phối viên chỉ sửa trường liên hệ đã đổi tr
   assert.equal(screen.queryByLabelText(/Hẹn giao/), null);
   assert.equal(screen.queryByLabelText("Sản phẩm dòng 1"), null);
 
+  fireEvent.change(screen.getByLabelText(/Lý do sửa đơn/), {
+    target: { value: "Lý do cũ" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  fireEvent.click(screen.getByRole("button", { name: "✎ Sửa địa chỉ / điện thoại" }));
+  assert.equal(
+    (screen.getByLabelText(/Lý do sửa đơn/) as HTMLTextAreaElement).value,
+    "",
+  );
+
   fireEvent.change(screen.getByLabelText(/Địa chỉ giao hàng/), {
     target: { value: "Địa chỉ mới" },
+  });
+  assert.equal(
+    (screen.getByRole("button", {
+      name: /Lưu cập nhật đơn/,
+    }) as HTMLButtonElement).disabled,
+    true,
+  );
+  fireEvent.change(screen.getByLabelText(/Lý do sửa đơn/), {
+    target: { value: "  Khách cập nhật địa chỉ  " },
   });
   fireEvent.click(screen.getByRole("button", { name: /Lưu cập nhật đơn/ }));
 
@@ -83,6 +102,7 @@ test("QD-01 điều phối viên chỉ sửa trường liên hệ đã đổi tr
   assert.deepEqual(patchBody, {
     delivery_address: "Địa chỉ mới",
     expected_version: 4,
+    reason: "Khách cập nhật địa chỉ",
   });
 });
 
@@ -381,6 +401,7 @@ test("TC-029: lưu liên hệ chậm vẫn giữ bộ lọc và đúng dòng đ�
   fireEvent.click(await screen.findByRole("button", { name: "Chi tiết" }));
   fireEvent.click(await screen.findByRole("button", { name: /Sửa địa chỉ/ }));
   fireEvent.change(screen.getByLabelText(/Địa chỉ giao hàng/), { target: { value: "Địa chỉ mới" } });
+  fireEvent.change(screen.getByLabelText(/Lý do sửa đơn/), { target: { value: "Khách đổi nơi nhận" } });
   fireEvent.click(screen.getByRole("button", { name: /Lưu cập nhật đơn/ }));
   await waitFor(() => assert.ok(finish));
   const select = screen.getByLabelText("Kết quả thực hiện") as HTMLSelectElement;

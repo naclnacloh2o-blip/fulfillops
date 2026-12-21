@@ -325,3 +325,22 @@ test("B14 TC-028: lỗi ghi đơn hai, SKU dòng ba và hai nháp hợp lệ", a
   assert.deepEqual(await api.rows("SELECT status FROM orders WHERE import_batch_id=$1", [valid.data.import_batch_id]),
     [{ status: "DRAFT" }, { status: "DRAFT" }]);
 });
+
+test("B14 NFR-06: kiểm người, giờ và thống kê lý do trên sáu ID sự kiện mới", async (t) => {
+  const lots = [await carrierLot(), await carrierLot()];
+  for (const lot of lots) {
+    const path = "/orders/" + lot.order.id;
+    const { version } = await api.get(path, lot.co);
+    await api.patch(path, lot.co, { expected_version: version, delivery_address: "Địa chỉ mới" });
+    const refreshed = await api.get(lot.shipmentPath, lot.co);
+    await api.post(lot.shipmentPath + "/handover", lot.co, lot.payload(refreshed.version), 200);
+  }
+  for (const action of ["ORDER_UPDATED", "ORDER_CONFIRMED", "CARRIER_SHIPMENT_HANDED_OVER"]) {
+    const ids = lots.map(lot => action.startsWith("ORDER") ? lot.order.id : lot.shipment.id);
+    const logs = await api.rows("SELECT * FROM audit_logs WHERE entity_id=ANY($1::uuid[]) AND action=$2", [ids,action]);
+    assert.equal(logs.length, 2);
+    assert.deepEqual(new Set(logs.map(row => row.entity_id)), new Set(ids));
+    assert.ok(logs.every(row => row.actor_id === lots[0].co.id && row.created_at && row.after_state));
+    t.diagnostic(action + " có lý do: " + logs.filter(row => row.reason?.trim()).length + "/2");
+  }
+});

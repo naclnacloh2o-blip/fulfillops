@@ -84,7 +84,7 @@ test("TC-035: sau xác nhận, khóa dòng hàng và từ chối sửa lẫn li�
       items: [{ product_id: product.id, quantity: 1 }],
     },
   ]) {
-    await patch(path, co, data, 409);
+    await patch(path, co, { ...data, reason: "Thử đổi số lượng sau xác nhận" }, 409);
   }
   const saved = await get(path, co);
   assert.equal(saved.recipient_phone, "0900000014");

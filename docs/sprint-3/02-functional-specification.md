@@ -82,14 +82,14 @@ Bảo đảm người dùng thuộc ba vai trò nội bộ được xác thực 
 - **Luồng thay thế và ngoại lệ:**
   - *Đăng nhập đa thiết bị:* Cùng một tài khoản đăng nhập trên nhiều trình duyệt/thiết bị được cấp các phiên độc lập; đăng xuất ở thiết bị này không làm mất phiên ở thiết bị khác.
   - *Thông tin xác thực sai hoặc tài khoản bị khóa:* Tên đăng nhập không tồn tại, sai mật khẩu hoặc tài khoản đang `inactive` đều bị từ chối với thông báo đồng nhất, không tạo phiên.
-  - *Vi phạm bảo vệ yêu cầu ghi:* Yêu cầu đăng nhập/đăng xuất hoặc thao tác ghi thiếu/sai `Origin` hoặc `CSRF` bị từ chối ngay trước khi xử lý nghiệp vụ.
+  - *Vi phạm bảo vệ yêu cầu ghi:* Đăng nhập cần Origin hợp lệ. Khi đăng nhập thành công hệ thống cấp phiên và CSRF. Đăng xuất và các lệnh ghi dùng phiên cần cả Origin hợp lệ và CSRF khớp phiên.
 - **Điều kiện sau:** Phiên đăng nhập hợp lệ tồn tại đúng 8 giờ kể từ lúc tạo (hoặc bị thu hồi ngay khi đăng xuất); không lộ mật khẩu hay token thô trong cơ sở dữ liệu, phản hồi hoặc log.
 - **BR liên quan:** `BR-01`
 - **AC liên quan:**
   - `AC-01.1`: Tài khoản đang hoạt động thuộc một trong ba vai trò đăng nhập đúng mật khẩu được tạo phiên có thời hạn cố định 8 giờ, khôi phục đúng danh tính/vai trò khi tải lại trang và không làm lộ mật khẩu hay token thô.
   - `AC-01.2`: Yêu cầu đăng nhập với tên đăng nhập không tồn tại, mật khẩu sai hoặc tài khoản bị khóa đều bị từ chối đồng nhất và không phát sinh phiên đăng nhập.
   - `AC-01.3`: Tài khoản đăng nhập đồng thời trên hai thiết bị khi đăng xuất tại một thiết bị thì chỉ phiên tại thiết bị đó bị thu hồi, phiên còn lại vẫn hoạt động bình thường.
-  - `AC-01.4`: Mọi yêu cầu thay đổi dữ liệu thiếu hoặc sai thông tin bảo vệ `Origin` / `CSRF`, hoặc sử dụng phiên đã hết hạn/đã thu hồi đều bị từ chối.
+  - `AC-01.4`: Đăng nhập thiếu/sai Origin, lệnh ghi bằng phiên (kể cả đăng xuất) thiếu/sai Origin hoặc CSRF, hoặc sử dụng phiên đã hết hạn/đã thu hồi đều bị từ chối.
 
 ### `UC-02` — Kiểm soát quyền truy cập
 

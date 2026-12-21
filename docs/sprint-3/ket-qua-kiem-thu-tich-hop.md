@@ -9,13 +9,13 @@ Báo cáo này tổng hợp kết quả kiểm thử và nghiệm thu cho bản 
 Trên môi trường CI độc lập ([GitHub Actions run `49204716436`](https://github.com/naclnacloh2o-blip/fulfillops/actions/runs/49204716436) với PostgreSQL 17, Node.js 24.22.2) và môi trường kiểm chứng local, toàn bộ cổng kiểm tra chất lượng đều đạt:
 
 - **Kiểm tra tĩnh & bản dựng:** `npm run check` (TypeScript), `npm run lint` (ESLint), `npm run build` (NestJS + Vite) và `git diff --check` đều **PASS**.
-- **Bộ kiểm thử tự động (161/161 bài PASS, 0 bài bị bỏ qua):**
+- **Bộ kiểm thử tự động trên `main` (207/207 bài PASS, 0 bài bị bỏ qua):**
   - `6/6` bài tích hợp HTTP Quản trị tài khoản & phiên (`test:admin:integration`).
-  - `71/71` bài kiểm thử đơn vị Backend (`test:unit`).
+  - `81/81` bài kiểm thử đơn vị Backend (`test:unit`).
   - `4/4` bài kiểm thử API client Frontend.
-  - `38/38` bài kiểm thử TypeScript & giao diện React theo vai trò (bao gồm ca kết nối thật Vite → API → PostgreSQL và hồi quy `BUG-01`, `BUG-02`).
-  - `42/42` bài kiểm thử tích hợp HTTP + PostgreSQL Sprint 3 (`test:sprint3`, đã bổ sung kiểm thử vòng đời `inactive` cho `TC-013` và `TC-018`).
-- **Độ bao phủ ca kiểm thử đặc tả (`DOC-04`):** **59/59 ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; tổng **59/60** ca đặc tả đạt đầy đủ, **1/60** ca phi chức năng tổng hợp (`TC-060`) đạt một phần do không dựng kịch bản rút mạng cấp hệ điều hành trên DB vận hành thực. *(Lưu ý: 161 bài kiểm thử tự động không quy đổi 1–1 với 60 ca đặc tả).*
+  - `63/63` bài kiểm thử TypeScript & giao diện React theo vai trò (bao gồm ca kết nối thật Vite → API → PostgreSQL, bộ lọc lịch sử kho, giao diện sáng/tối và hồi quy `BUG-01`, `BUG-02`).
+  - `53/53` bài kiểm thử tích hợp HTTP + PostgreSQL Sprint 3 (`test:sprint3`, đã bổ sung kiểm thử vòng đời `inactive` cho `TC-013`, `TC-018`, đối chiếu `AuditLog` hàng hoàn/đơn hàng và bộ lọc tiến độ/ngày Việt Nam).
+- **Độ bao phủ ca kiểm thử đặc tả (`DOC-04`):** **59/59 ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; tổng **59/60** ca đặc tả đạt đầy đủ, **1/60** ca phi chức năng tổng hợp (`TC-060`) đạt một phần do không dựng kịch bản rút mạng cấp hệ điều hành trên DB vận hành thực. *(Lưu ý: 207 bài kiểm thử tự động trên `main` — mở rộng từ mốc nộp gốc 161 bài trên `sprint-3` — không quy đổi 1–1 với 60 ca đặc tả).*
 
 ---
 
@@ -55,24 +55,42 @@ Trên môi trường CI độc lập ([GitHub Actions run `49204716436`](https:/
 
 ---
 
-## 4. Hướng dẫn tái lập kết quả kiểm thử trên máy Local
+## 4. Hướng dẫn tái lập kết quả kiểm thử trên máy Local (không cần Docker)
 
-Chuẩn bị một cơ sở dữ liệu PostgreSQL thử nghiệm độc lập có tên bắt đầu bằng `fulfillops_test` (tuyệt đối không trỏ vào DB đang dùng để quay demo), sau đó chạy tuần tự:
+Chuẩn bị một cơ sở dữ liệu PostgreSQL thử nghiệm độc lập có tên bắt đầu bằng `fulfillops_test` (tuyệt đối không trỏ vào DB đang dùng để quay demo), thiết lập biến môi trường bảo vệ test runner (`NFR-11`), bật Backend + Frontend rồi chạy tuần tự:
 
 ```sh
+export DATABASE_URL="postgresql://fulfillops:fulfillops_local@127.0.0.1:5432/fulfillops_test?schema=public"
+export AUTH_TEST_DATABASE_URL="postgresql://fulfillops:fulfillops_local@127.0.0.1:5432/fulfillops_test"
+export AUTH_TEST_BASE_URL="http://127.0.0.1:3000"
+export AUTH_UI_REAL_BASE_URL="http://localhost:5173"
+export AUTH_CSRF_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
+export AUTH_ALLOWED_ORIGINS="http://localhost:5173,http://127.0.0.1:5173"
+export AUTH_COOKIE_SECURE="false"
+export FULFILLOPS_DEMO_PASSWORD="FulfillOps-Demo-2026!"
+export FULFILLOPS_TEST_ALLOW_WRITES="yes"
+
 npm ci
 npm run setup
-npm run prisma:migrate:deploy --workspace=@fulfillops/backend
-npm run prisma:seed --workspace=@fulfillops/backend
 npm run check
 npm run lint
 npm run build
+npm run prisma:migrate:deploy --workspace=@fulfillops/backend
+npm run prisma:seed --workspace=@fulfillops/backend
+npm run prisma:seed:catalog --workspace=@fulfillops/backend
+# Lưu ý: Không chạy admin:bootstrap trước test:admin:integration vì ca TC-008 tự kiểm tra khởi tạo ADMIN đầu tiên từ 0 tài khoản ADMIN.
+
+# Bật Backend (:3000) và Vite (:5173) ở chế độ nền trước khi chạy bộ test tích hợp HTTP/UI
+node backend/dist/src/main.js &
+BE_PID=$!
+npm --prefix frontend run dev -- --port 5173 &
+FE_PID=$!
+
 npm run test:admin:integration --workspace=@fulfillops/backend
 npm run test:release
-```
 
-Để chạy thêm kịch bản trình duyệt thật qua Vite -> NestJS -> PostgreSQL bằng Playwright/Chromium:
-
-```sh
+# (Tùy chọn) Chạy thêm kịch bản trình duyệt thật qua Vite -> NestJS -> PostgreSQL
 python3 scripts/test-sprint3-integration-browser.py
+
+kill "$FE_PID" "$BE_PID" 2>/dev/null || true
 ```

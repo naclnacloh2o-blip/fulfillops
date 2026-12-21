@@ -26,4 +26,3 @@ Các tài liệu dưới đây ghi lại thiết kế và bằng chứng từ c�
 - [Thử nghiệm chuyến xe nội bộ](SPEC-005-transport.md), [API](SPEC-005-api-contract.md) và [kết quả kiểm thử](../testing/acceptance-report-sprint-3.md).
 - [Thử nghiệm cảnh báo và điều hành](SPEC-006-exceptions-control.md), [API](SPEC-006-api-contract.md) và [kết quả kiểm thử](../testing/acceptance-report-sprint-4.md).
 - [Phương án đối tác vận chuyển thử nghiệm](carrier-handoff.md) và [phân tích nghiệp vụ ban đầu](../business/business-product.md).
-- [OpenSpec](../../openspec/changes/) lưu đề xuất, thiết kế, checklist và kịch bản thay đổi.

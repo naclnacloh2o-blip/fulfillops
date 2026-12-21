@@ -1535,6 +1535,15 @@ pre {
   margin-bottom: 16px;
 }
 
+.management-form > h3,
+.management-form > p,
+.management-form > fieldset,
+.management-form > .table-scroll,
+.management-form > .form-error,
+.management-form > .notice {
+  grid-column: 1 / -1;
+}
+
 .management-toolbar > button,
 .management-form > button {
   justify-self: start;
@@ -1928,6 +1937,12 @@ pre {
   background: var(--brand-solid);
   color: #ffffff;
   border-color: var(--brand-solid);
+}
+
+.warehouse-chip.active:hover:not(:disabled) {
+  background: var(--brand-dark);
+  color: #ffffff;
+  border-color: var(--brand-dark);
 }
 
 .inventory-form {

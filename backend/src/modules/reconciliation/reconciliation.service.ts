@@ -499,7 +499,7 @@ export class ReconciliationService {
         entityType: "DELIVERY_ATTEMPT",
         entityId: attempt.id,
         afterState: { return_receipt_id: receipt.id, lines: input.lines },
-        reason: input.reason,
+        reason: input.reason ?? "Xác nhận thực nhận hàng hoàn tại kho gốc",
       });
       return this.returnView(receipt);
     });

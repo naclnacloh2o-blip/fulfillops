@@ -420,6 +420,15 @@ test("TC-054: mixed-condition return on one line only restores eligible stock", 
   assert.equal(mixedReceipt?.eligible_quantity, 1);
   assert.equal(mixedReceipt?.damaged_quantity, 1);
   assert.equal(mixedReceipt?.damage_reason, damageReason);
+
+  const returnAudits = await rows(
+    `SELECT actor_id, reason FROM audit_logs
+     WHERE action='RETURN_RECEIPT_CONFIRMED' AND entity_id=$1
+     ORDER BY created_at`,
+    [attemptId],
+  );
+  assert.equal(returnAudits.length, 2);
+  assert.ok(returnAudits.every((entry) => entry.actor_id === context.staff.id && Boolean(entry.reason?.trim())));
 });
 
 test("TC-054/055: origin return stays open after supplemental delivery and remains idempotent under concurrent over-return", async () => {

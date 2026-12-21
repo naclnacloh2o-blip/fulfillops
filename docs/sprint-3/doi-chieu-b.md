@@ -25,20 +25,7 @@ Vị trí theo dòng bản nền trong docs/sprint-3. Bác bỏ nếu lệch b�
 - B4 yêu cầu người sửa nhập lý do khi sửa đơn nháp hoặc liên hệ. Sau khi giữ đủ hàng, hệ thống ghi kho đã giữ hàng. Sau khi kiểm đếm khớp, hệ thống ghi số dòng khớp phân bổ. Chứng từ lưu riêng. Không điền lại lịch sử cũ.
 - B5 lọc từ 00 giờ Việt Nam đến trước 00 giờ hôm sau, loại đơn chưa hẹn chỉ khi lọc ngày.
 
-Từ bản clone đầy đủ ở bản tích hợp, dùng Node theo `.nvmrc`, npm, Bash, Python 3, curl, OpenSSL, PostgreSQL 16 (các lệnh initdb, pg_ctl và createdb có trong PATH). Chạy bằng tài khoản thường, để trống các cổng 55637, 3547, 5547. Lấy riêng script QA, giữ nguyên mã nguồn đang thử.
-
-```bash
-set -e
-git rev-parse HEAD
-npm ci
-npm run setup
-npm run check
-npm run lint
-npm run build
-kit=$(mktemp -d)
-git show 70a1cbfd69a921174f39f44149d17d85d3a0ed6e:docs/kiem-chung/phan-b/tai-hien/run.sh > "$kit/run.sh"
-bash "$kit/run.sh" suite
-```
+Từ bản clone nhánh `main` (không cần lấy commit từ nhánh ngoài), làm theo đúng khối lệnh tự chứa tại [Mục 4 báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md#4-hướng-dẫn-tái-lập-kết-quả-kiểm-thử-trên-máy-local-không-cần-docker) để chạy trực tiếp `test:admin:integration` và `npm run test:release` (**207/207** bài đạt). *(Lưu ý tham khảo nội bộ: nếu clone đủ tất cả nhánh phụ gồm `origin/qa/doi-chieu-sprint-3` và đã đưa `initdb`/`pg_ctl` của PostgreSQL 16 vào `PATH`, có thể trích thêm script phụ trợ `70a1cbfd69a921174f39f44149d17d85d3a0ed6e:docs/kiem-chung/phan-b/tai-hien/run.sh`, nhưng bước này không bắt buộc để tái hiện trên `main`).*
 
 Script tạo DB riêng, chạy migration, seed, API và Vite, kiểm tra admin trước release rồi dừng dịch vụ. Đọc `out/release.log` trong thư mục thử được in ra. Tìm `B14 NFR-06` trong `backend/test/sprint3-handover-legacy.integration.test.cjs`. Ca này đối chiếu nội dung lý do theo ID cho hai đơn (một và hai dòng hàng), kiểm tra ba nhóm mỗi nhóm 2/2. Thử thiếu lý do, chỉ dấu cách hoặc 501 ký tự phải trả 422 và không đổi dữ liệu. Trên bản cũ thiếu lý do vẫn trả 200. Không suy rộng kết quả B4 cho toàn bộ NFR-06.
 

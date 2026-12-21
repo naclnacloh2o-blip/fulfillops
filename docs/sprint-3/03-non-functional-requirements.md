@@ -38,12 +38,12 @@
 
 | Nhóm NFR | Bằng chứng kiểm thử trên bản tích hợp cuối (`sprint-3`) | Kết luận | Ghi chú phạm vi |
 | :--- | :--- | :--- | :--- |
-| `NFR-01..03` | `test:admin:integration` (`6/6`), Backend unit (`71/71`), Frontend (`4/4` API + `38/38` TS/React), `test:sprint3` (`42/42`) kiểm chứng phiên, CSRF, ẩn giá bán, lọc phạm vi kho và `AuditLog`. | **PASS** | Bao phủ đủ các ca `TC-001`–`TC-011`, `TC-014`–`TC-015`, `TC-019`. |
-| `NFR-06` | [Kiểm tra B4](doi-chieu-b.md) đối chiếu người, thời điểm và nội dung lý do khi sửa đơn, xác nhận và bàn giao đối tác. | **ĐẠT trong phạm vi B4** | 6/6 sự kiện mới có lý do đúng. Chưa kết luận toàn bộ các nghiệp vụ khác của NFR-06. |
+| `NFR-01..03` | `test:admin:integration` (`6/6`), Backend unit (`81/81`), Frontend (`4/4` API + `63/63` TS/React), `test:sprint3` (`53/53`) kiểm chứng phiên, CSRF, ẩn giá bán, lọc phạm vi kho và `AuditLog`. | **PASS** | Bao phủ đủ các ca `TC-001`–`TC-011`, `TC-014`–`TC-015`, `TC-019`. |
+| `NFR-06` | [Kiểm tra B4](doi-chieu-b.md) và `reconciliation.integration.test.cjs` đối chiếu người, thời điểm và nội dung lý do khi sửa đơn, xác nhận, bàn giao đối tác và xác nhận hàng hoàn. | **ĐẠT trong phạm vi B4 & hàng hoàn** | Sự kiện sửa/xác nhận đơn, bàn giao, nhận hoàn, chuyển giao nhiệm vụ và đóng thiếu đều có lý do. Một số sự kiện tạo mới ban đầu (`*_CREATED`) ghi nhận người và thời điểm tạo mà không bắt nhập lý do riêng. |
 | `NFR-04..05`, `NFR-10` | Tranh tồn nguyên tử (`SELECT ... FOR UPDATE`), rollback `AuditLog`, đồng thời bàn giao/hủy lô bù, nhận hoàn `Idempotency-Key`, vòng đời `inactive` (`TC-013`, `TC-018`) và nâng cấp 9 migration bảo toàn lô `ISSUED` cũ không trừ tồn lần hai. | **PASS** | Nâng cấp được kiểm chứng trên fixture PostgreSQL độc lập (`migration-upgrade.integration.test.cjs`), chưa chạy trên bản sao DB vận hành thực tế. |
 | `NFR-07`, `NFR-08` | Nhập CSV `5.000` dòng đạt **4,06 – 7,25 s** (`<= 30 s`); kiểm tra đáp ứng `12 kho × 24 dòng` đạt **`p95 = 9,7 – 42,9 ms`** (`<= 5 s`). | **PASS** | Đo trên máy cục bộ và dữ liệu mẫu đại diện. |
 | `NFR-09` | Phiên 8 giờ UTC, định dạng ISO-8601 và thứ tự thời gian của `InventoryMovement`/`AuditLog` được kiểm thử trong các bộ tích hợp HTTP/PostgreSQL. | **PASS** | Khớp chuẩn lưu trữ UTC trên PostgreSQL và API. |
 | `NFR-11` | `/api/health/database` trả `200` khi DB sẵn sàng, `503` khi mất kết nối DB và không lộ chuỗi `DATABASE_URL`; test runner có chốt chặn DB thử nghiệm tách biệt. | **PASS** | Đã xác minh trên môi trường CI và local. |
 | `NFR-12` | `check`, `lint`, `build`, `git diff --check` đạt không cảnh báo; mã nguồn frontend không gọi CDN/tài nguyên ngoài; luồng demo trình duyệt hoàn tất tới `CLOSED_SHORT`. | **PASS một phần** | Không dựng script rút mạng cấp hệ điều hành cho `TC-060` (xem chi tiết tại [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md)). |
 
-Chi tiết lệnh, môi trường và kết quả đầy đủ **161/161** bài kiểm thử tự động nằm tại [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md).
+Chi tiết lệnh, môi trường và kết quả đầy đủ **207/207** bài kiểm thử tự động trên `main` nằm tại [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md).

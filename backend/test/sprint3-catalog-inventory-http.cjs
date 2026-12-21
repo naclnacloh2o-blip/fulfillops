@@ -60,6 +60,11 @@ test("UC-09/10: lý do bắt buộc, inactive vẫn kiểm kê và bộ lọc l�
 test("UC-04: Admin quản lý đối tác, mã bất biến, không có hạn mức lô và chống ghi đè", async () => {
   const created = await post("/admin/carriers", admin, { code: `${key}-vc`, name: "Đối tác Sprint 3" });
   assert.equal("daily_lot_limit" in created, false);
+  const dueAt = new Date(Date.now() + 86_400_000).toISOString();
+  const eligibleList = await get(`/carrier-demo/carriers/eligible?handover_due_at=${encodeURIComponent(dueAt)}`, coordinator);
+  const eligibleEntry = eligibleList.items.find((entry) => entry.id === created.id);
+  assert.ok(eligibleEntry);
+  assert.equal("daily_lot_limit" in eligibleEntry, false);
   assert.equal((await post("/admin/carriers", admin, { code: created.code, name: "Trùng" }, 409)).code, "CARRIER_CODE_DUPLICATE");
   const disabled = await patch(`/admin/carriers/${created.id}`, admin, { active: false, expected_version: created.version });
   assert.equal(disabled.active, false);

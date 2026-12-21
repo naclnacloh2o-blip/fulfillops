@@ -4,7 +4,7 @@
 - **Trạng thái áp dụng:** Bản đặc tả chuẩn hóa hiện hành (Mục tiêu hoàn thiện **Sprint 3** của lộ trình 03 Sprint)
 - **Phạm vi:** 60 Ca kiểm thử (`TC-001` .. `TC-060`) bao phủ toàn bộ 25 Use Case, 78 Tiêu chí nghiệm thu và 12 Yêu cầu phi chức năng
 - **Tài liệu liên quan:** [02-functional-specification.md](02-functional-specification.md), [03-non-functional-requirements.md](03-non-functional-requirements.md), [05-traceability-matrix.md](05-traceability-matrix.md)
-- **Kết quả kiểm thử bản tích hợp cuối (`sprint-3`):** **59/59** ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt **PASS**; `TC-060` (NFR tổng hợp) đạt **PASS một phần**; **161/161** bài kiểm thử tự động đạt. Xem chi tiết tại [ket-qua-kiem-thu-tich-hop.md](ket-qua-kiem-thu-tich-hop.md).
+- **Kết quả kiểm thử bản tích hợp cải tiến (`main`):** **59/59** ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt **PASS**; `TC-060` (NFR tổng hợp) đạt **PASS một phần**; **207/207** bài kiểm thử tự động đạt (mở rộng từ mốc nộp gốc 161/161 trên `sprint-3`). Xem chi tiết tại [ket-qua-kiem-thu-tich-hop.md](ket-qua-kiem-thu-tich-hop.md).
 
 ---
 
@@ -154,4 +154,4 @@ Trên bản tích hợp cuối nhánh `sprint-3` (đã tích hợp PR #6 `QD-01`
 | **`TC-051` – `TC-059`** (Giả lập kết quả giao, Nhận hàng hoàn tốt/hỏng, Giao bù `QD-03/04`, Đóng giao thiếu & Hàng mất `QD-05`) | **9/9 PASS** | `reconciliation.test.cjs`, `reconciliation.integration.test.cjs`, `reconciliation-ui.test.tsx`, `scripts/test-sprint3-integration-browser.py`. |
 | **`TC-060`** (Phi chức năng tổng hợp `NFR-07/08/10/11/12`) | **PASS một phần** | Đạt `check`/`lint`/`build`, `/api/health/database`, CSV 5.000 dòng (`4,06–7,25 s`), đánh giá `p95` (`9,7–42,9 ms`) và nâng cấp 9 migration trên fixture (`migration-upgrade.integration.test.cjs`). Không dựng kịch bản rút mạng cấp hệ điều hành trên bản sao DB vận hành thực để tránh overengineering. |
 
-**Tổng kết:** **59/59 ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; tổng **59/60** ca đặc tả đạt đầy đủ, **1/60** ca phi chức năng tổng hợp (`TC-060`) đạt một phần, **0** ca `FAIL`. Toàn bộ bộ kiểm thử tự động đạt **161/161 PASS** (`6` Admin HTTP, `71` Backend Unit, `4` Frontend API, `38` Frontend TS/React, `42` Sprint 3 HTTP/PostgreSQL). Xem chi tiết tại [Báo cáo nghiệm thu tích hợp Sprint 3](ket-qua-kiem-thu-tich-hop.md).
+**Tổng kết:** **59/59 ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; tổng **59/60** ca đặc tả đạt đầy đủ, **1/60** ca phi chức năng tổng hợp (`TC-060`) đạt một phần, **0** ca `FAIL`. Toàn bộ bộ kiểm thử tự động trên `main` đạt **207/207 PASS** (`6` Admin HTTP, `81` Backend Unit, `4` Frontend API, `63` Frontend TS/React, `53` Sprint 3 HTTP/PostgreSQL). Xem chi tiết tại [Báo cáo nghiệm thu tích hợp Sprint 3](ket-qua-kiem-thu-tich-hop.md).

@@ -3,7 +3,7 @@
 - **Mã tài liệu:** `DOC-05`
 - **Trạng thái áp dụng:** Bản đặc tả chuẩn hóa hiện hành (Mục tiêu hoàn thiện **Sprint 3** của lộ trình 03 Sprint)
 - **Tài liệu đối chiếu:** [01-business-requirements.md](01-business-requirements.md), [02-functional-specification.md](02-functional-specification.md), [03-non-functional-requirements.md](03-non-functional-requirements.md), [04-test-cases.md](04-test-cases.md)
-- **Mốc mã và bằng chứng:** bản tích hợp cuối nhánh `sprint-3` (đã tích hợp PR #6, PR #7 và kiểm thử vòng đời `inactive`), baseline Sprint 2 `535777a`, [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md).
+- **Mốc mã và bằng chứng:** bản cải tiến trên nhánh `main` (kế thừa mốc nộp gốc `sprint-3`, đã tích hợp bổ sung các bản vá kiểm thử/truy vết sau nộp), baseline Sprint 2 `535777a`, [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md).
 
 ---
 
@@ -190,6 +190,6 @@ Mỗi cụm PBI và Use Case đối chiếu trực tiếp với mã nguồn tron
 
 ### Bằng chứng kỹ thuật và giới hạn kết luận
 
-- Toàn bộ **59/59 ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; bộ kiểm thử tự động đạt **161/161 PASS** (`6` Admin HTTP, `71` Backend Unit, `4` Frontend API, `38` Frontend TS/React, `42` Sprint 3 HTTP/PostgreSQL) cùng `check`, `lint`, `build` và `git diff --check`.
+- Toàn bộ **59/59 ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; bộ kiểm thử tự động trên `main` đạt **207/207 PASS** (`6` Admin HTTP, `81` Backend Unit, `4` Frontend API, `63` Frontend TS/React, `53` Sprint 3 HTTP/PostgreSQL) cùng `check`, `lint`, `build` và `git diff --check`.
 - `TC-060` (phi chức năng tổng hợp `NFR-07/08/10/11/12`) đạt **PASS một phần**: đã kiểm chứng `check`/`lint`/`build`, `/api/health/database`, CSV `5.000` dòng (`4,06–7,25 s`), đánh giá `p95` (`9,7–42,9 ms`) và nâng cấp 9 migration trên fixture; không dựng kịch bản rút mạng cấp hệ điều hành trên bản sao DB vận hành thực để tránh overengineering.
 - Tập lệnh acceptance lịch sử của Sprint 1–2 kiểm tra hợp đồng cũ (chia đơn đa kho, tài xế `DRIVER`, trừ tồn ở bước `issue`) nên chỉ lưu làm bằng chứng quản lý thay đổi, không thay thế bộ kiểm thử Sprint 3.

@@ -60,7 +60,6 @@ const carrier = {
   code: "GHN_DEMO",
   name: "Giao Hàng Nhanh Demo",
   active: true,
-  daily_lot_limit: null,
   committed_count: 0,
   remaining_capacity: null,
   eligible: true,

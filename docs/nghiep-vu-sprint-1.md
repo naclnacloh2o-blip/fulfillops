@@ -63,7 +63,7 @@ Danh sách đơn chung trong Sprint 1 không phải danh sách đơn/chuyến đ
 - Đăng xuất vô hiệu phiên ở backend rồi xóa cookie; đăng xuất một trình duyệt không tự đóng phiên ở trình duyệt khác.
 - Username không tồn tại, sai mật khẩu hoặc tài khoản inactive dùng một thông báo đăng nhập chung.
 - Session cookie dùng `HttpOnly`, `SameSite=Lax`, `Secure` ở môi trường HTTPS; mật khẩu dùng scrypt có salt; request ghi dùng Origin allowlist và CSRF có chữ ký gắn session. Login đầu tiên chưa yêu cầu CSRF gắn session.
-- Scrypt dùng cấu hình cơ sở và các thiết lập cookie/allowlist/CSRF mô tả trong [thiết kế](thiet-ke-du-lieu-api.md); tiếp tục kiểm thử theo môi trường trước khi coi auth tích hợp đạt. Không ghi mật khẩu, token, cookie, hash hoặc secret vào log, Git hay prompt AI.
+- Scrypt dùng cấu hình cơ sở và các thiết lập cookie/allowlist/CSRF mô tả trong [thiết kế](thiet-ke-du-lieu-api.md); tiếp tục kiểm thử theo môi trường trước khi coi auth tích hợp đạt. Không ghi mật khẩu, token, cookie, hash hoặc secret vào log hoặc Git.
 
 ## 5. Vòng đời đơn
 

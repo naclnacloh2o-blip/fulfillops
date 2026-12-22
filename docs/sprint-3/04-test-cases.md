@@ -2,9 +2,9 @@
 
 - **Mã tài liệu:** `DOC-04`
 - **Trạng thái áp dụng:** Bản đặc tả chuẩn hóa hiện hành (Mục tiêu hoàn thiện **Sprint 3** của lộ trình 03 Sprint)
-- **Phạm vi:** 60 Ca kiểm thử (`TC-001` .. `TC-060`) bao phủ toàn bộ 25 Use Case, 78 Tiêu chí nghiệm thu và 12 Yêu cầu phi chức năng
-- **Tài liệu liên quan:** [02-functional-specification.md](02-functional-specification.md), [03-non-functional-requirements.md](03-non-functional-requirements.md), [05-traceability-matrix.md](05-traceability-matrix.md)
-- **Kết quả kiểm thử bản tích hợp cải tiến (`main`):** **59/59** ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt **PASS**; `TC-060` (NFR tổng hợp) đạt **PASS một phần**; **207/207** bài kiểm thử tự động đạt (mở rộng từ mốc nộp gốc 161/161 trên `sprint-3`). Xem chi tiết tại [ket-qua-kiem-thu-tich-hop.md](ket-qua-kiem-thu-tich-hop.md).
+- **Phạm vi:** 60 Ca kiểm thử chính thức (`TC-001` .. `TC-060`) bao phủ toàn bộ 25 Use Case lõi, 78 Tiêu chí nghiệm thu và 12 Yêu cầu phi chức năng; bổ sung 05 ca đồng bộ cho bản cải tiến V2 (`TC-101-A`, `TC-V2-01` .. `TC-V2-04`) tại Mục 2.8 (giữ nguyên số thứ tự `TC-001..060` và phạm vi 03 Sprint).
+- **Tài liệu liên quan:** [02-functional-specification.md](02-functional-specification.md), [03-non-functional-requirements.md](03-non-functional-requirements.md), [05-traceability-matrix.md](05-traceability-matrix.md), [07-delta-spec-v2.md](07-delta-spec-v2.md)
+- **Kết quả kiểm thử bản cải tiến V2:** **59/59** ca kiểm thử nghiệp vụ lõi (`TC-001`–`TC-059`) đạt **PASS**; `TC-060` (NFR tổng hợp) đạt **PASS một phần**; **5/5** ca đồng bộ V2 (`TC-101-A`, `TC-V2-01`–`TC-V2-04`) đạt trên PostgreSQL + API + Chrome cô lập (đã sửa & bổ sung regression test RED→GREEN cho `ORDER_DELIVERY_OVERDUE` khi `CLOSED_SHORT`/`DELIVERED`/`CANCELLED`, `DELIVERY_FAILED_OR_PARTIAL` bám `carrier_shipments`, `TRANSPORT_DATA_MISSING` không báo động giả thiếu khối lượng tùy chọn, nhãn chỉ đọc trên `App.tsx:95` và mô tả quyền `WAREHOUSE_STAFF` trên `OrdersPage.tsx:450`; đồng thời tích hợp `TC-V2-02`, `TC-V2-03` vào bộ `test:sprint3`); **214/214** bài kiểm thử tự động đạt (`203` hiện hành + `11` bài lịch sử giữ nguyên không xóa, mở rộng từ mốc nộp gốc `161/161` trên `sprint-3`). Xem chi tiết tại [ket-qua-kiem-thu-tich-hop.md](ket-qua-kiem-thu-tich-hop.md).
 
 ---
 
@@ -131,6 +131,80 @@
 
 ---
 
+### 2.8. Ca Kiểm thử Bổ sung & Đồng bộ cho Bản Cải tiến V2 (`TC-101-A`, `TC-V2-01` .. `TC-V2-04`)
+
+> **Quy ước kiểm chứng độc lập cho người chấm:** Mọi ca dưới đây chạy từ gốc kho mã trên cơ sở dữ liệu PostgreSQL thử nghiệm riêng (`fulfillops_test*`, khôi phục sạch bằng `DROP DATABASE` / `initdb` mới sau kiểm thử), nêu rõ cả ca thành công, ca từ chối, lệnh/thao tác tái hiện và **điều kiện kiểm tra (`assertion`) sẽ phát hiện nếu mã nguồn triển khai sai**. Không dùng kết quả code sinh ra làm đáp án kỳ vọng.
+
+#### `TC-101-A` — Hộp thư cảnh báo vận hành chỉ đọc, tự làm mới an toàn và chặn Control Plane cũ
+
+- **Yêu cầu kiểm chứng:** `UC-026-A` · `US-029-A` · `FR-040-A` · `AC-FR040-A-01` (`AC-V2-ADD01.1..01.3`) · `NFR-03` · `NFR-06` · `DELTA-ADD-01` *(bảo toàn mã từ hồ sơ lịch sử [test-cases-sprint-4.md](../testing/test-cases-sprint-4.md#tc-101-a--alert-inbox-không-đăng-ký-control-plane-cũ); không liên quan `FEAT-13` Hàng hoàn)*.
+- **Vai trò & tài khoản:** `COORDINATOR` (`coordinator01`), `WAREHOUSE_STAFF` (`warehouse01`), `ADMIN` (`admin01`).
+- **Dựng & khôi phục dữ liệu:** Khởi tạo DB `fulfillops_test*` sạch, chạy `migrate:deploy`, `prisma:seed`, `prisma:seed:catalog`, `admin:bootstrap`; chạy Backend với `FULFILLOPS_ALERT_INTERVAL_MS=1500` (để quan sát scheduler thật). Tạo 1 nhiệm vụ kho ở trạng thái `BLOCKED` (lý do `"Kệ thiếu hàng P9 live alert"`). Sau kiểm thử xóa DB thử.
+- **Thao tác / Lệnh chạy từ gốc repo:**
+  - *Tự động (API + PostgreSQL thật):* `npm run test:sprint3` (chạy `backend/test/alert-inbox.integration.test.cjs`).
+  - *Tự động (UI giả lập `fetch` + timer):* `node --import tsx --test frontend/test/notifications-ui.test.tsx`.
+  - *Kiểm chứng thực tế (API + DB + Chrome):* (1) Chờ 2–3 giây không gọi thủ công `evaluate`, dùng `coordinator01` gọi `GET /api/control/alerts?status=OPEN`; mở khóa task (`resume`) rồi gọi `GET /api/control/alerts?status=RESOLVED`. (2) Dùng `warehouse01` và `admin01` gọi `GET /api/control/alerts` và mở `/notifications` trên Chrome. (3) Gọi 6 route Control Plane cũ (`POST /api/control/alerts/evaluate`, `PATCH /api/control/alerts/<uuid>`, `GET /api/control/recommendations`, `GET /api/control/dashboard`, `GET /api/control/returns/eligible`, `POST /api/control/returns`). (4) Trên `/notifications` kiểm trạng thái rỗng, bộ lọc `OPEN`/`RESOLVED` và số nút ghi.
+- **Kết quả mong đợi (UI / API / DB / Audit):**
+  - *Thành công:* Scheduler tự tạo `TASK_BLOCKED` (`status = OPEN`) và ghi `audit_logs` (`entity_type = 'OPERATIONAL_ALERT'`, `action = 'ALERT_OPENED'`, `actor_id = NULL`), `evidence` không chứa SĐT/giá/token; sau khi `resume` task, scheduler tự chuyển cảnh báo sang `RESOLVED` (`AUTO_RESOLVED_RULE_NOT_DETECTED`). `COORDINATOR` nhận `200 {items, page, page_size, total}` và xem được trên `/notifications` với `0` nút đánh dấu/xử lý. Các ca UI giả lập (8/8) chặn phản hồi cũ ghi đè, xóa danh sách cũ khi đổi lọc bị lỗi `500`, và hoàn tất tải khi mỗi lượt làm mới chậm > 30s.
+  - *Bị từ chối:* `WAREHOUSE_STAFF` và `ADMIN` nhận `403 FORBIDDEN` trên API và `"GIỚI HẠN PHÂN QUYỀN"` trên `/notifications`; toàn bộ 6 route Control Plane ghi/cũ trả `404 Not Found`. Không tạo bảng thông báo hay trạng thái đọc theo user.
+- **Assertion phát hiện triển khai sai:** `assert.equal(status, 403)` cho Staff/Admin; `assert.equal(status, 404)` cho cả 6 route ghi; `assert.equal(alertsC.items.length, 0)` cho đơn đã `CLOSED_SHORT`; `assert.equal(resolvedB.items[0].resolution_reason, "AUTO_RESOLVED_RULE_NOT_DETECTED")` và `audit_logs(ALERT_AUTO_RESOLVED, actor_id = NULL)` sau khi đóng thiếu/giao đủ/hủy đơn đang quá hạn; `assert.equal(partialAlerts.items[0].evidence.carrier_shipment_id, partialOrder.shipment)` cho `DELIVERY_FAILED_OR_PARTIAL` trên vận đơn đối tác Sprint 3 (`PARTIAL`/`FAILED` mở, `FULL` không mở, tự đóng khi `CLOSED_SHORT` hoặc giao bù đủ `DELIVERED`); `assert.equal(weightlessAlerts.items.length, 0)` cho `TRANSPORT_DATA_MISSING` với sản phẩm không khai báo khối lượng tùy chọn và tự đóng cảnh báo tồn dư cũ; `assert.equal(writeButtonsCount, 0)` và `screen.findByText("Xem các cảnh báo vận hành mới (chỉ đọc).")`; `assert.equal(screen.queryByText(/task-OPEN/), null)` sau khi phản hồi `OPEN` về muộn. *(Bảng phân loại đầy đủ 7 quy tắc cảnh báo nằm tại `DOC-02` Mục 3).*
+
+#### `TC-V2-01` — Chế độ Sáng / Tối theo hệ điều hành, lưu bền vững và chịu lỗi chặn `localStorage`
+
+- **Yêu cầu kiểm chứng:** [DOC-03 Mục 2.1](03-non-functional-requirements.md#21-yêu-cầu-giao-diện-và-trải-nghiệm-người-dùng-v2--chế-độ-sáng--tối-bổ-trợ-nfr-12) · `NFR-12` · `DELTA-ADD-02` (`AC-V2-ADD02.1..02.3`).
+- **Vai trò & tài khoản:** Chưa đăng nhập (màn hình Login) và 3 vai trò (`coordinator01`, `warehouse01`, `admin01`).
+- **Dựng & khôi phục dữ liệu:** Xóa khóa `localStorage["fulfillops-theme"]` trên trình duyệt (hoặc tạo browser context mới).
+- **Thao tác / Lệnh chạy từ gốc repo:**
+  - *Tự động (JSDOM/React):* `node --import tsx --test --test-name-pattern="dark mode|Storage" frontend/test/auth-ui.test.tsx`.
+  - *Trình duyệt thật (Chrome — xem thêm [kiem-thu-giao-dien-toi.md](kiem-thu-giao-dien-toi.md)):* (1) Mở `/` với OS `prefers-color-scheme: dark` khi trống `localStorage`; (2) Mở `/` với OS `light`, bấm nút đổi giao diện sang tối, reload, đăng nhập `coordinator01`, đổi lại sang sáng, đăng xuất; (3) Tiêm lỗi `DOMException("SecurityError")` vào `window.localStorage` rồi mở `/` và bấm nút đổi giao diện; (4) Ở Light Mode mở `/inventory`, hover chuột lên nút kho đang chọn (`.warehouse-chip.active:hover`).
+- **Kết quả mong đợi:** (1) `html[data-theme="dark"]` và `localStorage.getItem("fulfillops-theme") === null`; (2) Lưu `"dark"`/`"light"` bền vững qua reload và đăng nhập/đăng xuất; (3) Không crash, vẫn hiển thị form đăng nhập và đổi `data-theme` trong phiên hiện tại; (4) Nút kho đang chọn giữ nền xanh đậm chữ trắng đọc rõ ràng.
+- **Assertion phát hiện triển khai sai:** `assert.equal(document.documentElement.dataset.theme, "dark")`, `assert.equal(window.localStorage.getItem("fulfillops-theme"), null)` ở ca OS mặc định, và `assert.doesNotThrow(() => saveThemePreference("system"))` + vẫn hiển thị ô `Tên đăng nhập` khi `localStorage` ném `SecurityError`.
+
+#### `TC-V2-02` — Gợi ý mã đơn (`GET /api/orders/suggest-code`), chống ghi đè khi về muộn và lưu mã nhập tay
+
+- **Yêu cầu kiểm chứng:** `UC-11` · `AC-11.1` · `DELTA-MOD-05` (`AC-V2-MOD05.1`).
+- **Vai trò & tài khoản:** `COORDINATOR` (`coordinator01`) cho ca dương tính; `WAREHOUSE_STAFF` (`warehouse01`) và `ADMIN` (`admin01`) cho ca chặn quyền.
+- **Dựng & khôi phục dữ liệu:** DB `fulfillops_test*` đã migrate + seed danh mục, chưa có đơn nào mang tiền tố ngày hôm nay theo giờ Việt Nam (`dh-YYYYMMDD-*`).
+- **Thao tác / Lệnh chạy từ gốc repo:**
+  - *Unit Backend (logic số học > 999):* `node --test --test-name-pattern="suggestCode" backend/test/orders.test.cjs`.
+  - *Tích hợp thường xuyên (HTTP + PostgreSQL):* `npm run test:sprint3` (chạy `TC-V2-02` trong `backend/test/sprint3-orders.integration.test.cjs`).
+  - *UI giả lập `fetch` (race condition & lỗi API):* `node --import tsx --test --test-name-pattern="Mã đơn" frontend/test/order-workflow-ui.test.tsx`.
+  - *Chrome thật:* Trên `/orders`, làm trễ 500ms phản hồi thật `/api/orders/suggest-code`, mở `+ Tạo đơn thủ công`, nhập ngay `dh-chrome-manual-p9`, chờ phản hồi thật về xong mới bấm *Lưu đơn nháp (DRAFT)* rồi truy vấn bảng `orders`.
+- **Kết quả mong đợi:**
+  - *Thành công:* Unit vượt `999 → 1000 → 1001`; API thật trả `dh-YYYYMMDD-001`, không đổi sau khi tạo mã tay `dh-tu-nhap-p9-01`, và tăng lên `dh-YYYYMMDD-002` sau khi tạo `001`; trên Chrome, ô mã đơn giữ nguyên `dh-chrome-manual-p9` sau khi phản hồi chậm về, và PostgreSQL `SELECT order_code, status, source FROM orders` ghi chính xác `('dh-chrome-manual-p9', 'DRAFT', 'MANUAL')`.
+  - *Bị từ chối / Lỗi:* `WAREHOUSE_STAFF` và `ADMIN` nhận `403 FORBIDDEN`; khi `suggest-code` trả `500` lúc mở form mới (5 ca trong `order-workflow-ui.test.tsx`), form vẫn mở sạch cho nhập tay và cho phép bấm *Gợi ý mã* thử lại.
+- **Assertion phát hiện triển khai sai:** `assert.equal(codeInput.input_value(), "dh-chrome-manual-p9")` sau khi phản hồi chậm hoàn tất; `assert.equal(dbRow.order_code, "dh-tu-nhap-p9-01")` trên PostgreSQL; `assert.equal(sStaff.status, 403)` và `assert.equal(s2.json.order_code, prefix + "002")`.
+
+#### `TC-V2-03` — Luồng tương thích lịch sử: Giữ hàng 1 kho cho đơn `CONFIRMED` chưa có phân bổ
+
+- **Yêu cầu kiểm chứng:** `UC-16` (nhánh tương thích lịch sử) · `BR-12` · `BR-13` · `NFR-04` · `NFR-05` · `NFR-10`.
+- **Vai trò & tài khoản:** `COORDINATOR` (`coordinator01`) cho ca dương tính & ca lỗi nghiệp vụ; `WAREHOUSE_STAFF` (`warehouse01`) cho ca chặn quyền.
+- **Dựng & khôi phục dữ liệu:** Trên DB `fulfillops_test*` cô lập, tạo sản phẩm `sp-p9-audit` có tồn `kho-hn-01 = 50 (giữ 0)` và `kho-hcm-01 = 3 (giữ 0)`. Chèn trực tiếp 2 đơn lịch sử `status = 'CONFIRMED'`, `source = NULL`, `allocations = 0`: `dh-legacy-neg-p9` (đặt `10`) và `dh-legacy-ui-p9` (đặt `5`). Sau kiểm thử xóa DB thử.
+- **Thao tác / Lệnh chạy từ gốc repo:**
+  - *Tích hợp thường xuyên (HTTP + PostgreSQL):* `npm run test:sprint3` (chạy `TC-V2-03` trong `backend/test/sprint3-fulfillment.integration.test.cjs`).
+  - *UI giả lập (2 ca trong `fulfillment-ui.test.tsx`):* `node --import tsx --test --test-name-pattern="TC-033|TC-032" frontend/test/fulfillment-ui.test.tsx`.
+  - *API + Chrome + PostgreSQL thật:*
+    1. *Ca âm tính (5 nhánh trên `dh-legacy-neg-p9` và đơn `DRAFT`):* (a) `warehouse01` gọi `POST /api/fulfillment/orders/:id/approve`; (b) `coordinator01` gửi payload chia 2 kho (`7` HN + `3` HCM); (c) gửi thiếu số lượng (`4 < 10`); (d) chọn `kho-hcm-01` thiếu tồn (`3 < 10`); (e) gọi `/approve` lên đơn `DRAFT`. Đối chiếu `inventories` và `allocations` không đổi.
+    2. *Ca dương tính qua API + chống duyệt lặp:* `coordinator01` gọi `/approve` chọn 1 kho `kho-hn-01` cho `dh-legacy-neg-p9`, sau đó gửi lại đúng lệnh đó lần thứ hai.
+    3. *Ca dương tính qua Chrome thật (`/fulfillment`):* `coordinator01` chọn `dh-legacy-ui-p9` trong danh sách *Đơn hàng đã xác nhận*, kiểm thẻ **"Giữ hàng cho đơn lịch sử"** xuất hiện, kiểm danh sách *Kho giữ đủ hàng* chỉ liệt kê `kho-hn-01` (loại `kho-hcm-01`), chọn `kho-hn-01` và bấm **Giữ đủ hàng**. Truy vấn PostgreSQL đối chiếu `allocations`, `warehouse_tasks`, `inventories`, `inventory_movements` và `audit_logs`.
+- **Kết quả mong đợi:**
+  - *Thành công:* Thẻ `"Giữ hàng cho đơn lịch sử"` hiển thị đúng cho đơn lịch sử `CONFIRMED` chưa có phân bổ và biến mất sau khi duyệt; tạo đúng 1 `Allocation(HELD)` + 1 `WarehouseTask(PENDING)`; `inventories.quantity` giữ nguyên `50`, `reserved_quantity` tăng `0 → 10 → 15`; ghi 2 dòng `InventoryMovement(RESERVE)` lý do `"Duyệt phân bổ đơn hàng xác nhận lịch sử"` và 2 dòng `AuditLog(ALLOCATION_RESERVED)`.
+  - *Bị từ chối:* 5 nhánh âm tính trả lần lượt `403`, `409 SINGLE_WAREHOUSE_REQUIRED`, `409 ALLOCATION_COVERAGE_MISMATCH`, `409 INSUFFICIENT_AVAILABLE_STOCK`, `409 ORDER_STATE_CONFLICT`; duyệt lặp lần 2 trả `409 ORDER_ALREADY_ALLOCATED`. Mọi ca lỗi giữ nguyên số dư tồn và không tạo phân bổ.
+- **Assertion phát hiện triển khai sai:** `assert.equal(apprSplit.json.code, "SINGLE_WAREHOUSE_REQUIRED")`, `assert.equal(apprDup.json.code, "ORDER_ALREADY_ALLOCATED")`, `assert.equal(stockAfter.quantity, 50)`, `assert.equal(stockAfter.reserved_quantity, 10)`, `assert.equal(mov[0].reason, "Duyệt phân bổ đơn hàng xác nhận lịch sử")`, và trên Chrome `assert(hcm_id not in option_values)` + `assert(legacy_heading_count_after_approve == 0)`.
+
+#### `TC-V2-04` — API chuyến vận chuyển cũ chỉ đọc (`GET /api/transport/trips*`) và khóa route đội xe ngoài phạm vi
+
+- **Yêu cầu kiểm chứng:** `NFR-10` · `NFR-03` · [DOC-01 §1.5.1 & §1.6](01-business-requirements.md#151-phần-mở-rộng-v2-và-ranh-giới-tương-thích-lịch-sử-sau-bản-nộp-v1).
+- **Vai trò & tài khoản:** `COORDINATOR` (`coordinator01`), `WAREHOUSE_STAFF` (`warehouse01`), `ADMIN` (`admin01`).
+- **Dựng & khôi phục dữ liệu:** Bước 1 chạy trên DB Sprint 3 sạch (0 bản ghi `trips`). Bước 2 chèn 1 bản ghi `trips` lịch sử (`trip-legacy-p9-01`, `status = 'COMPLETED'`) kèm bản ghi `users(DRIVER, active=false)` và `vehicles(active=false)` để mô phỏng DB nâng cấp từ Sprint 2.
+- **Thao tác / Lệnh chạy:** (1) Gọi `GET /api/transport/trips` bằng cả 3 vai trò trên DB sạch; (2) Gọi 4 route ghi/đội xe (`POST /api/transport/trips`, `GET /api/transport/resources`, `POST /api/transport/vehicles`, `GET /api/transport/eligible-allocations`) bằng `coordinator01`; (3) Sau khi có 1 chuyến lịch sử, gọi `GET /api/transport/trips` và `GET /api/transport/trips/:id` bằng cả 3 vai trò; (4) Trên Chrome, đăng nhập `coordinator01`, mở `/transport` và ghi nhật ký toàn bộ request mạng.
+- **Kết quả mong đợi:**
+  - *Thành công:* `COORDINATOR` đọc `GET /api/transport/trips` trả `200 {items: []}` trên DB sạch và `200` gồm đúng 1 chuyến lịch sử `trip-legacy-p9-01` trên DB nâng cấp; `GET /api/transport/trips/:id` trả chi tiết chỉ đọc (`200`). Màn hình `/transport` chỉ nạp `CarrierHandoverPanel` và gọi `/api/carrier-demo/*` (`0` yêu cầu tới `/api/transport/trips*`).
+  - *Bị từ chối:* `WAREHOUSE_STAFF` và `ADMIN` nhận `403 FORBIDDEN` trên cả hai endpoint `GET`; toàn bộ 4 route tạo/điều phối đội xe trả `404 Not Found`.
+- **Assertion phát hiện triển khai sai:** `assert.equal(status, 404)` cho 4 route đội xe (bắt ngay nếu ai đó vô tình mở lại lập chuyến nội bộ); `assert.equal(staffStatus, 403)` & `assert.equal(adminStatus, 403)`; `assert.equal(tripsCallsCount, 0)` trên trình duyệt `/transport`.
+
+---
+
 ## 3. Tổng hợp Phân loại Xử lý Bộ Kiểm thử Lịch sử sang Chuẩn Sprint 3
 
 - **Giữ nguyên để chạy hồi quy bảo vệ dữ liệu (`TC-001..004, TC-016, TC-021..022, TC-026..028, TC-039..043`):** Xác thực phiên 8h và `Origin`/`CSRF`, sửa mã danh mục giữ `ID` nội bộ, chặn tồn âm/dưới lượng giữ & chống ghi đè tồn kho, tạo đơn nháp & nhập CSV nguyên tử (gom nhiều dòng cùng mã đơn), gán/chuyển/gỡ kho nhân viên (nhánh TV7) và điều phối nhiệm vụ kho tới `BLOCKED`.
@@ -152,6 +226,7 @@ Trên bản tích hợp cuối nhánh `sprint-3` (đã tích hợp PR #6 `QD-01`
 | **`TC-039` – `TC-044`** (Nhân sự kho, Phân công, Chuyển giao có lý do `UC-18`, Soạn hàng tới `READY`) | **6/6 PASS** | `sprint3-fulfillment.integration.test.cjs` (`TC-042`), `sprint3-task-lifecycle.integration.test.cjs` (`TC-040`–`TC-043`), `fulfillment-ui.test.tsx`. |
 | **`TC-045` – `TC-050`** (Lập vận đơn, Bàn giao nguyên lô trừ tồn `DEDUCT`, Từ chối kiện & Đua tranh đồng thời) | **6/6 PASS** | `carrier-shipment.test.cjs`, `sprint3-handover.integration.test.cjs`, `sprint3-handover-legacy.integration.test.cjs`, `reconciliation.integration.test.cjs`. |
 | **`TC-051` – `TC-059`** (Giả lập kết quả giao, Nhận hàng hoàn tốt/hỏng, Giao bù `QD-03/04`, Đóng giao thiếu & Hàng mất `QD-05`) | **9/9 PASS** | `reconciliation.test.cjs`, `reconciliation.integration.test.cjs`, `reconciliation-ui.test.tsx`, `scripts/test-sprint3-integration-browser.py`. |
-| **`TC-060`** (Phi chức năng tổng hợp `NFR-07/08/10/11/12`) | **PASS một phần** | Đạt `check`/`lint`/`build`, `/api/health/database`, CSV 5.000 dòng (`4,06–7,25 s`), đánh giá `p95` (`9,7–42,9 ms`) và nâng cấp 9 migration trên fixture (`migration-upgrade.integration.test.cjs`). Không dựng kịch bản rút mạng cấp hệ điều hành trên bản sao DB vận hành thực để tránh overengineering. |
+| **`TC-060`** (Phi chức năng tổng hợp `NFR-07/08/10/11/12`) | **PASS một phần** | Đạt `check`/`lint`/`build`, `/api/health/database` (`200` & `503` khi dừng DB thật), CSV 5.000 dòng (`2,08–7,25 s`), đánh giá `p95` (`8,5–42,9 ms`) và nâng cấp 9 migration trên fixture (`migration-upgrade.integration.test.cjs`, `sprint3-handover-legacy.integration.test.cjs`). Còn giới hạn: chưa chạy kịch bản rút mạng cấp hệ điều hành và chưa thử nâng cấp trên bản sao DB vận hành thực. |
+| **`TC-101-A`, `TC-V2-01` – `TC-V2-04`** (Bổ sung & đồng bộ V2: Alert Inbox, Dark Mode, Suggest-code, Đơn lịch sử, Trips chỉ đọc) | **5/5 PASS** *(ghi nhận riêng 2 rule lịch sử còn lại trong `AlertsService`)* | Đã tích hợp vào bộ chạy thường xuyên (`alert-inbox.integration.test.cjs` kèm regression `CLOSED_SHORT`, `auth-ui.test.tsx`, `notifications-ui.test.tsx`, `order-workflow-ui.test.tsx`, `fulfillment-ui.test.tsx`, `sprint3-orders.integration.test.cjs`, `sprint3-fulfillment.integration.test.cjs`) + xác minh Chrome/DB cô lập (xem Mục 5 [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md#5-kiểm-chứng-bổ-sung-bản-cải-tiến-v2-trên-môi-trường-cô-lập)). |
 
-**Tổng kết:** **59/59 ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; tổng **59/60** ca đặc tả đạt đầy đủ, **1/60** ca phi chức năng tổng hợp (`TC-060`) đạt một phần, **0** ca `FAIL`. Toàn bộ bộ kiểm thử tự động trên `main` đạt **207/207 PASS** (`6` Admin HTTP, `81` Backend Unit, `4` Frontend API, `63` Frontend TS/React, `53` Sprint 3 HTTP/PostgreSQL). Xem chi tiết tại [Báo cáo nghiệm thu tích hợp Sprint 3](ket-qua-kiem-thu-tich-hop.md).
+**Tổng kết:** **59/59 ca kiểm thử nghiệp vụ lõi (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; **1/60** ca phi chức năng tổng hợp (`TC-060`) đạt một phần; **5/5** ca bổ sung/đồng bộ V2 (`TC-101-A`, `TC-V2-01`–`TC-V2-04`) đạt; **0** ca `FAIL` trên bộ tự động **214/214 PASS** (`6` Admin HTTP, `81` Backend Unit, `4` Frontend API, `65` Frontend TS/React, `58` Sprint 3 HTTP/PostgreSQL — gồm `203` bài phạm vi hiện hành và `11` bài lịch sử giữ nguyên không xóa). Xem chi tiết tại [Báo cáo nghiệm thu tích hợp Sprint 3](ket-qua-kiem-thu-tich-hop.md).

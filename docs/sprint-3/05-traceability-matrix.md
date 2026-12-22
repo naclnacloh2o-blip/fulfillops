@@ -2,7 +2,7 @@
 
 - **Mã tài liệu:** `DOC-05`
 - **Trạng thái áp dụng:** Bản đặc tả chuẩn hóa hiện hành (Mục tiêu hoàn thiện **Sprint 3** của lộ trình 03 Sprint)
-- **Tài liệu đối chiếu:** [01-business-requirements.md](01-business-requirements.md), [02-functional-specification.md](02-functional-specification.md), [03-non-functional-requirements.md](03-non-functional-requirements.md), [04-test-cases.md](04-test-cases.md)
+- **Tài liệu đối chiếu:** [01-business-requirements.md](01-business-requirements.md), [02-functional-specification.md](02-functional-specification.md), [03-non-functional-requirements.md](03-non-functional-requirements.md), [04-test-cases.md](04-test-cases.md), [07-delta-spec-v2.md](07-delta-spec-v2.md)
 - **Mốc mã và bằng chứng:** bản cải tiến trên nhánh `main` (kế thừa mốc nộp gốc `sprint-3`, đã tích hợp bổ sung các bản vá kiểm thử/truy vết sau nộp), baseline Sprint 2 `535777a`, [báo cáo nghiệm thu tích hợp](ket-qua-kiem-thu-tich-hop.md).
 
 ---
@@ -93,16 +93,16 @@ Mỗi liên kết dưới đây phản ánh đúng quan hệ giải quyết vấ
 | :--- | :--- | :--- |
 | `NFR-01` | Bảo mật thông tin xác thực và bí mật | `TC-001`, `TC-002`, `TC-008` |
 | `NFR-02` | Bảo vệ phiên đăng nhập, chống dò tài khoản và chống giả mạo yêu cầu | `TC-001`, `TC-002`, `TC-003`, `TC-004`, `TC-010` |
-| `NFR-03` | Thực thi phân quyền và cô lập dữ liệu tại Backend | `TC-005`, `TC-006`, `TC-007`, `TC-055` |
-| `NFR-04` | Tính nguyên tử và toàn vẹn giao dịch (All-or-Nothing) | `TC-020`, `TC-027`, `TC-028`, `TC-033`, `TC-034`, `TC-035`, `TC-036`, `TC-037`, `TC-038`, `TC-049`, `TC-050` |
-| `NFR-05` | Kiểm soát đồng thời và bảo toàn bất biến số lượng | `TC-009`, `TC-022`, `TC-034`, `TC-035`, `TC-045`, `TC-050`, `TC-053`, `TC-055`, `TC-057` |
-| `NFR-06` | Khả năng truy vết và tính bất biến của lịch sử | `TC-008`, `TC-010`, `TC-012`, `TC-017`, `TC-020`, `TC-024`, `TC-049`, `TC-059` |
+| `NFR-03` | Thực thi phân quyền và cô lập dữ liệu tại Backend | `TC-005`, `TC-006`, `TC-007`, `TC-055` *(V2: `TC-101-A`, `TC-V2-04`)* |
+| `NFR-04` | Tính nguyên tử và toàn vẹn giao dịch (All-or-Nothing) | `TC-020`, `TC-027`, `TC-028`, `TC-033`, `TC-034`, `TC-035`, `TC-036`, `TC-037`, `TC-038`, `TC-049`, `TC-050` *(V2: `TC-V2-03`)* |
+| `NFR-05` | Kiểm soát đồng thời và bảo toàn bất biến số lượng | `TC-009`, `TC-022`, `TC-034`, `TC-035`, `TC-045`, `TC-050`, `TC-053`, `TC-055`, `TC-057` *(V2: `TC-V2-03`)* |
+| `NFR-06` | Khả năng truy vết và tính bất biến của lịch sử | `TC-008`, `TC-010`, `TC-012`, `TC-017`, `TC-020`, `TC-024`, `TC-049`, `TC-059` *(V2: `TC-101-A`)* |
 | `NFR-07` | Hiệu năng xử lý trong quy mô dự án | `TC-060` |
 | `NFR-08` | Giới hạn tài nguyên và kiểm soát đầu vào | `TC-025`, `TC-028`, `TC-060` |
-| `NFR-09` | Nhất quán thời gian hệ thống | `TC-001`, `TC-024` |
-| `NFR-10` | Bảo toàn dữ liệu lịch sử và an toàn khi nâng cấp | `TC-016`, `TC-060` |
+| `NFR-09` | Nhất quán thời gian hệ thống | `TC-001`, `TC-024` *(V2: `TC-V2-02`)* |
+| `NFR-10` | Bảo toàn dữ liệu lịch sử và an toàn khi nâng cấp | `TC-016`, `TC-060` *(V2: `TC-V2-03`, `TC-V2-04`)* |
 | `NFR-11` | Khả năng chẩn đoán vận hành và an toàn môi trường kiểm thử | `TC-060` |
-| `NFR-12` | Khả năng bảo trì và chất lượng bản dựng | `TC-051`, `TC-060` |
+| `NFR-12` | Khả năng bảo trì và chất lượng bản dựng *(và giao diện Sáng/Tối tại DOC-03 §2.1)* | `TC-051`, `TC-060` *(V2: `TC-V2-01`)* |
 
 ---
 
@@ -190,6 +190,50 @@ Mỗi cụm PBI và Use Case đối chiếu trực tiếp với mã nguồn tron
 
 ### Bằng chứng kỹ thuật và giới hạn kết luận
 
-- Toàn bộ **59/59 ca kiểm thử nghiệp vụ (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; bộ kiểm thử tự động trên `main` đạt **207/207 PASS** (`6` Admin HTTP, `81` Backend Unit, `4` Frontend API, `63` Frontend TS/React, `53` Sprint 3 HTTP/PostgreSQL) cùng `check`, `lint`, `build` và `git diff --check`.
-- `TC-060` (phi chức năng tổng hợp `NFR-07/08/10/11/12`) đạt **PASS một phần**: đã kiểm chứng `check`/`lint`/`build`, `/api/health/database`, CSV `5.000` dòng (`4,06–7,25 s`), đánh giá `p95` (`9,7–42,9 ms`) và nâng cấp 9 migration trên fixture; không dựng kịch bản rút mạng cấp hệ điều hành trên bản sao DB vận hành thực để tránh overengineering.
+- Toàn bộ **59/59 ca kiểm thử nghiệp vụ lõi (`TC-001`–`TC-059`) đạt 100% (`PASS`)**; bộ kiểm thử tự động trên bản cải tiến V2 đạt **214/214 PASS** (`6` Admin HTTP, `81` Backend Unit, `4` Frontend API, `65` Frontend TS/React, `58` Sprint 3 HTTP/PostgreSQL — tách rõ `203` bài phạm vi Sprint 3/V2 hiện hành và `11` bài lịch sử giữ nguyên trong `test:release` gồm `4` `transport-ui.test.tsx`, `4` `control-ui.test.tsx`, `3` `control-ranking.test.cjs`) cùng `check`, `lint`, `build` và `git diff --check`.
+- `TC-060` (phi chức năng tổng hợp `NFR-07/08/10/11/12`) đạt **PASS một phần**: đã kiểm chứng `check`/`lint`/`build`, `/api/health/database` (`200` và `503` khi dừng DB thật), CSV `5.000` dòng (`1,99–7,25 s`), đánh giá `p95` (`8,5–42,9 ms`) và nâng cấp 9 migration trên fixture; còn giới hạn ở việc chưa rút mạng cấp hệ điều hành và chưa chạy trên bản sao DB vận hành thực.
 - Tập lệnh acceptance lịch sử của Sprint 1–2 kiểm tra hợp đồng cũ (chia đơn đa kho, tài xế `DRIVER`, trừ tồn ở bước `issue`) nên chỉ lưu làm bằng chứng quản lý thay đổi, không thay thế bộ kiểm thử Sprint 3.
+
+---
+
+## 7. Truy vết Bổ sung Bản Cải tiến V2
+
+Bảng dưới đây nối đầy đủ 10 Delta của [DOC-07](07-delta-spec-v2.md) và 05 trọng tâm rà soát (Hộp thông báo, Sáng/Tối, Gợi ý mã đơn, Giữ hàng đơn lịch sử, API chuyến cũ) tới yêu cầu, `AC`, `TC`, mã nguồn và phân tách rõ **bằng chứng giả lập (unit/JSDOM)** với **bằng chứng chạy thật (HTTP + PostgreSQL + Chrome)**.
+
+> **Chống trùng mã Feature:** `SPEC-006:FEAT-013` (Cảnh báo vận hành) tách biệt hoàn toàn với `FEAT-13` của Sprint 3 (Quản lý hàng hoàn / `UC-23`); các mã gốc `UC-026-A`, `US-029-A`, `FR-040-A`, `AC-FR040-A-01`, `TC-101-A` được bảo toàn nguyên vẹn.
+
+| Mã Delta / Trọng tâm | Phân loại phạm vi | Yêu cầu / UC / NFR / BR | AC | TC (`DOC-04`) | Mã nguồn chính | Bằng chứng kiểm chứng (tách giả lập vs thật) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `DELTA-ADD-01` · Hộp thông báo | Overlay V2 chỉ đọc *(ngoài 25 UC lõi; cần cô xác nhận)* | `UC-026-A` · `US-029-A` · `FR-040-A` · `SPEC-006:FEAT-013` (≠ `FEAT-13`) · `BR-02`, `BR-09` · `NFR-03`, `NFR-06` | `AC-FR040-A-01` (`AC-V2-ADD01.1..01.3`) | `TC-101-A` | `alert-inbox.module.ts`, `alert-inbox.controller.ts`, `alerts.service.ts`, `NotificationsPage.tsx`, `App.tsx` | *UI giả lập:* `notifications-ui.test.tsx` (`8/8`), `auth-ui.test.tsx` (`+1` regression mô tả chỉ đọc). *API/DB/Chrome thật:* `alert-inbox.integration.test.cjs` (`4/4`, gồm regression RED→GREEN cho `ORDER_DELIVERY_OVERDUE` khi `CLOSED_SHORT`/`DELIVERED`/`CANCELLED`, `DELIVERY_FAILED_OR_PARTIAL` bám `carrier_shipments` và tự đóng khi `CLOSED_SHORT`/giao bù đủ, `TRANSPORT_DATA_MISSING` không báo động giả thiếu khối lượng tùy chọn và tự đóng cảnh báo cũ) + chạy cô lập `FULFILLOPS_ALERT_INTERVAL_MS=1500` & Chrome thật. |
+| `DELTA-ADD-02` · Sáng / Tối | Bổ trợ UX V2 *(không tạo UC nghiệp vụ)* | `DOC-03 §2.1` · `NFR-12` | `AC-V2-ADD02.1..02.3` | `TC-V2-01` | `theme.ts`, `main.tsx`, `App.tsx`, `styles.css` | *UI JSDOM:* `auth-ui.test.tsx` (`4/4` ca `dark mode|Storage`). *Chrome thật:* OS dark/light, lưu reload + login/logout, tiêm `SecurityError` chặn `localStorage`, ảnh `giao-dien-kho-ton.png`. |
+| `DELTA-MOD-01` · Lý do sửa & `AuditLog` | Sửa lỗi lệch `NFR-06` | `UC-14`, `UC-21`, `UC-23` · `BR-09` · `NFR-06` | `AC-14.3`, `AC-21.3`, `AC-23.2`, `AC-V2-MOD01.1..01.3` | `TC-035`, `TC-049`, `TC-054` | `orders.validation.ts`, `orders.service.ts`, `carrier-shipment.service.ts`, `reconciliation.service.ts` | *API/DB thật:* `sprint3-handover-legacy.integration.test.cjs` (`B14 NFR-06`), `reconciliation.integration.test.cjs` (`RETURN_RECEIPT_CONFIRMED`), kiểm trực tiếp bảng `audit_logs` sau Chrome E2E. |
+| `DELTA-MOD-02` · Lọc đơn tiến độ & hạn giao VN | Chuẩn hóa `UC-13` | `UC-13` · `BR-02`, `BR-23`, `BR-24` · `NFR-09` | `AC-13.1`, `AC-13.2`, `AC-V2-MOD02.1..02.3` | `TC-029` | `fulfillment-status.ts`, `orders.service.ts`, `orders.validation.ts`, `transport.service.ts`, `OrdersPage.tsx` | *UI giả lập:* `order-workflow-ui.test.tsx` (gồm regression RED→GREEN sửa mô tả chỉ đọc `WAREHOUSE_STAFF` tại `OrdersPage.tsx:450` khớp `AC-13.2`). *API/DB thật:* `reconciliation.integration.test.cjs` (`B14 TC-029` + `/audit` `400`). |
+| `DELTA-MOD-03` · Lọc lịch sử tồn kho | Mở rộng `UC-10` | `UC-10` · `BR-02`, `BR-09` · `NFR-06`, `NFR-09` | `AC-10.1`, `AC-10.2`, `AC-V2-MOD03.1..03.2` | `TC-024` | `inventory.controller.ts`, `inventory.service.ts`, `CatalogInventoryPage.tsx` | *UI giả lập:* `catalog-inventory-ui.test.tsx`. *API/DB thật:* `sprint3-catalog-extra.integration.test.cjs`. |
+| `DELTA-MOD-04` · Củng cố `reserveOrderAllocation` | Phòng thủ sâu `UC-16/24` | `UC-16`, `UC-24` · `BR-07`, `BR-12`, `BR-13` · `NFR-04`, `NFR-05` | `AC-16.1`, `AC-16.2`, `AC-24.2`, `AC-V2-MOD04.1..04.2` | `TC-033`, `TC-034`, `TC-056` | `reserve-order-allocation.ts` | *Unit:* `reserve-order-allocation.test.cjs` (`4/4`). *API/DB thật:* `sprint3-orders.integration.test.cjs` (`TC-031..034`). |
+| `DELTA-MOD-05` · Gợi ý mã đơn & CSV lỗi lưu | Cải thiện `UC-11` & `UC-12` | `UC-11`, `UC-12` · `BR-10`, `BR-11` · `NFR-01`, `NFR-04`, `NFR-09` | `AC-11.1`, `AC-12.1`, `AC-12.2`, `AC-V2-MOD05.1..05.3` | `TC-025`, `TC-027`, `TC-028`, `TC-V2-02` | `orders.controller.ts`, `orders.service.ts`, `OrdersPage.tsx`, `docs/mau/order_import.csv` | *Unit:* `orders.test.cjs` (`suggestCode` `999→1000→1001`). *UI giả lập:* `order-workflow-ui.test.tsx` (`5` ca race/lỗi). *API/DB/Chrome thật:* `sprint3-orders.integration.test.cjs` (`TC-V2-02` trong `test:sprint3`), `sprint3-handover-legacy.integration.test.cjs` (`B14 TC-028`) và Chrome thật giữ mã `dh-chrome-manual-p9` khi trễ `500ms`. |
+| `DELTA-MOD-06` · Sửa mâu thuẫn `Origin`/`CSRF`, `TC-037`, hoàn hỗn hợp | Chuẩn hóa tài liệu & tăng test | `UC-01`, `UC-16`, `UC-23` · `BR-01`, `BR-15`, `BR-22` · `NFR-02` | `AC-01.4`, `AC-16.4`, `AC-23.2`, `AC-V2-MOD06.1..06.2` | `TC-004`, `TC-037`, `TC-054` | `sprint3-session.integration.test.cjs`, `sprint3-handover-legacy.integration.test.cjs`, `reconciliation.integration.test.cjs` | *API/DB thật:* `B14 TC-004`, `B14 TC-037`, `TC-054` hỗn hợp + phép thử làm sai Mutant M1 (`94 !== 93`). |
+| `DELTA-REM-01` · Bỏ `daily_lot_limit` | Dọn tàn dư lệch `BR-04` | `UC-04`, `UC-20` · `BR-04` | `AC-04.1`, `AC-V2-REM01.1` | `TC-012` | `carrier-shipment.service.ts`, `carrier-shipment-api.ts` | *Unit/UI:* `admin-carriers.test.cjs`, `carrier-handover-ui.test.tsx`. *API thật:* `sprint3-catalog-inventory-http.cjs` + kiểm trực tiếp `GET /api/carrier-demo/carriers/eligible`. |
+| `DELTA-REM-02` · Dọn rác & `openspec/` | Làm sạch kho bàn giao | `NFR-12` | `AC-V2-REM02.1` | `TC-060` | `README.md`, `ket-qua-kiem-thu-tich-hop.md`, `doi-chieu-b.md` | Kiểm tra cây thư mục, `check/lint/build`, `214/214 PASS` tự chứa trên V2. |
+| Giữ hàng đơn lịch sử (`UC-16` tương thích) | Tương thích dữ liệu nâng cấp (`NFR-10`) | `UC-16` (nhánh ngoại lệ tương thích) · `BR-12`, `BR-13` · `NFR-04`, `NFR-05`, `NFR-10` | `AC-16.1`, `AC-16.2` | `TC-V2-03` | `fulfillment.controller.ts` (`POST /fulfillment/orders/:id/approve`), `fulfillment.service.ts`, `FulfillmentPage.tsx` (`L386–404`) | *UI giả lập:* `fulfillment-ui.test.tsx` (`TC-032/033`). *API/DB/Chrome thật:* `sprint3-fulfillment.integration.test.cjs` (`TC-V2-03` trong `test:sprint3`: duyệt 1 kho `HELD`/`PENDING`/`RESERVE`/`ALLOCATION_RESERVED`, chặn đủ `6/6` lỗi gồm `403`, `SINGLE_WAREHOUSE_REQUIRED`, `ORDER_ALREADY_ALLOCATED`) + Chrome thật trên `/fulfillment`. |
+| API `/api/transport/trips*` | Tương thích lịch sử chỉ đọc *(không có màn hình)* | `DOC-01 §1.5.1/§1.6` · `NFR-03`, `NFR-10` | `NFR-03`, `NFR-10` | `TC-V2-04` | `transport.controller.ts` (`GET /transport/trips`, `GET /transport/trips/:id`), `transport.service.ts` | *API/DB/Chrome thật:* chạy cô lập (`COORDINATOR` `200`, `STAFF`/`ADMIN` `403`, `4` route đội xe ghi `404`, Chrome `/transport` gọi `0` lần `/api/transport/trips*`). |
+
+---
+
+## 8. Truy vết Ngược Toàn Hệ thống (`App.tsx` Routes, `AppModule` Controllers & Tệp Lưu Lịch sử)
+
+Bảng dưới đây dò ngược toàn bộ tuyến đang mở ở giao diện (`frontend/src/app/App.tsx`), toàn bộ controller đang gắn trong `backend/src/app.module.ts`, và các tệp cũ còn nằm trong repo nhưng **không được gắn route** (file còn trong repo không chứng minh tính năng đang chạy):
+
+| Thành phần (Route / Controller / Tệp) | Vai trò được phép | Phân loại | Yêu cầu & Căn cứ nghiệm thu |
+| :--- | :--- | :--- | :--- |
+| `/` (Tổng quan) + `GET /api/health`, `/api/health/database` (`HealthController`) + nút Sáng/Tối | 3 vai trò (`health` công khai) | **Đang dùng chính thức** *(+ UX Sáng/Tối V2)* | `UC-01`, `NFR-11`, `DOC-03 §2.1` (`TC-060`, `TC-V2-01`). |
+| `/admin/users` → `AdminPage` · `AdminUsersController` (`/api/admin/users*`) | `ADMIN` | **Đang dùng chính thức** | `UC-03` (`TC-008..011`). |
+| `/admin/carriers` → `PartnerAdminPage` · `AdminCarriersController` (`/api/admin/carriers*`) | `ADMIN` | **Đang dùng chính thức** | `UC-04` (`TC-012..013`). |
+| `/products`, `/inventory` → `CatalogInventoryPage` · `ProductsController`, `WarehousesController`, `InventoryController` | `COORDINATOR`, `WAREHOUSE_STAFF` (theo phạm vi) | **Đang dùng chính thức** | `UC-05..10` (`TC-014..024`). |
+| `/orders`, `/imports` → `OrdersPage`, `OrderCsvImportPage` · `OrdersController` (gồm `suggest-code`), `OrderImportsController` | `COORDINATOR`, `WAREHOUSE_STAFF` (chỉ đọc theo kho) | **Đang dùng chính thức** | `UC-11..15` (`TC-025..038`, `TC-V2-02`). |
+| `/fulfillment` → `FulfillmentPage` · `FulfillmentController` (`/staff*`, `GET /`, `PATCH /tasks/:id`) | `COORDINATOR`, `WAREHOUSE_STAFF` | **Đang dùng chính thức** | `UC-16..19` (`TC-039..044`). |
+| `/fulfillment` thẻ *"Giữ hàng cho đơn lịch sử"* · `POST /api/fulfillment/orders/:id/approve` | `COORDINATOR` | **Tương thích lịch sử** *(dữ liệu nâng cấp trước Sprint 3)* | `UC-16` nhánh tương thích, `NFR-10` (`TC-V2-03`). |
+| `/transport` → `CarrierHandoverPanel` · `CarrierShipmentController` (`/api/carrier-demo/*`) & `GET /api/transport/orders/:id/progress` | `COORDINATOR` *(progress: + `WAREHOUSE_STAFF`)* | **Đang dùng chính thức** | `UC-13`, `UC-20..21` (`TC-029`, `TC-045..050`). |
+| `GET /api/transport/trips`, `GET /api/transport/trips/:id` (`TransportController`) — *không có màn hình* | `COORDINATOR` | **Tương thích lịch sử chỉ đọc** *(không tạo chuyến mới)* | `DOC-01 §1.5.1`, `NFR-10` (`TC-V2-04`). |
+| `/control` → `ReconciliationPage` · `ReconciliationController` (`/api/reconciliation/*`) | `COORDINATOR`, `WAREHOUSE_STAFF` (nhận hoàn đúng kho) | **Đang dùng chính thức** | `UC-22..25` (`TC-051..059`). |
+| `/notifications` → `NotificationsPage` · `AlertInboxController` (`GET /api/control/alerts`) & `AlertsService` | `COORDINATOR` (chỉ đọc) | **Overlay V2 chỉ đọc** *(ngoài 25 UC lõi, chờ cô xác nhận)* | `UC-026-A`, `SPEC-006 §24-A` (`TC-101-A`). |
+| `ControlModule` (`AlertsController`, `DashboardController`, `RecommendationsController`, `ReturnsController`), các hàm ghi trong `TransportService`, `ControlPage.tsx`, `TransportPage.tsx` | Không áp dụng *(không gắn trong `AppModule` / `App.tsx`)* | **Ngoài phạm vi (tệp lưu lịch sử chưa xóa, mọi route ghi trả `404`)** | `DOC-01 §1.6` (`TC-101-A`, `TC-V2-04`). |

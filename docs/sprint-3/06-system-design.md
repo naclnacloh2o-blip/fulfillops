@@ -1,8 +1,8 @@
 # DOC-06 · Thiết kế hệ thống Điều phối thực hiện đơn hàng
 
-Các sơ đồ dựa trên nhánh `sprint-3` tại `4a3e2c4` và cập nhật các quyết định nghiệp vụ ngày 13/12. Sơ đồ ca sử dụng dùng ID của SRS Sprint 3. Luồng cài đặt cục bộ lấy từ cấu hình Compose trong repo. QD-01 khóa sửa liên hệ tại lần bàn giao thành công đầu tiên; xem [bằng chứng chạy theo từng phiên bản](ket-qua-kiem-thu-tich-hop.md).
+Các sơ đồ được lập từ nền nhánh `sprint-3` (`4a3e2c4`, chốt quyết định `QD-01..05` ngày 13/12) và **đã đồng bộ với bản cải tiến V2 trên `main` (`d155780`)**, giữ nguyên đúng 03 Sprint và 25 Use Case lõi (`UC-01..25`). Luồng cài đặt cục bộ lấy từ cấu hình Compose trong repo. Xem [đặc tả thay đổi V2 (DOC-07)](07-delta-spec-v2.md) và [bằng chứng chạy theo từng phiên bản](ket-qua-kiem-thu-tich-hop.md).
 
-[Yêu cầu nghiệp vụ](01-business-requirements.md) · [Đặc tả chức năng](02-functional-specification.md) · [NFR](03-non-functional-requirements.md) · [Kết quả theo commit](ket-qua-kiem-thu-tich-hop.md)
+[Yêu cầu nghiệp vụ](01-business-requirements.md) · [Đặc tả chức năng](02-functional-specification.md) · [NFR](03-non-functional-requirements.md) · [Ca kiểm thử](04-test-cases.md) · [Delta Spec V2](07-delta-spec-v2.md) · [Kết quả theo commit](ket-qua-kiem-thu-tich-hop.md)
 
 ---
 
@@ -21,21 +21,22 @@ flowchart LR
         Auth["Auth · phiên, vai trò, CSRF"]
         Admin["Admin · tài khoản và đối tác"]
         Catalog["Products · Warehouses · Inventory"]
-        Orders["Orders · đơn và CSV"]
-        Fulfillment["Fulfillment · giữ hàng và tác vụ"]
-        Transport["Transport · vận đơn và bàn giao"]
+        Orders["Orders · đơn, gợi ý mã và CSV"]
+        Fulfillment["Fulfillment · giữ hàng, đơn lịch sử và tác vụ"]
+        Transport["Transport · vận đơn, bàn giao và trips chỉ đọc"]
         Reconcile["Reconciliation · giả lập, hàng hoàn, đối soát"]
+        AlertInbox["AlertInbox · cảnh báo chỉ đọc (V2 overlay)"]
         Data["DatabaseService · PrismaClient"]
-        Auth --> Admin & Catalog & Orders & Fulfillment & Transport & Reconcile
+        Auth --> Admin & Catalog & Orders & Fulfillment & Transport & Reconcile & AlertInbox
         Orders -->|"gọi hàm giữ hàng"| Fulfillment
         Reconcile -->|"gọi hàm giữ hàng bổ sung"| Fulfillment
-        Auth & Admin & Catalog & Orders & Fulfillment & Transport & Reconcile --> Data
+        Auth & Admin & Catalog & Orders & Fulfillment & Transport & Reconcile & AlertInbox --> Data
     end
     Web -->|"/api"| Auth
     Data --> PG[("PostgreSQL")]
 ```
 
-[Điều hướng frontend](../../frontend/src/app/App.tsx) · [Module lắp ghép](../../backend/src/app.module.ts) · [Guard NestJS](../../backend/src/modules/auth/auth.module.ts) · [Kết nối Prisma](../../backend/src/database/database.service.ts)
+[Điều hướng frontend](../../frontend/src/app/App.tsx) · [Module lắp ghép](../../backend/src/app.module.ts) · [Guard NestJS](../../backend/src/modules/auth/auth.module.ts) · [Kết nối Prisma](../../backend/src/database/database.service.ts) *(Lưu ý: `ControlModule` cũ với các controller ghi Alert/Recommendation/Dashboard/Returns không được import vào `AppModule`; `TransportModule` chỉ mở `CarrierShipmentController`, `GET /transport/orders/:id/progress` và hai endpoint chỉ đọc tương thích lịch sử `GET /transport/trips*`).*
 
 ### 1.1.2. Sơ đồ triển khai cục bộ
 
@@ -54,7 +55,7 @@ flowchart LR
     Browser -->|"http://localhost:5173"| FE
 ```
 
-Compose công bố cổng trên loopback. Migration, seed và bootstrap Admin chạy từ service backend. Kết quả nghiệm thu đã ghi dùng PostgreSQL 16.14 cô lập trên macOS. Xem cách cấu hình và phiên bản đã chạy. [Compose](../../compose.yaml) · [Proxy Vite](../../frontend/vite.config.ts) · [Hướng dẫn demo](../../README.md#luồng-demo-sprint-3) · [Báo cáo nghiệm thu](ket-qua-kiem-thu-tich-hop.md#chạy-lại)
+Compose công bố cổng trên loopback (`postgres:17-alpine` trong `compose.yaml`). GitHub Actions CI chạy trên `postgres:16` (`.github/workflows/ci.yml`); các lượt kiểm chứng cô lập trên macOS chạy PostgreSQL 16.14. Migration, seed và bootstrap Admin chạy từ service backend. [Compose](../../compose.yaml) · [Proxy Vite](../../frontend/vite.config.ts) · [Hướng dẫn demo](../../README.md#luồng-demo-sprint-3) · [Báo cáo nghiệm thu](ket-qua-kiem-thu-tich-hop.md#4-hướng-dẫn-tái-lập-kết-quả-kiểm-thử-trên-máy-local-không-cần-docker)
 
 ### 1.1.3. Sơ đồ lớp dịch vụ
 
@@ -67,13 +68,20 @@ classDiagram
         +listMovements(warehouseId, productId, query)
     }
     class OrdersService {
+        +suggestCode()
         +confirmOrder()
         +reallocateOrder()
         +cancelOrder()
     }
     class FulfillmentService {
         +assignStaff()
+        +approveOrder()
         +updateTask()
+    }
+    class TransportController {
+        +orderProgress()
+        +listTrips()
+        +getTrip()
     }
     class CarrierShipmentService {
         +createShipment()
@@ -96,11 +104,12 @@ classDiagram
     InventoryService ..> DatabaseService : read-only movement queries
     OrdersService ..> DatabaseService
     FulfillmentService ..> DatabaseService
+    TransportController ..> DatabaseService : progress & legacy read-only trips
     CarrierShipmentService ..> DatabaseService
     ReconciliationService ..> DatabaseService
 ```
 
-`reserveOrderAllocation` là hàm dùng chung trong giao dịch của `OrdersService` và `ReconciliationService`. Mỗi service nhận cùng lớp `DatabaseService` qua cơ chế dependency injection của NestJS. Lớp này kế thừa `PrismaClient` và cấu hình `PrismaPg` để nối PostgreSQL. [Hàm dùng chung](../../backend/src/modules/fulfillment/reserve-order-allocation.ts) · [Lớp truy cập dữ liệu](../../backend/src/database/database.service.ts)
+`reserveOrderAllocation` là hàm dùng chung trong giao dịch của `OrdersService`, `FulfillmentService.approveOrder` (nhánh tương thích đơn lịch sử `CONFIRMED` chưa có phân bổ) và `ReconciliationService`. `TransportController` phục vụ `GET /api/transport/orders/:id/progress` (đang dùng) cùng hai endpoint chỉ đọc tương thích lịch sử `GET /api/transport/trips*` (không có màn hình UI). Sơ đồ lớp riêng của overlay `AlertInboxController` / `AlertsService` nằm tại [Mục 24-A](#24-a-alert-inbox-tối-giản). [Hàm dùng chung](../../backend/src/modules/fulfillment/reserve-order-allocation.ts) · [Lớp truy cập dữ liệu](../../backend/src/database/database.service.ts)
 
 ### 1.2. Phân định ranh giới giữa các cặp Use Case dễ nhầm lẫn
 
@@ -191,6 +200,10 @@ flowchart LR
             UC24["UC-24: Đối soát & giao bổ sung"]
             UC25["UC-25: Đóng đơn giao thiếu"]
         end
+
+        subgraph V2O["V2 Overlay chỉ đọc (Ngoài 25 UC lõi)"]
+            UC026A["UC-026-A: Xem hộp thông báo chỉ đọc"]
+        end
     end
 
     ADMIN --> UC01
@@ -219,6 +232,7 @@ flowchart LR
     COORD --> UC22
     COORD --> UC24
     COORD --> UC25
+    COORD -.-> UC026A
 
     STAFF --> UC01
     STAFF --> UC02
@@ -229,6 +243,8 @@ flowchart LR
     STAFF --> UC19
     STAFF --> UC23
 ```
+
+*(Ghi chú đồng bộ V2: 25 Use Case lõi `UC-01..UC-25` giữ nguyên phạm vi 3 Sprint; `UC-026-A` nằm ở vùng overlay chỉ đọc tách riêng — `SPEC-006:FEAT-013` không gộp vào `FEAT-13` Hàng hoàn; Chế độ Sáng/Tối thuộc yêu cầu giao diện `DOC-03 §2.1`, không phải UC nghiệp vụ riêng; giữ hàng đơn lịch sử là nhánh ngoại lệ tương thích của `UC-16`).*
 
 ### 2.2. Sơ đồ Hoạt động (Activity Diagram) — Luồng Thực hiện Đơn hàng Chính thức
 
@@ -367,8 +383,8 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | `Order` (Vòng đời tiếp nhận) | `DRAFT` → `CONFIRMED` / `CANCELLED`; `CONFIRMED` → `CANCELLED` *(chỉ trước khi có lô `HANDED_OVER`)* | `DRAFT` chưa giữ tồn. `CONFIRMED` lần đầu bắt buộc đã có phân bổ và giữ đủ tồn. `CANCELLED` giải phóng tồn giữ (`RELEASE`), không cộng tồn thực tế. |
 | `FulfillmentOutcome` (Kết quả thực hiện đơn) | Đang thực hiện → `DELIVERED` hoặc `CLOSED_SHORT` *(hoặc `CANCELLED` khi đơn hủy trước bàn giao)* | `DELIVERED` khi tổng giao thành công bằng 100% số đặt mọi dòng. `CLOSED_SHORT` khi chưa giao đủ nhưng đã đối soát xong toàn bộ lô/tồn giữ/hàng ngoài kho và thống nhất kết thúc. |
-| `Allocation` (Lô phân bổ) | `HELD` → Hoàn tất bàn giao (`HANDED_OVER`) / `CANCELLED` | `HELD` biểu thị hàng đang được giữ tồn tại kho. Chỉ chuyển sang hoàn tất bàn giao tại `UC-21` (đồng thời trừ tồn `DEDUCT`). **Không còn trạng thái `ISSUED` mang ý nghĩa trừ tồn trước bàn giao.** |
-| `WarehouseTask` (Nhiệm vụ kho) | `PENDING` → `ASSIGNED` → `IN_PROGRESS` ↔ `BLOCKED` → `READY` → Hoàn tất bàn giao / `CANCELLED` | `READY` là hàng đã soạn/đóng gói xong tại kho, chưa trừ tồn thực tế và giữ nguyên `reserved_quantity`. Nhiệm vụ chỉ khép hoàn tất bàn giao khi `UC-21` thành công. |
+| `Allocation` (Lô phân bổ) | `HELD` → Hoàn tất bàn giao (`ISSUED` trong DB tại mốc `HANDED_OVER`) / `CANCELLED` | `HELD` biểu thị hàng đang được giữ tồn tại kho. **Không còn hành động chuyển `ISSUED` để trừ tồn trước bàn giao tại `UC-19`**; ở tầng PostgreSQL/Prisma, mã enum `ISSUED` được tái sử dụng để biểu diễn trạng thái hoàn tất bàn giao ngay trong giao dịch `UC-21` (cùng lúc `DEDUCT`, khớp sơ đồ §2.3b và giữ tương thích migration `NFR-10`). |
+| `WarehouseTask` (Nhiệm vụ kho) | `PENDING` → `ASSIGNED` → `IN_PROGRESS` ↔ `BLOCKED` → `READY` → Hoàn tất bàn giao (`ISSUED` trong DB) / `CANCELLED` | `READY` là hàng đã soạn/đóng gói xong tại kho, chưa trừ tồn thực tế và giữ nguyên `reserved_quantity`. Nhiệm vụ chỉ chuyển sang mã hoàn tất bàn giao (`ISSUED` trong schema) khi `UC-21` thành công. |
 | `CarrierShipment` (Vận đơn) | `DRAFT` → `HANDED_OVER` → `RESULT_RECORDED`; hoặc `DRAFT` → `CANCELLED` | `DRAFT` là vận đơn chưa bàn giao (tạo/sửa/hủy không đổi tồn và không nhả tồn giữ của đơn). `HANDED_OVER` là mốc chuyển trách nhiệm giữ hàng sang đối tác và thực hiện `DEDUCT`. |
 | `DeliveryResult` (Kết quả giao của lô) | `FAILED`, `PARTIAL`, `DELIVERED` | Tối đa một kết quả cuối cùng trên mỗi vận đơn `HANDED_OVER`. Nếu giữ mã `FULL` ở tầng lưu trữ chi tiết dòng/lô để tương thích dữ liệu cũ thì ánh xạ 1–1 sang `DELIVERED` cấp lô và không tạo hai mã cùng nghĩa ở cùng một cấp. |
 | `ReturnReceipt` (Phiếu thực nhận hoàn) | `CONFIRMED` | Ghi nhận theo từng đợt kiểm đếm vật lý tại kho gốc sau kết quả `PARTIAL`/`FAILED`; chỉ phần hàng đủ điều kiện sử dụng mới sinh biến động `RETURN` cộng `quantity`. |
@@ -426,7 +442,7 @@ erDiagram
     USER ||--o{ AUDIT_LOG : performs
 ```
 
-Bộ lọc UC-10 chỉ truy vấn các bản ghi `INVENTORY_MOVEMENT` hiện có; không thêm entity, quan hệ, cột, bảng hoặc migration.
+Bộ lọc UC-10 chỉ truy vấn các bản ghi `INVENTORY_MOVEMENT` hiện có; không thêm entity, quan hệ, cột, bảng hoặc migration. Bảng `OPERATIONAL_ALERT` sẵn có được tái sử dụng chỉ đọc cho overlay V2 và trình bày tách biệt tại [Mục 24-A](#24-a-alert-inbox-tối-giản) mà không thay đổi Target ERD lõi.
 
 ---
 
@@ -439,10 +455,11 @@ Bộ lọc UC-10 chỉ truy vấn các bản ghi `INVENTORY_MOVEMENT` hiện có
 | **1** | Quản trị đối tác (`/api/admin/carriers*`) | `ADMIN` | Tra cứu, tạo, sửa thông tin, ngừng/kích hoạt đối tác (mã bất biến, không còn `daily_lot_limit`). |
 | **2** | Danh mục sản phẩm & kho (`/api/products*`, `/api/warehouses*`) | `COORDINATOR` (đọc/ghi), `WAREHOUSE_STAFF` (đọc theo phạm vi) | Staff xem toàn bộ sản phẩm ẩn giá và chỉ xem kho được gán; Coordinator sửa được mã SP/kho, cảnh báo khi ngừng hoạt động hoặc đổi đơn vị tính. |
 | **2** | Tồn kho & lịch sử biến động (`/api/warehouses/:warehouseId/inventory/...`) | `COORDINATOR` (đọc/ghi/lịch sử), `WAREHOUSE_STAFF` (đọc kho mình) | Hiển thị tồn thực tế/giữ/khả dụng, `KNOWN(0)` vs `UNKNOWN`; chỉnh tồn kèm lý do (kể cả kho/SP `inactive`, cấm `< reserved`); lọc read-only theo ngày/loại trên lịch sử của cặp kho–sản phẩm đã chọn bằng endpoint hiện có. |
-| **3** | Tiếp nhận, đánh giá & vòng đời đơn (`/api/orders*`, `/api/order-imports/csv`) | `COORDINATOR` (toàn quyền), `WAREHOUSE_STAFF` (tra cứu giới hạn theo kho) | Tạo đơn nháp/CSV không giữ tồn, cho chỉnh đơn giá trước xác nhận; hiển thị các kho đủ 100% để điều phối viên chọn; xác nhận nguyên tử cùng giữ tồn 1 kho; sau xác nhận chỉ sửa SĐT/địa chỉ đến trước lần bàn giao thành công đầu tiên; hủy đơn trước bàn giao. |
-| **4** | Phân bổ, nhân sự & nhiệm vụ kho (`/api/fulfillment*`) | `COORDINATOR`, `WAREHOUSE_STAFF` (soạn hàng) | Phân bổ ban đầu 1 kho & phân bổ lại trước bàn giao; gán/chuyển/gỡ kho nhân sự; phân công/chuyển giao/gỡ `BLOCKED` nhiệm vụ; Staff soạn hàng tới `READY` không trừ tồn. |
-| **5** | Vận đơn, bàn giao & giả lập giao (`/api/carrier-demo/*` hoặc `/api/shipments*`) | `COORDINATOR` | Lập/sửa/hủy vận đơn cho lô hợp lệ không đổi tồn (không slot); xác nhận bàn giao đủ 100% nguyên lô khi `READY` đồng thời trừ tồn `DEDUCT`; giả lập kết quả giao theo dòng (hỗ trợ `PARTIAL` cho lô nhiều dòng lượng `1`). |
-| **6** | Hàng hoàn, giao bổ sung & đóng đơn (`/api/reconciliation*`) | `WAREHOUSE_STAFF` (nhận hoàn), `COORDINATOR` (đối soát/giao bổ sung/đóng thiếu) | Kho gốc nhận hoàn; chỉ tạo giao bổ sung tại kho gốc sau khi nhận đủ phần chưa giao của lần trước; hủy riêng lô bổ sung bằng `POST /api/reconciliation/orders/:id/supplements/:allocationId/cancel` với `{ reason }`; đóng thiếu bằng `POST /api/reconciliation/orders/:id/close-short` với `{ reason, losses? }`. Mỗi dòng `losses` có `allocation_item_id`, `quantity`, `reason`, `evidence`; dữ liệu được kiểm tra rồi ghi vào `AuditLog`, không tạo bảng mới. |
+| **3** | Tiếp nhận, đánh giá & vòng đời đơn (`/api/orders*`, `/api/orders/suggest-code`, `/api/order-imports/csv`) | `COORDINATOR` (toàn quyền), `WAREHOUSE_STAFF` (tra cứu giới hạn theo kho; chặn `suggest-code` `403`) | Tạo đơn nháp/CSV không giữ tồn, gợi ý mã `dh-YYYYMMDD-NNN` theo ngày Việt Nam (chống ghi đè mã nhập tay), cho chỉnh đơn giá trước xác nhận; lọc tiến độ & hạn giao VN trước phân trang; hiển thị các kho đủ 100% để điều phối viên chọn; xác nhận nguyên tử cùng giữ tồn 1 kho; sau xác nhận chỉ sửa SĐT/địa chỉ kèm `reason` đến trước lần bàn giao thành công đầu tiên; hủy đơn trước bàn giao. |
+| **4** | Phân bổ, nhân sự & nhiệm vụ kho (`/api/fulfillment*`, kèm nhánh lịch sử `POST /api/fulfillment/orders/:id/approve`) | `COORDINATOR`, `WAREHOUSE_STAFF` (soạn hàng) | Phân bổ ban đầu 1 kho & phân bổ lại trước bàn giao; nhánh tương thích `POST /api/fulfillment/orders/:id/approve` chỉ giữ hàng 1 kho đủ 100% cho đơn `CONFIRMED` lịch sử chưa có phân bổ (chống duyệt lặp `409`); gán/chuyển/gỡ kho nhân sự; phân công/chuyển giao có lý do/gỡ `BLOCKED` nhiệm vụ; Staff soạn hàng tới `READY` không trừ tồn. |
+| **5** | Vận đơn, bàn giao & tiến độ (`/api/carrier-demo/*`, `GET /api/transport/orders/:id/progress`; kèm tương thích chỉ đọc `GET /api/transport/trips*`) | `COORDINATOR` *(progress: + `WAREHOUSE_STAFF`)* | Lập/sửa/hủy vận đơn cho lô hợp lệ không đổi tồn (không slot, không trả `daily_lot_limit`); xác nhận bàn giao đủ 100% nguyên lô khi `READY` đồng thời trừ tồn `DEDUCT`; xem tiến độ nhiều SKU chỉ đọc. Hai endpoint `GET /api/transport/trips` và `GET /api/transport/trips/:id` chỉ đọc bản ghi chuyến lịch sử cho `COORDINATOR` (không có màn hình UI; toàn bộ route ghi/đội xe trả `404`). |
+| **6** | Hàng hoàn, giao bổ sung & đóng đơn (`/api/reconciliation*`) | `WAREHOUSE_STAFF` (nhận hoàn), `COORDINATOR` (đối soát/giao bổ sung/đóng thiếu) | Kho gốc nhận hoàn kèm `AuditLog.reason`; chỉ tạo giao bổ sung tại kho gốc sau khi nhận đủ phần chưa giao của lần trước; hủy riêng lô bổ sung bằng `POST /api/reconciliation/orders/:id/supplements/:allocationId/cancel` với `{ reason }`; đóng thiếu bằng `POST /api/reconciliation/orders/:id/close-short` với `{ reason, losses? }`. Mỗi dòng `losses` có `allocation_item_id`, `quantity`, `reason`, `evidence`; dữ liệu được kiểm tra rồi ghi vào `AuditLog`, không tạo bảng mới. |
+| **V2 Overlay** | Hộp thư cảnh báo chỉ đọc (`GET /api/control/alerts`) | `COORDINATOR` *(chặn `ADMIN`/`WAREHOUSE_STAFF` `403`)* | Đọc phân trang `OperationalAlert` theo trạng thái (`OPEN`, `ACKNOWLEDGED`, `RESOLVED`); không đăng ký route ghi/Control Plane cũ (`404`); chi tiết xem [Mục 24-A](#24-a-alert-inbox-tối-giản). |
 
 ---
 
@@ -501,7 +518,7 @@ erDiagram
     }
 ```
 
-`entity_id` là tham chiếu logic tới record nguồn, không thêm FK hoặc mutation vào Allocation, Trip hay ReturnReceipt. Inbox không ghi bảng riêng để theo dõi đã đọc.
+`entity_id` là tham chiếu logic tới record nguồn (`ORDER`, `WAREHOUSE_TASK`, `ALLOCATION` trong Sprint 3 hiện hành; và `TRIP` lịch sử theo `NFR-10`), không thêm FK hoặc mutation vào `Order`, `Allocation`, `CarrierShipment`, `Trip` hay `ReturnReceipt`. Inbox không ghi bảng riêng để theo dõi đã đọc.
 
 ### Class diagram
 
@@ -535,7 +552,7 @@ sequenceDiagram
     participant UI as NotificationsPage
 
     Timer->>Service: scheduledEvaluation()
-    Service->>DB: đọc workflow và upsert OperationalAlert
+    Service->>DB: đọc workflow Sprint 3 (orders, tasks, carrier_shipments, returns) + dữ liệu lịch sử & upsert/auto-resolve OperationalAlert
     DB-->>Service: Alert occurrences hiện có
     User->>UI: Mở trang Thông báo
     UI->>API: GET /api/control/alerts
@@ -546,4 +563,4 @@ sequenceDiagram
     API-->>UI: danh sách chỉ đọc
 ```
 
-Ma trận kiểm tra quyền và route được ghi tại [TC-101-A](../testing/test-cases-sprint-4.md#tc-101-a--alert-inbox-không-đăng-ký-control-plane-cũ).
+Ca kiểm thử chính thức áp dụng cho bản V2 nằm tại [DOC-04 · `TC-101-A`](04-test-cases.md#tc-101-a--hộp-thư-cảnh-báo-vận-hành-chỉ-đọc-tự-làm-mới-an-toàn-và-chặn-control-plane-cũ) *(bản lưu lịch sử gốc tại [test-cases-sprint-4.md](../testing/test-cases-sprint-4.md#tc-101-a--alert-inbox-không-đăng-ký-control-plane-cũ))*. Xem bảng phân loại đầy đủ 7 quy tắc cảnh báo của `AlertsService` (`5` hiện hành gồm `DELIVERY_FAILED_OR_PARTIAL` bám `carrier_shipments`, `TRANSPORT_DATA_MISSING` bỏ báo giả khối lượng tùy chọn, `ORDER_DELIVERY_OVERDUE` lọc `CLOSED_SHORT`, cùng `2` quy tắc chỉ phục vụ dữ liệu lịch sử `NFR-10`) tại [DOC-02 Mục 3](02-functional-specification.md#3-phần-mở-rộng-v2-ngoài-25-use-case-lõi-read-only-overlay).

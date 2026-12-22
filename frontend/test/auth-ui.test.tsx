@@ -320,6 +320,25 @@ test("Admin xem cảnh báo nhiệm vụ và cập nhật tài khoản theo vers
   assert.ok(await screen.findByText(/Đã cập nhật tài khoản/));
 });
 
+test("trang chủ điều phối mô tả hộp thông báo đúng nghiệp vụ chỉ đọc", async () => {
+  globalThis.fetch = async (input) => {
+    const path = String(input);
+    if (path === "/api/auth/me") {
+      return json({
+        ...session,
+        user: { id: "co", username: "coordinator01", role: "COORDINATOR" },
+      });
+    }
+    if (path === "/api/health" || path === "/api/health/database") {
+      return json({ status: "ok" });
+    }
+    throw new Error(`unexpected request ${path}`);
+  };
+  render(<App />);
+  assert.ok(await screen.findByText("Xem các cảnh báo vận hành mới (chỉ đọc)."));
+  assert.equal(screen.queryByText(/Xem và xử lý các cảnh báo/), null);
+});
+
 test(
   "React DOM kết nối Vite → NestJS → PostgreSQL với ba role",
   { skip: !process.env.AUTH_UI_REAL_BASE_URL },

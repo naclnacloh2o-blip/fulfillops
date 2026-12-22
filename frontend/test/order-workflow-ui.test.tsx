@@ -415,3 +415,42 @@ test("TC-029: lưu liên hệ chậm vẫn giữ bộ lọc và đúng dòng đ�
   assert.ok(await screen.findByRole("cell", { name: delivered.order_code }));
   assert.equal(screen.queryByRole("cell", { name: detail.order_code }), null);
 });
+
+test("WAREHOUSE_STAFF trên màn hình Đơn hàng thấy mô tả đúng quyền chỉ đọc kho và không có nút kiểm tra đáp ứng/chỉnh sửa", async () => {
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.startsWith("/api/orders?")) {
+      return json({
+        items: [{ id: "44444444-4444-4444-8444-444444444444", order_code: "DH-WH-01", status: "CONFIRMED", item_type_count: 1 }],
+        pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1 },
+      });
+    }
+    if (url === "/api/orders/44444444-4444-4444-8444-444444444444") {
+      return json({
+        id: "44444444-4444-4444-8444-444444444444",
+        order_code: "DH-WH-01",
+        status: "CONFIRMED",
+        item_type_count: 1,
+        items: [{ product_code_snapshot: "SP-01", product_name_snapshot: "Áo", unit_snapshot: "cai", quantity: 3 }],
+      });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+
+  render(<OrdersPage role="WAREHOUSE_STAFF" />);
+  await screen.findByRole("cell", { name: "DH-WH-01" });
+  assert.ok(
+    screen.getByText(
+      "Tra cứu thông tin đơn hàng tối thiểu thuộc kho được phân công (chỉ đọc, ẩn giá tiền và thông tin khách hàng).",
+    ),
+  );
+  assert.equal(screen.queryByText(/kiểm chứng khả năng đáp ứng/i), null);
+  assert.equal(screen.queryByRole("button", { name: /Tạo đơn thủ công/i }), null);
+
+  fireEvent.click(screen.getByRole("button", { name: "Chi tiết" }));
+  await screen.findByText("Mã đơn: DH-WH-01");
+  assert.equal(screen.queryByRole("button", { name: /Kiểm tra khả năng đáp ứng/i }), null);
+  assert.equal(screen.queryByRole("button", { name: /Sửa đơn|Sửa địa chỉ/i }), null);
+  assert.equal(screen.queryByRole("button", { name: /Hủy đơn/i }), null);
+  assert.equal(screen.queryByRole("button", { name: /Lịch sử thay đổi/i }), null);
+});

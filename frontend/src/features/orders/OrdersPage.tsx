@@ -447,7 +447,7 @@ export function OrdersPage({
             {isCoordinator
               ? "Tạo đơn nháp, xác nhận, chỉnh sửa, hủy đơn và kiểm tra khả năng đáp ứng theo từng kho."
               : role === "WAREHOUSE_STAFF"
-                ? "Tra cứu thông tin đơn hàng tối thiểu và kiểm chứng khả năng đáp ứng tại các kho hoạt động."
+                ? "Tra cứu thông tin đơn hàng tối thiểu thuộc kho được phân công (chỉ đọc, ẩn giá tiền và thông tin khách hàng)."
                 : "Xem danh sách đơn hàng và chi tiết hàng hóa/số lượng cần kiểm đếm."}
           </p>
         </div>

@@ -59,11 +59,21 @@ Hệ thống bao gồm đúng **06 cụm nghiệp vụ · 14 Feature (`FEAT-01` 
 | **5** | Điều phối vận đơn và vận chuyển | `FEAT-11` .. `FEAT-12` | `UC-20` .. `UC-22` |
 | **6** | Hàng hoàn, đối soát và kết thúc đơn | `FEAT-13` .. `FEAT-14` | `UC-23` .. `UC-25` |
 
+### 1.5.1. Phần mở rộng V2 và ranh giới tương thích lịch sử (sau bản nộp V1)
+
+Bản cải tiến **V2** trên nhánh `main` giữ nguyên đúng **03 Sprint** và **25 Use Case lõi (`UC-01` .. `UC-25`)**, đồng thời ghi nhận minh bạch các thành phần bổ sung và tương thích lịch sử thực tế đang tồn tại trong mã nguồn (chi tiết đặc tả thay đổi và trung thực lịch sử xem [DOC-07](07-delta-spec-v2.md)):
+
+1. **Hộp thông báo vận hành chỉ đọc (`UC-026-A` — Overlay V2 ngoài 25 UC lõi):** Cho phép `COORDINATOR` xem danh sách cảnh báo `OperationalAlert` sẵn có tại `/notifications` (`GET /api/control/alerts`) theo [SPEC-006 §24-A](../specs/SPEC-006-exceptions-control.md#24-a-phạm-vi-alert-inbox-tích-hợp) và [DOC-02 Mục 3](02-functional-specification.md#3-phần-mở-rộng-v2-ngoài-25-use-case-lõi-read-only-overlay). Mã `FEAT-013` trong `SPEC-006` (Cảnh báo vận hành) **tách biệt hoàn toàn** với `FEAT-13` của Sprint 3 (Quản lý hàng hoàn / `UC-23`); không gộp hai nghiệp vụ dù trùng số thứ tự. Toàn bộ Control Plane ghi dữ liệu (`evaluate`, `acknowledge/resolve`, `recommendations`, `dashboard`, `control/returns`) **không được đăng ký** và nằm ngoài phạm vi. *(Hạng mục bổ sung sau V1 này cần giảng viên xác nhận phạm vi khi nghiệm thu V2).*
+2. **Chế độ giao diện Sáng / Tối (`Light / Dark Mode` — Bổ trợ UX V2):** Không phải Use Case nghiệp vụ riêng; được đặc tả và kiểm chứng ở nhóm yêu cầu phi chức năng giao diện tại [DOC-03 Mục 2.1](03-non-functional-requirements.md#21-yêu-cầu-giao-diện-và-trải-nghiệm-người-dùng-v2--chế-độ-sáng--tối-bổ-trợ-nfr-12).
+3. **Luồng tương thích dữ liệu nâng cấp từ Sprint 1–2 (`NFR-10`):**
+   - *Giữ hàng cho đơn `CONFIRMED` lịch sử chưa có phân bổ* (`/fulfillment` + `POST /api/fulfillment/orders/:id/approve`): Chỉ dùng để hoàn tất phân bổ 1 kho đủ 100% cho bản ghi nâng cấp từ giai đoạn trước Sprint 3 chưa có `Allocation`; đơn mới của Sprint 3 luôn giữ hàng ngay tại bước xác nhận đơn (`UC-14` + `UC-16`).
+   - *API chuyến vận chuyển cũ chỉ đọc không có màn hình* (`GET /api/transport/trips`, `GET /api/transport/trips/:id` dành cho `COORDINATOR`): Chỉ giữ để tra cứu bản ghi `trips` lịch sử trên cơ sở dữ liệu nâng cấp; giao diện `/transport` chỉ dùng vận đơn đối tác (`CarrierHandoverPanel`), còn toàn bộ endpoint ghi/điều phối đội xe, tài xế và phương tiện nội bộ không được đăng ký (`404`).
+
 ### 1.6. Giới hạn hệ thống (Ngoài phạm vi dự án)
 
 - Hệ thống chỉ phục vụ vận hành nội bộ với đúng 03 vai trò người dùng; **không** xây dựng tài khoản, ứng dụng hay cổng thông tin riêng cho khách hàng hoặc đối tác vận chuyển.
 - Hệ thống sử dụng thành phần giả lập giao hàng nội bộ (`Simulator`) để phục vụ triển khai, kiểm thử và trình diễn; **không** tích hợp API hãng vận chuyển thật và **không** quản lý tài khoản kết nối đối tác.
-- **Không** thuộc phạm vi hệ thống: quản lý đội xe, tài xế và lập chuyến xe nội bộ; hạn mức lô theo ngày và cơ chế giữ/chuyển/trả slot vận chuyển; chia đơn ban đầu qua nhiều kho hoặc thuật toán tối ưu đa kho; quy trình thu hồi riêng ngoài việc hủy đơn hoặc hủy lần giao bù chưa bàn giao, quản lý nhà cung cấp, phiếu nhập mua hàng, điều chuyển hàng liên kho, quy trình phê duyệt kiểm kê nhiều cấp, quy đổi đơn vị tính; tính cước phí vận chuyển, khuyến mãi, thanh toán hoặc bồi thường tài chính.
+- **Không** thuộc phạm vi hệ thống: quản lý đội xe, tài xế và lập chuyến xe nội bộ; Control Plane ghi dữ liệu (đánh dấu xử lý cảnh báo, sinh/duyệt đề xuất tự động, bảng KPI điều hành); hạn mức lô theo ngày và cơ chế giữ/chuyển/trả slot vận chuyển; chia đơn ban đầu qua nhiều kho hoặc thuật toán tối ưu đa kho; quy trình thu hồi riêng ngoài việc hủy đơn hoặc hủy lần giao bù chưa bàn giao, quản lý nhà cung cấp, phiếu nhập mua hàng, điều chuyển hàng liên kho, quy trình phê duyệt kiểm kê nhiều cấp, quy đổi đơn vị tính; tính cước phí vận chuyển, khuyến mãi, thanh toán hoặc bồi thường tài chính. *(Việc còn lưu tệp nguồn lịch sử không gắn route như `ControlModule`, `ControlPage.tsx`, `TransportPage.tsx` hoặc hai API chỉ đọc `GET /api/transport/trips*` cho dữ liệu nâng cấp không đưa đội xe nội bộ hay Control Plane ghi dữ liệu trở lại phạm vi dự án).*
 
 ### 1.7. Thay đổi phạm vi qua ba Sprint
 
@@ -71,7 +81,8 @@ Hệ thống bao gồm đúng **06 cụm nghiệp vụ · 14 Feature (`FEAT-01` 
 | :--- | :--- | :--- |
 | Sprint 1 | SRS ban đầu đề cập phân bổ một đơn qua nhiều kho. | Giữ làm lịch sử yêu cầu và nguồn gốc mã cũ; không dùng để nghiệm thu quy tắc xác nhận đơn hiện hành. |
 | Sprint 2 | Tag `sprint-2` tại `535777a` là mốc hành vi tích hợp cũ, gồm phần gợi ý/phân bổ nhiều kho đã được hợp nhất. | Dùng làm baseline hồi quy và xác định dữ liệu cần nâng cấp. |
-| Sprint 3 | Đơn ban đầu chỉ được xác nhận khi **một kho đang hoạt động** đủ 100% từng dòng; giao bổ sung được quản lý theo lô riêng và trần từng mặt hàng. | Đây là thay đổi phạm vi chính thức của dự án, được kiểm chứng bởi `BR-12`, `BR-13`, `BR-15`, `UC-14..16` và `TC-031..037`. |
+| Sprint 3 (V1 nộp gốc) | Nhánh `sprint-3` tại `9b00c5f`: đơn ban đầu chỉ được xác nhận khi **một kho đang hoạt động** đủ 100% từng dòng; bàn giao nguyên lô trừ tồn (`DEDUCT`); đối soát hàng hoàn, giao bù và đóng đơn thiếu. | Bản nộp gốc V1 được giữ nguyên tuyệt đối để đối chiếu. |
+| Sprint 3 · Bản cải tiến V2 (`main`) | Giữ nguyên 3 Sprint và 25 UC lõi; bổ sung lọc lịch sử tồn (`UC-10`), lọc đơn theo tiến độ/hạn giao VN (`UC-13`), bắt buộc lý do sửa đơn & hoàn thiện `AuditLog.reason` (`NFR-06`), bảo vệ mã đơn nhập tay (`UC-11`), overlay Hộp thông báo chỉ đọc (`UC-026-A`), giao diện Sáng/Tối (`DOC-03 §2.1`) và dọn trường thừa `daily_lot_limit`. | Đặc tả thay đổi và trạng thái lịch sử trung thực được quản lý tại [DOC-07](07-delta-spec-v2.md) và đồng bộ trực tiếp vào `DOC-01..06`. |
 
 Thay đổi trên phải xuất hiện đồng nhất trong backlog, SRS, sơ đồ, mã nguồn, dữ liệu nâng cấp và kịch bản demo. Một kết quả kiểm thử đa kho của Sprint 1/2 không chứng minh yêu cầu một kho của Sprint 3 đã đạt.
 

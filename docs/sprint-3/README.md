@@ -14,8 +14,9 @@ Sprint 3 đặt mục tiêu xác nhận và giữ đủ hàng tại một kho, b
 4. [Yêu cầu phi chức năng · DOC-03](03-non-functional-requirements.md). Duyệt quyền máy chủ, cập nhật đồng thời, audit và nâng cấp dữ liệu.
 5. [Ca kiểm thử · DOC-04](04-test-cases.md). Chốt đầu vào, kết quả mong đợi và điều kiện nghiệm thu. Từng lượt chạy cần gắn với commit và môi trường.
 6. [Ma trận truy vết · DOC-05](05-traceability-matrix.md). Tra từ BP/BO, BR và PBI/User Story đến UC, AC/NFR, mã nguồn, ca thử và bằng chứng.
+7. [Đặc tả thay đổi bản cải tiến V2 · DOC-07](07-delta-spec-v2.md). Tổng hợp đầy đủ các thay đổi `ADDED` / `MODIFIED` / `REMOVED` của bản cải tiến V2 (`main`) so với bản nộp gốc V1 (`sprint-3` tại `9b00c5f`), kèm tiêu chí Given – When – Then và ghi rõ phần đặc tả bổ sung sau triển khai.
 
-[Phân công và phụ thuộc của tám thành viên](phan-cong-va-doi-chieu-commit.md) · [Nền tảng tích hợp Sprint 3](nen-tich-hop-tv1.md)
+[Phân công và phụ thuộc của tám thành viên](phan-cong-va-doi-chieu-commit.md) · [Nền tảng tích hợp Sprint 3](nen-tich-hop-tv1.md) · [Kiểm thử giao diện tối](kiem-thu-giao-dien-toi.md) · [Đối chiếu phần B](doi-chieu-b.md)
 
 ## Quy tắc xử lý đơn hàng
 

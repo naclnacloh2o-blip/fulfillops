@@ -92,7 +92,7 @@ const featureSets: Record<
     {
       icon: "●",
       title: "Thông báo",
-      description: "Xem và xử lý các cảnh báo vận hành mới.",
+      description: "Xem các cảnh báo vận hành mới (chỉ đọc).",
       path: "/notifications",
     },
   ],

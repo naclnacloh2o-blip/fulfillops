@@ -1,69 +1,72 @@
-# Danh mục User Story — Điều phối thực hiện đơn hàng
+# User Story — Điều phối thực hiện đơn hàng
 
-Danh mục giữ mã User Story của nền tảng, vận hành kho và các thử nghiệm trước đây. Xem [kế hoạch ba sprint](../phan-cong.md) để xác định phạm vi hiện hành. Mỗi dòng ghi đối tượng sử dụng, nhu cầu, giá trị nghiệp vụ và các ID Feature, Use Case, Functional Requirement tương ứng. Bản mô tả đầy đủ và các tiêu chí nghiệm thu nằm trong Spec được dẫn ở từng dòng.
+Danh mục gồm **8 User Story chính**, dùng mã PBI tại [mục 1.8 của yêu cầu nghiệp vụ](../sprint-3/01-business-requirements.md). Mỗi mục nêu mục tiêu của người dùng và các điều kiện để kiểm tra kết quả. Mã UC dẫn tới luồng xử lý và tiêu chí nghiệm thu trong [đặc tả chức năng](../sprint-3/02-functional-specification.md).
 
-## Sprint 1 — Nền tảng, catalog, tồn kho và đơn hàng
+## PBI-01 — Định danh và quyền truy cập
 
-Nguồn chi tiết: [SPEC-001](SPEC-001-authentication-rbac.md), [SPEC-002](SPEC-002-catalog-inventory.md), [SPEC-003](SPEC-003-orders-csv-availability.md). Các UC/FR tương ứng được nêu trong phần Metadata, Actors và Traceability của từng Spec.
+Là quản trị viên, tôi muốn quản lý tài khoản, phân quyền và thu hồi phiên để thay đổi quyền truy cập có hiệu lực ngay.
 
-| ID | Actor | Nhu cầu và giá trị | Feature / UC / FR |
-|---|---|---|---|
-| `FEAT-001-US-01` | Người dùng nội bộ | Đăng nhập và duy trì phiên an toàn để làm việc đúng tài khoản. | `FEAT-001`; `UC-001`; `UC-002`; `FR-001`; `FR-002`; [SPEC-001](SPEC-001-authentication-rbac.md) |
-| `FEAT-001-US-02` | Hệ thống | Chặn truy cập trái quyền và bảo vệ request ghi để dữ liệu không bị thao tác sai. | `FEAT-001`; `UC-002`; `FR-003`; [SPEC-001](SPEC-001-authentication-rbac.md) |
-| `FEAT-001-US-03` | Điều phối viên | Kiểm tra riêng trạng thái API và database trước thao tác/demo để nhận biết hệ thống sẵn sàng. | `FEAT-001`; `UC-001`; `UC-002`; `FR-018`; [SPEC-001](SPEC-001-authentication-rbac.md) |
-| `FEAT-002-US-01` | Điều phối viên | Quản lý sản phẩm chuẩn hóa và ngừng hoạt động an toàn thay vì xóa dữ liệu tham chiếu. | `FEAT-002`; `UC-004`; `FR-005`; [SPEC-002](SPEC-002-catalog-inventory.md) |
-| `FEAT-002-US-02` | Điều phối viên | Quản lý kho có địa chỉ bắt buộc để dữ liệu catalog đủ dùng cho vận hành. | `FEAT-002`; `UC-003`; `UC-004`; `FR-006`; [SPEC-002](SPEC-002-catalog-inventory.md) |
-| `FEAT-002-US-03` | Điều phối viên, nhân viên kho | Tra cứu và thao tác catalog trên giao diện theo vai trò để tìm đúng dữ liệu được phép. | `FEAT-002`; `UC-003`; `FR-004`; [SPEC-002](SPEC-002-catalog-inventory.md) |
-| `FEAT-003-US-01` | Nhân viên kho, điều phối viên | Phân biệt tồn bằng 0 với chưa có dữ liệu (`UNKNOWN`) để không nhầm thiếu hàng với chưa khai báo. | `FEAT-003`; `UC-005`; `FR-007`; [SPEC-002](SPEC-002-catalog-inventory.md) |
-| `FEAT-003-US-02` | Điều phối viên | Điều chỉnh tồn an toàn, chống ghi đè và ghi sổ cái để số dư có thể đối soát. | `FEAT-003`; `UC-005`; `FR-008`; [SPEC-002](SPEC-002-catalog-inventory.md) |
-| `FEAT-003-US-03` | Điều phối viên | Tra cứu sổ biến động tồn để truy vết nguồn gốc thay đổi. | `FEAT-003`; `UC-005`; `FR-009`; [SPEC-002](SPEC-002-catalog-inventory.md) |
-| `FEAT-004-US-01` | Điều phối viên | Tạo đơn thủ công có snapshot và mã đơn không kẹt để lưu đúng dữ liệu tại thời điểm tạo. | `FEAT-004`; `UC-006`; `FR-010`; [SPEC-003](SPEC-003-orders-csv-availability.md) |
-| `FEAT-004-US-02` | Điều phối viên | Cập nhật, xác nhận và hủy đơn an toàn đồng thời để vòng đời không tạo trạng thái mâu thuẫn. | `FEAT-004`; `UC-009`; `UC-010`; `UC-011`; `FR-013`; `FR-014`; `FR-015`; [SPEC-003](SPEC-003-orders-csv-availability.md) |
-| `FEAT-004-US-03` | Nhân viên kho, tài xế | Xem đơn theo projection bảo mật vai trò để chỉ tiếp cận thông tin cần cho công việc. | `FEAT-004`; `UC-008`; `FR-012`; [SPEC-003](SPEC-003-orders-csv-availability.md) |
-| `FEAT-004-US-04` | Điều phối viên | Tra cứu lịch sử thay đổi đơn để giải trình thao tác và trạng thái. | `FEAT-004`; `UC-008`; `UC-009`; `UC-010`; `UC-011`; `FR-016`; [SPEC-003](SPEC-003-orders-csv-availability.md) |
-| `FEAT-005-US-01` | Điều phối viên | Nhập CSV nguyên tử, báo lỗi theo dòng và tra cứu theo lô để xử lý hàng loạt mà không ghi dở dang. | `FEAT-005`; `UC-007`; `UC-008`; `FR-011`; `FR-012`; [SPEC-003](SPEC-003-orders-csv-availability.md) |
-| `FEAT-006-US-01` | Điều phối viên, nhân viên kho | Đánh giá từng kho theo `ENOUGH`/`SHORTAGE`/`UNKNOWN` chỉ đọc để biết khả năng đáp ứng mà không giữ hàng. | `FEAT-006`; `UC-012`; `FR-017`; [SPEC-003](SPEC-003-orders-csv-availability.md) |
+- `UC-01`, `UC-02` · Người dùng đăng nhập bằng tài khoản hợp lệ và chỉ được thực hiện thao tác thuộc quyền của mình.
+- `UC-03` · Quản trị viên có thể thu hồi phiên. Người dùng không thể tiếp tục truy cập bằng phiên đã bị thu hồi.
 
-## Sprint 2 — Phân bổ và thực hiện tại kho
+## PBI-02 — Danh mục đối tác
 
-Nguồn chi tiết: [SPEC-004](SPEC-004-warehouse-fulfillment.md). Specification định danh `UC-013`–`UC-015`, `FEAT-007`–`FEAT-008` và `FR-019`–`FR-022`.
+Là quản trị viên, tôi muốn cập nhật trạng thái đối tác vận chuyển để điều phối viên chọn được đối tác còn hoạt động và vẫn xử lý được những lô đã giao trước đó.
 
-| ID | Actor | Nhu cầu và giá trị | Feature / UC / FR |
-|---|---|---|---|
-| `US-019` | Điều phối viên | Chia đơn đã xác nhận theo tồn khả dụng để cam kết đủ hàng. | `FEAT-007`; `UC-013`; `FR-019`; [SPEC-004](SPEC-004-warehouse-fulfillment.md) |
-| `US-020` | Nhân viên kho | Xử lý phần hàng được giao qua danh sách công việc, soạn hàng và báo sai lệch. | `FEAT-008`; `UC-014`; `FR-020`; [SPEC-004](SPEC-004-warehouse-fulfillment.md) |
-| `US-021` | Điều phối viên | Truy vết sai lệch và xuất kho để kiểm soát phần hàng thực tế. | `FEAT-008`; `UC-014`; `FR-021`; [SPEC-004](SPEC-004-warehouse-fulfillment.md) |
-| `US-022` | Điều phối viên | Hoàn lại lượng giữ của đơn chưa xuất khi hủy phân bổ để tồn được dùng cho đơn khác. | `FEAT-007`; `UC-015`; `FR-022`; [SPEC-004](SPEC-004-warehouse-fulfillment.md) |
+- `UC-04` · Khi đối tác ngừng hoạt động, hệ thống chặn lựa chọn đối tác đó cho lô mới. Các vận đơn cũ vẫn giữ thông tin đối tác để tra cứu và đối soát.
 
-## Sprint 3 — Điều phối vận chuyển và giao hàng
+## PBI-03 — Danh mục và tồn kho
 
-Nguồn chi tiết: [SPEC-005 — transport](SPEC-005-transport.md). Specification định danh `UC-020`–`UC-025`, `FEAT-010`–`FEAT-012` và `FR-030`–`FR-039`.
+Là điều phối viên, tôi muốn quản lý sản phẩm, kho và số dư từng mặt hàng để biết còn bao nhiêu hàng có thể cam kết với khách và giải thích được từng biến động.
 
-| ID | Actor | Nhu cầu và giá trị | Feature / UC / FR |
-|---|---|---|---|
-| `US-023` | Điều phối viên | Quản lý xe và biết tài xế có thể nhận chuyến để không lập kế hoạch trên nguồn lực vô hiệu/bận. | `FEAT-010`; `UC-020`; `FR-030..031`; [SPEC-005](SPEC-005-transport.md) |
-| `US-024` | Điều phối viên | Gom allocation đã issue cùng kho thành chuyến phù hợp tải trọng và lịch, không nhân đôi hàng. | `FEAT-011`; `UC-021`; `FR-032..034`; [SPEC-005](SPEC-005-transport.md) |
-| `US-025` | Điều phối viên | Sửa, sẵn sàng hoặc hủy chuyến trước departure có kiểm tra version để thay đổi kế hoạch an toàn. | `FEAT-011`; `UC-022`; `FR-035..036`; [SPEC-005](SPEC-005-transport.md) |
-| `US-026` | Tài xế | Xem và bắt đầu chuyến được gán để chỉ nhận đúng phần hàng và trách nhiệm của mình. | `FEAT-012`; `UC-023`; `FR-037`; [SPEC-005](SPEC-005-transport.md) |
-| `US-027` | Tài xế | Báo kết quả giao full/partial/fail theo dòng và cộng dồn để phản ánh đúng thực tế giao hàng. | `FEAT-012`; `UC-024`; `FR-038`; [SPEC-005](SPEC-005-transport.md) |
-| `US-028` | Điều phối viên | Xem tiến độ fulfillment suy ra từ bản ghi nguồn để không nhầm trạng thái tiếp nhận với tiến độ thực hiện. | `FEAT-012`; `UC-025`; `FR-039`; [SPEC-005](SPEC-005-transport.md) |
+- `UC-05`, `UC-06`, `UC-07` · Điều phối viên và nhân viên kho tra cứu sản phẩm, kho theo quyền. Điều phối viên quản lý hai danh mục này.
+- `UC-08`, `UC-09` · Khi tra cứu, người dùng phân biệt được tồn thực tế, lượng đã giữ và lượng khả dụng. Điều phối viên có thể khởi tạo hoặc điều chỉnh tồn.
+- `UC-10` · Điều phối viên lọc lịch sử của từng cặp kho và sản phẩm theo loại biến động và khoảng ngày theo giờ Việt Nam để đối chiếu số dư.
 
-## Sprint 4 — Ngoại lệ, điều phối lại và dashboard
+## PBI-04 — Tiếp nhận đơn
 
-Nguồn chi tiết: [SPEC-006 — exceptions control](SPEC-006-exceptions-control.md). Specification định danh `UC-026`–`UC-030`, `FEAT-013`–`FEAT-015` và `FR-040`–`FR-049`.
+Là điều phối viên, tôi muốn tạo đơn nháp thủ công hoặc nhập nhiều đơn từ CSV để kiểm tra dữ liệu trước khi cam kết giao hàng.
 
-| ID | Actor | Nhu cầu và giá trị | Feature / UC / FR |
-|---|---|---|---|
-| `US-029` | Điều phối viên | Có hàng đợi cảnh báo không trùng từ workflow hiện tại để phát hiện task chặn/quá hạn, chuyến trễ và giao thất bại. | `FEAT-013`; `UC-026`; `FR-040`; [SPEC-006](SPEC-006-exceptions-control.md) |
-| `US-030` | Điều phối viên | Nhận xử lý và đóng cảnh báo có lý do để biết ai chịu trách nhiệm và cách xử lý. | `FEAT-013`; `UC-026`; `FR-041`; [SPEC-006](SPEC-006-exceptions-control.md) |
-| `US-031` | Điều phối viên | Xem phương án hợp lệ, thành phần xếp hạng và lý do loại để giải thích quyết định điều phối. | `FEAT-014`; `UC-027`; `FR-042..043`; [SPEC-006](SPEC-006-exceptions-control.md) |
-| `US-032` | Điều phối viên | Thay kế hoạch phân bổ trước issue để giải phóng reservation cũ và giữ phương án mới nguyên tử. | `FEAT-014`; `UC-028`; `FR-044`; [SPEC-006](SPEC-006-exceptions-control.md) |
-| `US-033` | Điều phối viên | Đổi tài xế, xe, lịch hoặc chuyến trước departure để xử lý sự cố mà không trừ tồn hay nhân đôi issued quantity. | `FEAT-014`; `UC-029`; `FR-045`; [SPEC-006](SPEC-006-exceptions-control.md) |
-| `US-034` | Nhân viên kho | Xác nhận đúng số hàng thực sự trả về để tồn chỉ tăng sau kiểm đếm và giao lại không dùng hàng ảo. | `FEAT-014`; `UC-030`; `FR-046..047`; [SPEC-006](SPEC-006-exceptions-control.md) |
-| `US-035` | Điều phối viên | Xem KPI có numerator, denominator và nguồn trong một khoảng thời gian để báo cáo đối soát được. | `FEAT-015`; `UC-030`; `FR-048..049`; [SPEC-006](SPEC-006-exceptions-control.md) |
+- `UC-11`, `UC-12` · Hệ thống kiểm tra mã đơn nhập tay. Nếu nhập CSV thất bại, hệ thống không lưu một phần lô và phân biệt lỗi dữ liệu từng dòng với lỗi lưu cả lô.
+- `UC-13` · Điều phối viên có thể lọc đơn theo tiến độ và hạn giao theo ngày Việt Nam. Nhân viên kho chỉ xem thông tin thuộc phạm vi được phép.
 
-## Phạm vi danh mục
+## PBI-05 — Xác nhận và giữ đủ hàng
 
-- Tổng số **32 User Story** — Sprint 1: 15, Sprint 2: 4, Sprint 3: 6, Sprint 4: 7.
-- Sprint 1 dùng ID phân cấp theo Feature. Sprint 2–4 dùng dải `US-019`–`US-035` theo các Spec hiện hành.
-- Dùng ID Story để tìm Acceptance Criteria, Test Case, Business Rule và bằng chứng trong Spec và [ma trận truy vết](traceability-matrix.md).
+Là điều phối viên, tôi muốn xác nhận đơn cùng lúc giữ đủ hàng tại một kho để tránh cam kết vượt lượng hàng khả dụng.
+
+- `UC-14`, `UC-15` · Điều phối viên ghi lý do khi sửa đơn và chọn một kho đang hoạt động có đủ toàn bộ số lượng của từng mặt hàng cho lần phân bổ đầu tiên.
+- `UC-16` · Hệ thống xác nhận đơn, giữ tồn, tạo lô phân bổ và nhiệm vụ kho trong cùng một giao dịch. Nếu một bước thất bại, hệ thống hoàn tác toàn bộ. Tồn thực tế giữ nguyên.
+
+## PBI-06 — Thực thi tại kho
+
+Là nhân viên kho, tôi muốn nhận đúng nhiệm vụ tại kho mình phụ trách và đánh dấu hàng đã sẵn sàng để điều phối viên biết lô nào có thể bàn giao.
+
+- `UC-17`, `UC-18` · Điều phối viên quản lý nhân sự theo kho và phân công nhiệm vụ cho người thuộc đúng kho.
+- `UC-19` · Nhân viên kho được phân công soạn hàng và chuyển nhiệm vụ sang `READY`. Bước này chưa làm giảm tồn thực tế.
+
+## PBI-07 — Vận đơn và bàn giao
+
+Là điều phối viên, tôi muốn lập vận đơn cho từng lô và ghi nhận thời điểm đối tác nhận đủ hàng để xác định khi nào hàng rời kho.
+
+- `UC-20` · Điều phối viên chọn đối tác hợp lệ và lập vận đơn cho lô đủ điều kiện. Việc lập vận đơn chưa làm giảm tồn thực tế.
+- `UC-21` · Khi đối tác nhận đủ nguyên lô, hệ thống ghi nhận bàn giao, trừ tồn thực tế và giảm lượng đã giữ tương ứng đúng một lần.
+
+## PBI-08 — Kết quả giao và đối soát
+
+Là điều phối viên, tôi muốn đối chiếu số khách đã nhận với số kho thực nhận lại để xử lý phần thiếu mà không giao vượt số đặt hoặc cộng nhầm hàng vào tồn.
+
+- `UC-22` · Điều phối viên dùng trình giả lập nội bộ để ghi kết quả giao đủ, giao một phần hoặc giao thất bại.
+- `UC-23` · Nhân viên kho gốc xác nhận số thực nhận từng đợt và phân loại hàng hoàn. Chỉ hàng còn sử dụng được mới làm tăng tồn.
+- `UC-24` · Điều phối viên đối chiếu từng mặt hàng và chỉ lập lô giao bổ sung cho phần thiếu còn được phép giao.
+- `UC-25` · Nếu khách dừng nhận, điều phối viên chỉ được đóng đơn giao thiếu (`CLOSED_SHORT`) khi không còn việc đang xử lý và mọi phần chưa giao đã về kho hoặc có chứng cứ mất hàng. Hàng mất không được cộng vào tồn.
+
+## Bổ sung V2
+
+[Đặc tả thay đổi V2](../sprint-3/07-delta-spec-v2.md) ghi nhận hai nhu cầu bổ sung ngoài bảng 8 PBI tại mục 1.8.
+
+- **Cảnh báo vận hành** (`DELTA-ADD-01`, `US-029-A`, `UC-026-A`). Là điều phối viên, tôi muốn lọc cảnh báo theo trạng thái và xem danh sách tự làm mới để phát hiện ngoại lệ mà không thay đổi dữ liệu nguồn.
+- **Giao diện sáng và tối** (`DELTA-ADD-02`). Là người dùng nội bộ, tôi muốn chọn chế độ hiển thị và tiếp tục sử dụng ứng dụng ngay cả khi trình duyệt không lưu được lựa chọn.
+
+## Truy vết kiểm thử
+
+Tra mã UC trong [ma trận truy vết](../sprint-3/05-traceability-matrix.md) để tìm tiêu chí nghiệm thu và [ca kiểm thử](../sprint-3/04-test-cases.md) tương ứng. Các mã Story trong [ma trận lịch sử](traceability-matrix.md) phục vụ đối chiếu đặc tả cũ và không được tính vào 8 PBI trên.

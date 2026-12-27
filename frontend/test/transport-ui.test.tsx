@@ -316,13 +316,21 @@ test("TC-069 TC-070 coordinator sửa, ready và hủy chuyến theo version", a
     (commands[0].body as { expected_version: number }).expected_version,
     1,
   );
-  fireEvent.click(screen.getByRole("button", { name: /đánh dấu sẵn sàng/i }));
+  const readyButton = screen.getByRole<HTMLButtonElement>("button", {
+    name: /đánh dấu sẵn sàng/i,
+  });
+  await waitFor(() => assert.equal(readyButton.disabled, false));
+  fireEvent.click(readyButton);
   await waitFor(() => assert.equal(commands.length, 2));
   assert.deepEqual(commands[1].body, { expected_version: 2 });
   fireEvent.change(screen.getByLabelText("Lý do hủy chuyến"), {
     target: { value: "Điều chỉnh kế hoạch vận chuyển" },
   });
-  fireEvent.click(screen.getByRole("button", { name: /^hủy chuyến$/i }));
+  const cancelButton = screen.getByRole<HTMLButtonElement>("button", {
+    name: /^hủy chuyến$/i,
+  });
+  await waitFor(() => assert.equal(cancelButton.disabled, false));
+  fireEvent.click(cancelButton);
   await waitFor(() => assert.equal(commands.length, 3));
   assert.deepEqual(commands[2].body, {
     expected_version: 3,
@@ -398,7 +406,11 @@ test("TC-059 driver bắt đầu, báo PARTIAL có idempotency và hoàn tất c
   fireEvent.change(screen.getByLabelText("Lý do nuoc-001"), {
     target: { value: "Khách chỉ nhận một phần" },
   });
-  fireEvent.click(screen.getByRole("button", { name: /ghi kết quả DH-001/i }));
+  const reportButton = screen.getByRole<HTMLButtonElement>("button", {
+    name: /ghi kết quả DH-001/i,
+  });
+  await waitFor(() => assert.equal(reportButton.disabled, false));
+  fireEvent.click(reportButton);
   await waitFor(() => assert.equal(updates.length, 2));
   assert.ok(updates[1].key);
   assert.deepEqual(updates[1].body, {
@@ -412,7 +424,11 @@ test("TC-059 driver bắt đầu, báo PARTIAL có idempotency và hoàn tất c
       },
     ],
   });
-  fireEvent.click(screen.getByRole("button", { name: /hoàn tất chuyến/i }));
+  const completeButton = screen.getByRole<HTMLButtonElement>("button", {
+    name: /hoàn tất chuyến/i,
+  });
+  await waitFor(() => assert.equal(completeButton.disabled, false));
+  fireEvent.click(completeButton);
   await waitFor(() => assert.equal(updates.length, 3));
   assert.deepEqual(updates[2].body, { expected_version: 3 });
   assert.ok((await screen.findAllByText(/hoàn tất/i)).length >= 1);

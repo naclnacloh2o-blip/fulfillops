@@ -103,7 +103,11 @@ export interface OrderFulfillmentProgress {
   status: OrderStatus;
   fulfillment_status: "CANCELLED" | "CLOSED_SHORT" | "DELIVERED" | "IN_TRANSIT" | "PARTIALLY_DELIVERED" |
     "EXCEPTION" | "READY_FOR_TRANSPORT" | "PREPARING" | "UNALLOCATED";
-  items: Array<{ order_item_id: string; product_code: string; ordered_quantity: number; delivered_quantity: number }>;
+  items: Array<{ order_item_id: string; product_code: string; ordered_quantity: number; delivered_quantity: number;
+    allocated_quantity: number; warehouse_held_quantity: number; handed_over_quantity: number;
+    missing_quantity: number; supplemental_in_process_quantity: number; returned_total_quantity: number;
+    lost_quantity: number; outside_warehouse_quantity: number;
+  }>;
 }
 
 export interface PaginatedList<T> {
@@ -247,6 +251,8 @@ export const ordersApi = {
     status?: string;
     q?: string;
     import_batch_id?: string;
+    fulfillment_status?: string;
+    expected_delivery_at?: string;
   }) => {
     const search = new URLSearchParams();
     if (params.page !== undefined) search.set("page", String(params.page));
@@ -255,6 +261,8 @@ export const ordersApi = {
     }
     if (params.status) search.set("status", params.status);
     if (params.q && params.q.trim()) search.set("q", params.q.trim());
+    if (params.fulfillment_status) search.set("fulfillment_status", params.fulfillment_status);
+    if (params.expected_delivery_at) search.set("expected_delivery_at", params.expected_delivery_at);
     if (params.import_batch_id?.trim()) search.set("import_batch_id", params.import_batch_id.trim());
     const qs = search.toString();
     return request<PaginatedList<OrderListItem>>(
@@ -288,6 +296,7 @@ export const ordersApi = {
       expected_delivery_at?: string | null;
       items?: { product_id: string; quantity: number; unit_price_vnd?: string }[];
       expected_version?: number;
+      reason: string;
     },
   ) =>
     request<CoordinatorOrderDetail>(`/api/orders/${encodeURIComponent(id)}`, {
@@ -370,6 +379,11 @@ export const ordersApi = {
     }
 
     if (!response.ok) {
+      if (response.status === 500) {
+        const id = response.headers.get("X-Request-Id");
+        throw new CsvImportApiError(500, "INTERNAL_ERROR",
+          "Không thể lưu đơn hàng. Vui lòng thử lại." + (id ? " Mã tra cứu: " + id : ""));
+      }
       if (response.status === 401) {
         window.dispatchEvent(new Event("fulfillops:session-expired"));
       }

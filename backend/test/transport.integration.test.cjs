@@ -170,6 +170,7 @@ test("TC-058: manual metadata is optional, strictly validated and projected by s
     expected_version: saved.version,
     recipient_phone: null,
     expected_delivery_at: null,
+    reason: "Xóa thông tin giao dự kiến",
   });
   assert.equal(cleared.recipient_phone, null);
   assert.equal(cleared.expected_delivery_at, null);
@@ -177,6 +178,7 @@ test("TC-058: manual metadata is optional, strictly validated and projected by s
     expected_version: cleared.version,
     recipient_phone: phone,
     expected_delivery_at: canonical,
+    reason: "Khôi phục thông tin giao dự kiến",
   });
   const confirmed = await post(orderPath + "/confirm", co, undefined, 200);
   for (const viewer of [staff, driver, otherDriver]) {

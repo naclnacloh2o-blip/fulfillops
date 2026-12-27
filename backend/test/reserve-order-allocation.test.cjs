@@ -140,7 +140,7 @@ test("UC-16: rejects missing or inactive warehouse and inactive product", async 
   );
 });
 
-test("TC-031/UC-16: reserves single-warehouse lot atomically and writes movement and audit", async () => {
+test("UC-16: reserves single-warehouse lot atomically and writes movement and audit", async () => {
   const { tx, state } = createMockTx({ latestGeneration: 1 });
   const id = await reserveOrderAllocation(tx, {
     orderId: ORDER_ID,
@@ -165,7 +165,7 @@ test("TC-031/UC-16: reserves single-warehouse lot atomically and writes movement
   assert.equal(state.audits[0].action, "ALLOCATION_RESERVED");
 });
 
-test("TC-032/UC-16: accumulates repeated product lines against available stock", async () => {
+test("UC-16: accumulates repeated product lines against available stock", async () => {
   const enough = createMockTx({
     inventories: [
       { id: "inv-a", warehouseId: WAREHOUSE_ID, productId: PRODUCT_A, quantity: 10, reservedQuantity: 3 },

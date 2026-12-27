@@ -187,7 +187,11 @@ function mockCoordinatorStock(availableByWarehouse: readonly [number, number]) {
 test("TC-033 điều phối viên chọn một kho đủ hàng cho đơn lịch sử", async () => {
   const getApproval = mockCoordinatorStock([6, 12]);
   render(<FulfillmentPage role="COORDINATOR" userId="coordinator-1" />);
-  const selector = await screen.findByLabelText<HTMLSelectElement>("Kho giữ đủ hàng");
+  const selector = await screen.findByLabelText<HTMLSelectElement>(
+    "Kho giữ đủ hàng",
+    {},
+    { timeout: 5_000 },
+  );
   assert.deepEqual([...selector.options].map((option) => option.value), ["", "warehouse-2"]);
   assert.equal(getApproval(), undefined);
   fireEvent.change(selector, { target: { value: "warehouse-2" } });

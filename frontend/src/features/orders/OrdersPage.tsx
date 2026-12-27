@@ -53,6 +53,8 @@ export function OrdersPage({
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
+  const [outcome, setOutcome] = useState("");
+  const [due, setDue] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
@@ -88,6 +90,7 @@ export function OrdersPage({
   const [formAddress, setFormAddress] = useState("");
   const [formPhone, setFormPhone] = useState("");
   const [formDeliveryTime, setFormDeliveryTime] = useState("");
+  const [formUpdateReason, setFormUpdateReason] = useState("");
   const [formItems, setFormItems] = useState<FormItemRow[]>([
     { product_id: "", quantity: "1" },
   ]);
@@ -107,34 +110,44 @@ export function OrdersPage({
     (formAddress !== selectedOrder.delivery_address ||
       (formPhone.trim() || null) !== selectedOrder.recipient_phone);
 
+  const [listRevision, setListRevision] = useState(0);
+  const listRequest = useRef(0);
   const fetchOrders = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoadingList(true);
     setListError("");
     try {
       const response = await ordersApi.listOrders({
         page,
         page_size: 20,
+        fulfillment_status: isCoordinator ? outcome || undefined : undefined,
+        expected_delivery_at: isCoordinator ? due || undefined : undefined,
         status: statusFilter || undefined,
         q: appliedQuery || undefined,
         import_batch_id: isCoordinator ? batchFilter || undefined : undefined,
       });
+      if (request !== listRequest.current) return;
       setOrders(response.items);
       setTotalPages(response.pagination.total_pages);
       setTotalItems(response.pagination.total_items);
     } catch (err) {
+      if (request !== listRequest.current) return;
+      setOrders([]);
+      setTotalPages(0);
+      setTotalItems(0);
       setListError(
         err instanceof Error
           ? err.message
           : "Không thể tải danh sách đơn hàng.",
       );
     } finally {
-      setLoadingList(false);
+      if (request === listRequest.current) setLoadingList(false);
     }
-  }, [page, statusFilter, appliedQuery, batchFilter, isCoordinator]);
+  }, [page, outcome, due, statusFilter, appliedQuery, batchFilter, isCoordinator]);
 
   useEffect(() => {
     void fetchOrders();
-  }, [fetchOrders]);
+  }, [fetchOrders, listRevision]);
 
   useEffect(() => {
     if (isCoordinator) {
@@ -155,6 +168,7 @@ export function OrdersPage({
     ++codeSuggestionSessionRef.current;
     codeInputEditedRef.current = false;
     setFormMode("closed");
+    setFormUpdateReason("");
   }
 
   async function openOrderDetail(id: string) {
@@ -219,7 +233,7 @@ export function OrdersPage({
       setActionNotice(
         "Đã xác nhận đơn, giữ đủ hàng tại kho đã chọn và tạo nhiệm vụ soạn.",
       );
-      await fetchOrders();
+      setListRevision((revision) => revision + 1);
     } catch (err) {
       setDetailError(
         err instanceof Error ? err.message : "Không thể xác nhận đơn hàng.",
@@ -239,7 +253,7 @@ export function OrdersPage({
       setProgress(null);
       setActionNotice("Đơn hàng đã chuyển sang trạng thái CANCELLED.");
       setCancelReason("");
-      await fetchOrders();
+      setListRevision((revision) => revision + 1);
     } catch (err) {
       setDetailError(
         err instanceof Error ? err.message : "Không thể hủy đơn hàng.",
@@ -260,6 +274,7 @@ export function OrdersPage({
     setFormAddress("");
     setFormPhone("");
     setFormDeliveryTime("");
+    setFormUpdateReason("");
     const activeFirst = catalogProducts.find((p) => p.active);
     setFormItems([
       { product_id: activeFirst ? activeFirst.id : "", quantity: "1" },
@@ -294,6 +309,7 @@ export function OrdersPage({
     setFormAddress(order.delivery_address);
     setFormPhone(order.recipient_phone ?? "");
     setFormDeliveryTime(toVietnamDateTimeInput(order.expected_delivery_at));
+    setFormUpdateReason("");
     setFormItems(
       order.items.map((item) => ({
         product_id: item.product_id,
@@ -351,12 +367,13 @@ export function OrdersPage({
         setAvailability(null);
         closeOrderForm();
         setActionNotice("Đã tạo đơn hàng nháp (DRAFT) thành công.");
-        await fetchOrders();
+        setListRevision((revision) => revision + 1);
       } else if (formMode === "edit" && selectedOrder) {
         const contactOnly =
           isCoordinatorOrder(selectedOrder, role) &&
           selectedOrder.status === "CONFIRMED";
         const updated = await ordersApi.updateOrder(selectedOrder.id, {
+          reason: formUpdateReason.trim(),
           ...(contactOnly
             ? {
                 ...(formAddress !== selectedOrder.delivery_address
@@ -388,7 +405,7 @@ export function OrdersPage({
             ? "Đã cập nhật địa chỉ và điện thoại trước khi bàn giao cho bên vận chuyển."
             : "Đã lưu thay đổi đơn hàng. Kết quả kiểm tra khả năng đáp ứng cũ đã được xóa để tính lại.",
         );
-        await fetchOrders();
+        setListRevision((revision) => revision + 1);
       }
     } catch (err) {
       setFormError(
@@ -430,7 +447,7 @@ export function OrdersPage({
             {isCoordinator
               ? "Tạo đơn nháp, xác nhận, chỉnh sửa, hủy đơn và kiểm tra khả năng đáp ứng theo từng kho."
               : role === "WAREHOUSE_STAFF"
-                ? "Tra cứu thông tin đơn hàng tối thiểu và kiểm chứng khả năng đáp ứng tại các kho hoạt động."
+                ? "Tra cứu thông tin đơn hàng tối thiểu thuộc kho được phân công (chỉ đọc, ẩn giá tiền và thông tin khách hàng)."
                 : "Xem danh sách đơn hàng và chi tiết hàng hóa/số lượng cần kiểm đếm."}
           </p>
         </div>
@@ -537,7 +554,7 @@ export function OrdersPage({
                       height: "40px",
                       padding: "0 12px",
                       borderRadius: "8px",
-                      border: "1px solid #e4d6de",
+                      border: "1px solid var(--orders-input-border)",
                     }}
                   />
                   <button
@@ -576,7 +593,7 @@ export function OrdersPage({
                     height: "40px",
                     padding: "0 12px",
                     borderRadius: "8px",
-                    border: "1px solid #e4d6de",
+                    border: "1px solid var(--orders-input-border)",
                   }}
                 />
               </div>
@@ -606,28 +623,43 @@ export function OrdersPage({
                   height: "40px",
                   padding: "0 12px",
                   borderRadius: "8px",
-                  border: "1px solid #e4d6de",
+                  border: "1px solid var(--orders-input-border)",
                 }}
               />
             </div>
-            <label>
-              Điện thoại người nhận
-              <input type="tel" required={formMode === "create" || (confirmedContactEdit && !!selectedOrder.recipient_phone)} maxLength={25} value={formPhone} onChange={(event) => setFormPhone(event.target.value)} />
-            </label>
-            {!confirmedContactEdit && (
+            <div className="ops-grid ops-grid--2" style={{ marginBottom: "16px" }}>
               <label>
-                Hẹn giao (giờ Việt Nam)
-                <input
-                  type="datetime-local"
-                  step="0.001"
-                  value={formDeliveryTime}
-                  onChange={(event) =>
-                    setFormDeliveryTime(event.target.value)
-                  }
-                />
+                Điện thoại người nhận
+                <input type="tel" required={formMode === "create" || (confirmedContactEdit && !!selectedOrder.recipient_phone)} maxLength={25} value={formPhone} onChange={(event) => setFormPhone(event.target.value)} />
               </label>
-            )}
+              {!confirmedContactEdit && (
+                <label>
+                  Hẹn giao (giờ Việt Nam)
+                  <input
+                    type="datetime-local"
+                    step="0.001"
+                    value={formDeliveryTime}
+                    onChange={(event) =>
+                      setFormDeliveryTime(event.target.value)
+                    }
+                  />
+                </label>
+              )}
 
+              {formMode === "edit" && (
+                <label className="ops-field--full">
+                  Lý do sửa đơn (bắt buộc, tối đa 500 ký tự)
+                  <input
+                    value={formUpdateReason}
+                    onChange={(event) => setFormUpdateReason(event.target.value)}
+                    required
+                    minLength={1}
+                    maxLength={500}
+                    placeholder="Nêu lý do nghiệp vụ của lần sửa này"
+                  />
+                </label>
+              )}
+            </div>
 
             {!confirmedContactEdit && (
               <div style={{ marginBottom: "14px" }}>
@@ -686,8 +718,8 @@ export function OrdersPage({
                         height: "40px",
                         padding: "0 10px",
                         borderRadius: "8px",
-                        border: "1px solid #e4d6de",
-                        background: "#fff",
+                        border: "1px solid var(--orders-input-border)",
+                        background: "var(--surface)",
                       }}
                     >
                       <option value="">-- Chọn sản phẩm --</option>
@@ -714,7 +746,7 @@ export function OrdersPage({
                         height: "40px",
                         padding: "0 12px",
                         borderRadius: "8px",
-                        border: "1px solid #e4d6de",
+                        border: "1px solid var(--orders-input-border)",
                       }}
                     />
                   )}
@@ -736,7 +768,7 @@ export function OrdersPage({
                       height: "40px",
                       padding: "0 12px",
                       borderRadius: "8px",
-                      border: "1px solid #e4d6de",
+                      border: "1px solid var(--orders-input-border)",
                     }}
                   />
 
@@ -770,7 +802,11 @@ export function OrdersPage({
             <button
               type="submit"
               className="primary-button"
-              disabled={formBusy || (confirmedContactEdit && !contactEditChanged)}
+              disabled={
+                formBusy ||
+                (formMode === "edit" && !formUpdateReason.trim()) ||
+                (confirmedContactEdit && !contactEditChanged)
+              }
               style={{ maxWidth: "260px", marginTop: "10px" }}
             >
               {formBusy
@@ -809,8 +845,8 @@ export function OrdersPage({
               height: "40px",
               padding: "0 12px",
               borderRadius: "8px",
-              border: "1px solid #e4d6de",
-              background: "#fff",
+              border: "1px solid var(--orders-input-border)",
+              background: "var(--surface)",
             }}
           >
             <option value="">Tất cả trạng thái</option>
@@ -835,16 +871,31 @@ export function OrdersPage({
               height: "40px",
               padding: "0 12px",
               borderRadius: "8px",
-              border: "1px solid #e4d6de",
+              border: "1px solid var(--orders-input-border)",
             }}
           />
 
+          {isCoordinator && <>
+            <select aria-label="Kết quả thực hiện" value={outcome}
+              onChange={e => { setOutcome(e.target.value); setPage(1); }}>
+              <option value="">Tất cả kết quả</option>
+              {Object.entries(PROGRESS_LABELS).map(([value, label]) =>
+                <option key={value} value={value}>{label}</option>)}
+            </select>
+            <label>Hạn giao (giờ Việt Nam) <input type="date" value={due}
+              onChange={e => { setDue(e.target.value); setPage(1); }} /></label>
+            <button type="button" className="logout-button" onClick={() => {
+              setOutcome(""); setDue(""); setStatusFilter(""); setSearchInput(""); setAppliedQuery("");
+              setBatchInput(""); setBatchFilter(""); setPage(1);
+              window.history.replaceState(null, "", "/orders");
+            }}>Xóa tất cả bộ lọc</button>
+          </>}
           {isCoordinator && <input
             aria-label="Lọc theo mã lô CSV"
             value={batchInput}
             onChange={(e) => setBatchInput(e.target.value)}
             placeholder="import_batch_id (UUID)"
-            style={{ minWidth: "250px", height: "40px", padding: "0 12px", borderRadius: "8px", border: "1px solid #e4d6de" }}
+            style={{ minWidth: "250px", height: "40px", padding: "0 12px", borderRadius: "8px", border: "1px solid var(--orders-input-border)" }}
           />}
 
           <button type="submit" className="logout-button">
@@ -858,7 +909,7 @@ export function OrdersPage({
           >
             Làm mới ↻
           </button>
-          <span style={{ fontSize: "12px", color: "#756875" }}>
+          <span style={{ fontSize: "12px", color: "var(--orders-muted)" }}>
             Tổng số: <strong>{totalItems}</strong> đơn
           </span>
         </form>
@@ -887,7 +938,7 @@ export function OrdersPage({
               <thead>
                 <tr
                   style={{
-                    borderBottom: "1px solid #e7d8e0",
+                    borderBottom: "1px solid var(--orders-divider)",
                     textAlign: "left",
                   }}
                 >
@@ -913,7 +964,7 @@ export function OrdersPage({
                 {orders.map((item) => (
                   <tr
                     key={item.id}
-                    style={{ borderBottom: "1px solid #f2e6ec" }}
+                    style={{ borderBottom: "1px solid var(--orders-row-divider)" }}
                   >
                     <td style={{ padding: "10px 8px", fontWeight: 700 }}>
                       {item.order_code}
@@ -1101,7 +1152,7 @@ export function OrdersPage({
               (selectedOrder.status === "CONFIRMED" &&
                 isCoordinatorOrder(selectedOrder, role) &&
                 selectedOrder.can_edit_contact === true)) && (
-            <label style={{ display: "block", maxWidth: "520px", marginBottom: "14px", fontSize: "12px", fontWeight: 700 }}>Lý do hủy<input aria-label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={500} style={{ display: "block", width: "100%", height: "40px", marginTop: "6px", padding: "0 12px", borderRadius: "8px", border: "1px solid #e4d6de" }} /></label>
+            <label style={{ display: "block", maxWidth: "520px", marginBottom: "14px", fontSize: "12px", fontWeight: 700 }}>Lý do hủy<input aria-label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={500} style={{ display: "block", width: "100%", height: "40px", marginTop: "6px", padding: "0 12px", borderRadius: "8px", border: "1px solid var(--orders-input-border)" }} /></label>
           )}
 
           {isCoordinatorOrder(selectedOrder, role) && (
@@ -1111,7 +1162,7 @@ export function OrdersPage({
                 gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
                 gap: "12px",
                 padding: "12px",
-                background: "#f9ecf2",
+                background: "var(--orders-panel)",
                 borderRadius: "10px",
                 marginBottom: "16px",
                 fontSize: "12px",
@@ -1146,7 +1197,10 @@ export function OrdersPage({
           {progress?.order_id === selectedOrder.id && <div className="movement-list" role="status">
             <h3>{PROGRESS_LABELS[progress.fulfillment_status]}</h3>
             <ul>{progress.items.map((item) =>
-              <li key={item.order_item_id}>{item.product_code} · Đã giao {item.delivered_quantity}/{item.ordered_quantity}</li>,
+              <li key={item.order_item_id}><strong>{item.product_code} · Đã giao {item.delivered_quantity}/{item.ordered_quantity}</strong>
+                <div>Đặt {item.ordered_quantity} · Phân bổ {item.allocated_quantity} · Đang soạn/chờ {item.warehouse_held_quantity} · Đã bàn giao {item.handed_over_quantity}</div>
+                <div>Thiếu {item.missing_quantity} · Đang bù {item.supplemental_in_process_quantity} · Đã hoàn {item.returned_total_quantity} · Mất {item.lost_quantity} · Chờ đối soát {item.outside_warehouse_quantity}</div>
+              </li>,
             )}</ul>
           </div>}
 
@@ -1167,7 +1221,7 @@ export function OrdersPage({
               <thead>
                 <tr
                   style={{
-                    borderBottom: "1px solid #e7d8e0",
+                    borderBottom: "1px solid var(--orders-divider)",
                     textAlign: "left",
                   }}
                 >
@@ -1196,7 +1250,7 @@ export function OrdersPage({
                 {selectedOrder.items.map((item, idx) => (
                   <tr
                     key={`${item.product_code_snapshot}-${idx}`}
-                    style={{ borderBottom: "1px solid #f2e6ec" }}
+                    style={{ borderBottom: "1px solid var(--orders-row-divider)" }}
                   >
                     <td style={{ padding: "8px", fontWeight: 700 }}>
                       {item.product_code_snapshot}
@@ -1247,7 +1301,7 @@ export function OrdersPage({
               style={{
                 marginTop: "24px",
                 paddingTop: "16px",
-                borderTop: "1px solid #e7d8e0",
+                borderTop: "1px solid var(--orders-divider)",
               }}
             >
               <div
@@ -1262,7 +1316,7 @@ export function OrdersPage({
                 <h3 style={{ margin: 0, fontSize: "16px" }}>
                   Kết quả kiểm tra khả năng đáp ứng theo từng kho hoạt động
                 </h3>
-                <span style={{ fontSize: "11px", color: "#756875" }}>
+                <span style={{ fontSize: "11px", color: "var(--orders-muted)" }}>
                   Tính lúc: {formatVnDateTime(availability.calculated_at)} · Giữ
                   hàng: Không (chỉ đọc)
                 </span>
@@ -1306,11 +1360,11 @@ export function OrdersPage({
                   <div
                     key={wh.warehouse_id}
                     style={{
-                      border: "1px solid #ecdee6",
+                      border: "1px solid var(--orders-card-border)",
                       borderRadius: "10px",
                       padding: "14px",
                       marginBottom: "12px",
-                      background: "#fff",
+                      background: "var(--surface)",
                     }}
                   >
                     <div
@@ -1339,7 +1393,7 @@ export function OrdersPage({
                       <thead>
                         <tr
                           style={{
-                            borderBottom: "1px solid #e7d8e0",
+                            borderBottom: "1px solid var(--orders-divider)",
                             textAlign: "left",
                           }}
                         >
@@ -1362,7 +1416,7 @@ export function OrdersPage({
                         {wh.items.map((item) => (
                           <tr
                             key={item.product_code}
-                            style={{ borderBottom: "1px solid #f6edf1" }}
+                            style={{ borderBottom: "1px solid var(--orders-row-divider-subtle)" }}
                           >
                             <td style={{ padding: "6px", fontWeight: 700 }}>
                               {item.product_code}

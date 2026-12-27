@@ -18,9 +18,13 @@ Lệnh tạo bằng POST trả 201. Lệnh PATCH và chuyển trạng thái tr�
 
 ## Trường giao nhận trong đơn
 
-`POST /api/orders` và `PATCH /api/orders/:id` cho phép `recipient_phone` và `expected_delivery_at` tùy chọn. Điện thoại là chuỗi từ 7 đến 25 ký tự, có ít nhất 7 chữ số, chỉ chứa chữ số, dấu cộng ở đầu, dấu cách, ngoặc và gạch nối. Mốc giao hẹn là ISO-8601 có timezone. PATCH nhận null để xóa giá trị khi đơn còn sửa được. Giá trị vắng trên đơn cũ giữ null. CSV v1 giữ đúng 5 cột và tạo null cho hai trường này. Không bù giả dữ liệu. Chỉ detail/list dành Coordinator và chuyến của chính assigned driver được nhận thông tin liên hệ. Các lệnh sửa bị khóa sau khi đã giữ hàng như SPEC-004.
+`POST /api/orders` và `PATCH /api/orders/:id` cho phép `recipient_phone` và `expected_delivery_at` tùy chọn. Điện thoại là chuỗi từ 7 đến 25 ký tự, có ít nhất 7 chữ số, chỉ chứa chữ số, dấu cộng ở đầu, dấu cách, ngoặc và gạch nối. Mốc giao hẹn là ISO-8601 có timezone. PATCH nhận null để xóa giá trị khi đơn còn sửa được. Giá trị vắng trên đơn cũ giữ null. CSV v1 giữ đúng 5 cột và tạo null cho hai trường này. Không bù giả dữ liệu. Chỉ detail/list dành Coordinator và chuyến của chính assigned driver được nhận thông tin liên hệ. Sau khi giữ hàng, chỉ cho sửa liên hệ trước bàn giao theo UC-14. Mọi PATCH đơn yêu cầu lý do theo SPEC-003.
 
-`GET /api/transport/orders/:id/progress` dành Coordinator, trả `{order_id,status,fulfillment_status,items:[{order_item_id,product_code,ordered_quantity,delivered_quantity}]}`. Màn hình đơn hiển thị kết quả từ endpoint này. Công thức xem BR-039. Không ghi đè `Order.status` và không cộng các đơn vị SKU khác nhau để xác định đủ.
+`GET /api/transport/orders/:id/progress` dành Coordinator, trả `{order_id,status,fulfillment_status,items:[{order_item_id,product_code,ordered_quantity,allocated_quantity,warehouse_held_quantity,handed_over_quantity,delivered_quantity,missing_quantity,supplemental_in_process_quantity,returned_total_quantity,lost_quantity,outside_warehouse_quantity}]}`. Màn hình đơn hiển thị kết quả từ endpoint này. Công thức xem BR-039. Không ghi đè `Order.status` và không cộng các đơn vị SKU khác nhau để xác định đủ.
+
+Theo từng dòng đơn, bỏ lô đã hủy. Phân bổ và bàn giao tính theo lượt lô (gồm lô bù), không cộng các cột chặng với nhau. Số đang soạn/chờ là lượng còn tại kho theo đối soát. Thiếu bằng đặt trừ giao thành công, tối thiểu 0. Hoàn gồm cả tốt và hỏng. Lượng chưa về sau kết quả giao nằm ở outside_warehouse_quantity, chuyển thành lost_quantity khi đóng thiếu có chứng cứ.
+
+UC-13 cho phép điều phối viên dùng `GET /api/orders?status=CONFIRMED&fulfillment_status=IN_TRANSIT&expected_delivery_at=2030-08-13`. Kết quả dùng cùng tập giá trị với progress. Hạn là một ngày YYYY-MM-DD từ 00 giờ UTC+7 đến trước 00 giờ hôm sau, bỏ đơn không hạn khi lọc ngày. Kết hợp AND với q, status, import_batch_id trước khi tính tổng và chia trang. Sai giá trị trả 400, nhân viên kho dùng bộ lọc riêng của điều phối trả 403.
 
 ## Tiêu chí bổ sung từ thiết kế
 

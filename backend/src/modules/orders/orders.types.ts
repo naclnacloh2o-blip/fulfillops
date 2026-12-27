@@ -21,6 +21,7 @@ export interface CreateOrderInput {
 }
 
 export interface UpdateOrderInput {
+  reason: string;
   expected_version?: number;
   order_code?: string;
   recipient_name?: string;
@@ -36,6 +37,8 @@ export interface ListOrdersQuery {
   status?: OrderStatus;
   q?: string;
   import_batch_id?: string;
+  fulfillment_status?: string;
+  expected_delivery_at?: Date;
 }
 
 export interface CoordinatorOrderItemResponse {

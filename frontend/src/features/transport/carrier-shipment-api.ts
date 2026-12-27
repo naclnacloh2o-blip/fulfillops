@@ -33,7 +33,6 @@ export interface CarrierChoice {
   code: string;
   name: string;
   active: boolean;
-  daily_lot_limit: number | null;
   committed_count: number;
   remaining_capacity: number | null;
   eligible: boolean;

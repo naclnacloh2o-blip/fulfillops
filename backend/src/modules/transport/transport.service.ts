@@ -1,3 +1,5 @@
+import { fulfillmentStatus, outcomeSelect } from "../orders/fulfillment-status";
+import { ORDER_INCLUDE, projectReconciliationOrder } from "../reconciliation/reconciliation.service";
 import { Injectable } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import type {
@@ -818,97 +820,41 @@ export class TransportService {
     const order = await this.db.order.findUnique({
       where: { id },
       include: {
-        items: {
-          orderBy: [{ productCodeSnapshot: "asc" }, { id: "asc" }],
+        ...ORDER_INCLUDE,
+        allocations: {
+          ...ORDER_INCLUDE.allocations,
           include: {
-            allocationItems: {
-              include: {
-                deliveryResultLines: true,
-                allocation: {
-                  include: {
-                    task: true,
-                    shipments: { select: { status: true } },
-                    tripMemberships: {
-                      where: { removedAt: null },
-                      include: { trip: true },
-                    },
-                  },
-                },
-              },
-            },
+            ...ORDER_INCLUDE.allocations.include,
+            tripMemberships: outcomeSelect.allocations.select.tripMemberships,
           },
         },
       },
     });
-    if (!order)
-      throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
-    const items = order.items.map((item) => ({
-      order_item_id: item.id,
-      product_code: item.productCodeSnapshot,
-      ordered_quantity: item.quantity,
-      delivered_quantity: item.allocationItems.reduce(
-        (sum, allocated) =>
-          sum +
-          allocated.deliveryResultLines.reduce(
-            (lineSum, line) => lineSum + line.deliveredQuantity,
-            0,
-          ),
-        0,
-      ),
+    if (!order) throw apiError(404, "ORDER_NOT_FOUND", "Không tìm thấy đơn hàng.");
+    const reconciliation = projectReconciliationOrder(order);
+    const items = reconciliation.items.map(item => ({
+      order_item_id: item.order_item_id,
+      product_code: item.product_code,
+      ordered_quantity: item.ordered_quantity,
+      delivered_quantity: item.delivered_quantity,
+      missing_quantity: item.missing_quantity,
+      supplemental_in_process_quantity: item.supplemental_in_process_quantity,
+      allocated_quantity: 0, warehouse_held_quantity: 0, handed_over_quantity: 0,
+      returned_total_quantity: 0, lost_quantity: 0, outside_warehouse_quantity: 0,
     }));
-    const activeAllocations = order.items
-      .flatMap((item) => item.allocationItems)
-      .map((item) => item.allocation)
-      .filter(
-        (allocation, index, rows) =>
-          allocation.status !== "CANCELLED" &&
-          rows.findIndex((row) => row.id === allocation.id) === index,
-      );
-    const deliveredTotal = items.reduce(
-      (sum, item) => sum + item.delivered_quantity,
-      0,
-    );
-    const hasFailed = order.items.some((item) =>
-      item.allocationItems.some((allocated) =>
-        allocated.deliveryResultLines.some((line) => line.outcome === "FAILED"),
-      ),
-    );
-    let fulfillment = "UNALLOCATED";
-    if (order.status === "CANCELLED") fulfillment = "CANCELLED";
-    else if (order.closedShortAt) fulfillment = "CLOSED_SHORT";
-    else if (
-      items.length > 0 &&
-      items.every((item) => item.delivered_quantity === item.ordered_quantity)
-    )
-      fulfillment = "DELIVERED";
-    else if (
-      activeAllocations.some((allocation) =>
-        allocation.shipments.some((shipment) => shipment.status === "HANDED_OVER") || allocation.tripMemberships.some(
-          (membership) => membership.trip.status === "IN_TRANSIT",
-        ),
-      )
-    )
-      fulfillment = "IN_TRANSIT";
-    else if (deliveredTotal > 0) fulfillment = "PARTIALLY_DELIVERED";
-    else if (
-      hasFailed ||
-      activeAllocations.some(
-        (allocation) => allocation.task?.status === "BLOCKED",
-      )
-    )
-      fulfillment = "EXCEPTION";
-    else if (
-      activeAllocations.length > 0 &&
-      activeAllocations.every((allocation) => allocation.task?.status === "READY" || allocation.status === "ISSUED")
-    )
-      fulfillment = "READY_FOR_TRANSPORT";
-    else if (activeAllocations.length > 0) fulfillment = "PREPARING";
-    return {
-      order_id: order.id,
-      status: order.status,
-      fulfillment_status: fulfillment,
-      items,
-    };
+    const byId = new Map(items.map(item => [item.order_item_id, item]));
+    for (const lot of reconciliation.lots) {
+      for (const line of lot.lines) {
+        const item = byId.get(line.order_item_id)!;
+        item.allocated_quantity += line.allocated_quantity;
+        item.warehouse_held_quantity += line.warehouse_held_quantity;
+        if (lot.shipment?.handed_over_at) item.handed_over_quantity += line.allocated_quantity;
+        item.returned_total_quantity += line.returned_total_quantity;
+        item.lost_quantity += line.lost_quantity;
+        item.outside_warehouse_quantity += line.outside_warehouse_quantity;
+      }
+    }
+    return { order_id: order.id, status: order.status, fulfillment_status: fulfillmentStatus(order), items };
   }
 
   async replanFromControl(

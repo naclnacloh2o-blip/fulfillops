@@ -34,6 +34,7 @@ const AUTO_RESOLVE_RULES = [
   "TASK_OVERDUE",
   "TRIP_DEPARTURE_OVERDUE",
   "ORDER_DELIVERY_OVERDUE",
+  "DELIVERY_FAILED_OR_PARTIAL",
   "TRANSPORT_DATA_MISSING",
 ] as const;
 
@@ -118,6 +119,28 @@ export class AlertsService implements OnModuleInit, OnModuleDestroy {
         LEFT JOIN delivery_result_lines drl ON drl.allocation_item_id = ai.id
         GROUP BY ai.id
       ),
+      reconciled AS (
+        SELECT ai.id AS allocation_item_id,
+          COALESCE(SUM(rrl.quantity + rrl.not_eligible_quantity), 0)::int AS reconciled_quantity
+        FROM allocation_items ai
+        LEFT JOIN return_receipt_lines rrl ON rrl.allocation_item_id = ai.id
+        GROUP BY ai.id
+      ),
+      order_item_delivered AS (
+        SELECT oi.id AS order_item_id, oi.order_id, oi.quantity AS ordered_quantity,
+          COALESCE(SUM(drl.delivered_quantity), 0)::int AS delivered_quantity
+        FROM order_items oi
+        LEFT JOIN allocation_items ai ON ai.order_item_id = oi.id
+        LEFT JOIN allocations a ON a.id = ai.allocation_id AND a.status <> 'CANCELLED'
+        LEFT JOIN delivery_result_lines drl ON drl.allocation_item_id = ai.id AND a.id IS NOT NULL
+        GROUP BY oi.id, oi.order_id, oi.quantity
+      ),
+      order_outstanding AS (
+        SELECT order_id,
+          COUNT(*) FILTER (WHERE ordered_quantity > delivered_quantity)::int AS outstanding_line_count
+        FROM order_item_delivered
+        GROUP BY order_id
+      ),
       latest_results AS (
         SELECT DISTINCT ON (drl.allocation_item_id)
           drl.allocation_item_id, drl.outcome, drl.reason, da.reported_at
@@ -137,6 +160,7 @@ export class AlertsService implements OnModuleInit, OnModuleDestroy {
           WHERE i.product_id = oi.product_id
         ) stock ON true
         WHERE o.status = 'CONFIRMED'
+          AND o.closed_short_at IS NULL
           AND NOT EXISTS (
             SELECT 1 FROM allocations a
             WHERE a.order_id = o.id AND a.status IN ('HELD', 'ISSUED')
@@ -145,20 +169,58 @@ export class AlertsService implements OnModuleInit, OnModuleDestroy {
         HAVING COUNT(*) FILTER (WHERE COALESCE(stock.available, 0) < oi.quantity) > 0
       ),
       completed_allocation_exceptions AS (
-        SELECT a.id AS allocation_id, t.id AS trip_id,
+        SELECT a.id AS allocation_id, o.id AS order_id,
+          cs.id AS carrier_shipment_id, cs.tracking_code::text AS tracking_code, NULL::uuid AS trip_id,
           COUNT(*) FILTER (WHERE ai.quantity > d.delivered_quantity)::int AS remaining_line_count,
           COUNT(*) FILTER (WHERE lr.outcome = 'FAILED')::int AS latest_failed_line_count,
-          MAX(lr.reason) FILTER (WHERE lr.outcome = 'FAILED') AS latest_failure_reason
+          MAX(lr.reason) FILTER (WHERE lr.outcome = 'FAILED') AS latest_failure_reason,
+          COALESCE(SUM(GREATEST(ai.quantity - d.delivered_quantity - r.reconciled_quantity, 0)), 0)::int AS outside_warehouse_quantity
+        FROM carrier_shipments cs
+        JOIN allocations a ON a.id = cs.allocation_id
+        JOIN orders o ON o.id = a.order_id
+        JOIN order_outstanding oo ON oo.order_id = o.id
+        JOIN allocation_items ai ON ai.allocation_id = a.id
+        JOIN delivered d ON d.allocation_item_id = ai.id
+        JOIN reconciled r ON r.allocation_item_id = ai.id
+        LEFT JOIN latest_results lr ON lr.allocation_item_id = ai.id
+        WHERE cs.status = 'RESULT_RECORDED'
+          AND a.status <> 'CANCELLED'
+          AND o.status = 'CONFIRMED'
+          AND o.closed_short_at IS NULL
+        GROUP BY a.id, o.id, cs.id, cs.tracking_code, oo.outstanding_line_count
+        HAVING (COUNT(*) FILTER (WHERE ai.quantity > d.delivered_quantity) > 0
+             OR COUNT(*) FILTER (WHERE lr.outcome = 'FAILED') > 0)
+           AND (COALESCE(SUM(GREATEST(ai.quantity - d.delivered_quantity - r.reconciled_quantity, 0)), 0) > 0
+             OR oo.outstanding_line_count > 0)
+        UNION ALL
+        SELECT a.id AS allocation_id, o.id AS order_id,
+          NULL::uuid AS carrier_shipment_id, NULL::text AS tracking_code, t.id AS trip_id,
+          COUNT(*) FILTER (WHERE ai.quantity > d.delivered_quantity)::int AS remaining_line_count,
+          COUNT(*) FILTER (WHERE lr.outcome = 'FAILED')::int AS latest_failed_line_count,
+          MAX(lr.reason) FILTER (WHERE lr.outcome = 'FAILED') AS latest_failure_reason,
+          COALESCE(SUM(GREATEST(ai.quantity - d.delivered_quantity - r.reconciled_quantity, 0)), 0)::int AS outside_warehouse_quantity
         FROM trips t
         JOIN trip_allocations ta ON ta.trip_id = t.id AND ta.removed_at IS NULL
         JOIN allocations a ON a.id = ta.allocation_id
+        JOIN orders o ON o.id = a.order_id
+        JOIN order_outstanding oo ON oo.order_id = o.id
         JOIN allocation_items ai ON ai.allocation_id = a.id
         JOIN delivered d ON d.allocation_item_id = ai.id
+        JOIN reconciled r ON r.allocation_item_id = ai.id
         LEFT JOIN latest_results lr ON lr.allocation_item_id = ai.id
         WHERE t.status = 'COMPLETED'
-        GROUP BY a.id, t.id
-        HAVING COUNT(*) FILTER (WHERE ai.quantity > d.delivered_quantity) > 0
-            OR COUNT(*) FILTER (WHERE lr.outcome = 'FAILED') > 0
+          AND a.status <> 'CANCELLED'
+          AND o.status = 'CONFIRMED'
+          AND o.closed_short_at IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM carrier_shipments cs
+            WHERE cs.allocation_id = a.id AND cs.status = 'RESULT_RECORDED'
+          )
+        GROUP BY a.id, o.id, t.id, oo.outstanding_line_count
+        HAVING (COUNT(*) FILTER (WHERE ai.quantity > d.delivered_quantity) > 0
+             OR COUNT(*) FILTER (WHERE lr.outcome = 'FAILED') > 0)
+           AND (COALESCE(SUM(GREATEST(ai.quantity - d.delivered_quantity - r.reconciled_quantity, 0)), 0) > 0
+             OR oo.outstanding_line_count > 0)
       )
       SELECT 'ORDER_ALLOCATION_SHORTAGE'::text AS rule_code, 'ORDER'::text AS entity_type,
              s.id AS entity_id, 'HIGH'::text AS severity,
@@ -169,15 +231,25 @@ export class AlertsService implements OnModuleInit, OnModuleDestroy {
              jsonb_build_object('task_id', wt.id, 'allocation_id', wt.allocation_id,
                'order_id', a.order_id, 'warehouse_id', a.warehouse_id, 'reason', wt.reason,
                'updated_at', wt.updated_at, 'version', wt.version)
-      FROM warehouse_tasks wt JOIN allocations a ON a.id = wt.allocation_id
+      FROM warehouse_tasks wt
+      JOIN allocations a ON a.id = wt.allocation_id
+      JOIN orders o ON o.id = a.order_id
       WHERE wt.status = 'BLOCKED'
+        AND a.status <> 'CANCELLED'
+        AND o.status = 'CONFIRMED'
+        AND o.closed_short_at IS NULL
       UNION ALL
       SELECT 'TASK_OVERDUE', 'WAREHOUSE_TASK', wt.id, 'HIGH',
              jsonb_build_object('task_id', wt.id, 'created_at', wt.created_at, 'assigned_at', wt.assigned_at,
                'effective_task_due_at', COALESCE(wt.assigned_at, wt.created_at) + interval '4 hours',
                'status', wt.status, 'assignee_id', wt.assignee_id, 'version', wt.version)
       FROM warehouse_tasks wt
+      JOIN allocations a ON a.id = wt.allocation_id
+      JOIN orders o ON o.id = a.order_id
       WHERE wt.status NOT IN ('ISSUED', 'CANCELLED')
+        AND a.status <> 'CANCELLED'
+        AND o.status = 'CONFIRMED'
+        AND o.closed_short_at IS NULL
         AND COALESCE(wt.assigned_at, wt.created_at) + interval '4 hours' < ${instant}
       UNION ALL
       SELECT 'TRIP_DEPARTURE_OVERDUE', 'TRIP', t.id, 'HIGH',
@@ -188,38 +260,45 @@ export class AlertsService implements OnModuleInit, OnModuleDestroy {
       UNION ALL
       SELECT 'ORDER_DELIVERY_OVERDUE', 'ORDER', o.id, 'CRITICAL',
              jsonb_build_object('order_id', o.id, 'expected_delivery_at', o.expected_delivery_at,
-               'outstanding_line_count', COUNT(*) FILTER (WHERE oi.quantity > COALESCE(order_delivered.quantity, 0)),
+               'outstanding_line_count', oo.outstanding_line_count,
                'order_version', o.version)
       FROM orders o
-      JOIN order_items oi ON oi.order_id = o.id
-      LEFT JOIN LATERAL (
-        SELECT SUM(drl.delivered_quantity)::int AS quantity
-        FROM allocation_items ai
-        JOIN allocations a ON a.id = ai.allocation_id AND a.order_id = o.id
-        JOIN delivery_result_lines drl ON drl.allocation_item_id = ai.id
-        WHERE ai.order_item_id = oi.id
-      ) order_delivered ON true
-      WHERE o.status = 'CONFIRMED' AND o.expected_delivery_at < ${instant}
-      GROUP BY o.id, o.expected_delivery_at, o.version
-      HAVING COUNT(*) FILTER (WHERE oi.quantity > COALESCE(order_delivered.quantity, 0)) > 0
+      JOIN order_outstanding oo ON oo.order_id = o.id
+      WHERE o.status = 'CONFIRMED'
+        AND o.closed_short_at IS NULL
+        AND o.expected_delivery_at < ${instant}
+        AND oo.outstanding_line_count > 0
       UNION ALL
       SELECT 'DELIVERY_FAILED_OR_PARTIAL', 'ALLOCATION', e.allocation_id, 'HIGH',
-             jsonb_build_object('trip_id', e.trip_id, 'allocation_id', e.allocation_id,
+             jsonb_build_object('carrier_shipment_id', e.carrier_shipment_id, 'tracking_code', e.tracking_code,
+               'trip_id', e.trip_id, 'allocation_id', e.allocation_id, 'order_id', e.order_id,
                'remaining_line_count', e.remaining_line_count, 'latest_failed_line_count', e.latest_failed_line_count,
-               'latest_failure_reason', e.latest_failure_reason)
+               'latest_failure_reason', e.latest_failure_reason,
+               'outside_warehouse_quantity', e.outside_warehouse_quantity)
       FROM completed_allocation_exceptions e
       UNION ALL
       SELECT 'TRANSPORT_DATA_MISSING', 'ALLOCATION', a.id, 'MEDIUM',
              jsonb_build_object('allocation_id', a.id, 'order_id', o.id,
-               'missing_weight_snapshot', BOOL_OR(oi.unit_weight_kg_snapshot IS NULL),
-               'missing_delivery_address', BTRIM(o.delivery_address) = '', 'allocation_status', a.status)
+               'missing_delivery_address', true, 'allocation_status', a.status)
       FROM allocations a
       JOIN orders o ON o.id = a.order_id
-      JOIN allocation_items ai ON ai.allocation_id = a.id
-      JOIN order_items oi ON oi.id = ai.order_item_id
-      WHERE a.status = 'ISSUED'
-      GROUP BY a.id, o.id, o.delivery_address, a.status
-      HAVING BOOL_OR(oi.unit_weight_kg_snapshot IS NULL) OR BTRIM(o.delivery_address) = ''
+      JOIN order_outstanding oo ON oo.order_id = o.id
+      WHERE o.status = 'CONFIRMED'
+        AND o.closed_short_at IS NULL
+        AND BTRIM(o.delivery_address) = ''
+        AND (
+          a.status = 'HELD'
+          OR (
+            a.status = 'ISSUED'
+            AND oo.outstanding_line_count > 0
+            AND EXISTS (
+              SELECT 1
+              FROM allocation_items ai
+              JOIN delivered d ON d.allocation_item_id = ai.id
+              WHERE ai.allocation_id = a.id AND ai.quantity > d.delivered_quantity
+            )
+          )
+        )
       ORDER BY rule_code, entity_type, entity_id`;
   }
 

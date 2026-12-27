@@ -70,7 +70,6 @@ function carrierSummary(row: {
   code: string;
   name: string;
   active: boolean;
-  dailyLotLimit: number | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -80,7 +79,6 @@ function carrierSummary(row: {
     code: row.code,
     name: row.name,
     active: row.active,
-    daily_lot_limit: row.dailyLotLimit,
     version: row.version,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
@@ -854,6 +852,7 @@ export class CarrierShipmentService {
       await writeAuditLog(tx, {
         actorId,
         action: "CARRIER_SHIPMENT_HANDED_OVER",
+        reason: `Kiểm đếm khớp số lượng phân bổ trên cả ${input.lines.length} dòng hàng.`,
         entityType: "CARRIER_SHIPMENT",
         entityId: id,
         beforeState: shipmentView(before, now) as Prisma.InputJsonObject,

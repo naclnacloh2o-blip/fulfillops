@@ -1,4 +1,0 @@
-schema: spec-driven
-created: 2026-10-29
-goal: Tạo một frontend, một backend và kết nối PostgreSQL dùng chung để các
-  feature được phát triển trong cùng hệ thống.

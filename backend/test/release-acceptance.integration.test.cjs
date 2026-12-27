@@ -289,22 +289,36 @@ test("TC-017 TC-018 TC-021 TC-022 TC-023 TC-024 TC-025 TC-030 TC-031 TC-032 TC-0
   await patch("/products/" + p1.id, co, { active: false, current_unit_price_vnd: "45" });
   await patch("/products/" + p3.id, co, { active: false });
   // Lower the historical line once, then verify attempting to raise it is blocked.
-  await patch(path, co, { items: [{ product_id: p1.id, quantity: 2 }, { product_id: p2.id, quantity: 1 }] });
+  await patch(path, co, {
+    items: [{ product_id: p1.id, quantity: 2 }, { product_id: p2.id, quantity: 1 }],
+    reason: "Giảm số lượng sản phẩm lịch sử",
+  });
   const beforeEdit = (await db.query("SELECT version FROM orders WHERE id=$1", [created.id])).rows[0].version;
-  assert.equal((await patch(path, co, { items: [{ product_id: p1.id, quantity: 3 }] }, 422)).data.code, "PRODUCT_INACTIVE");
-  assert.equal((await patch(path, co, { items: [{ product_id: p3.id, quantity: 1 }] }, 422)).data.code, "PRODUCT_INACTIVE");
+  assert.equal((await patch(path, co, {
+    items: [{ product_id: p1.id, quantity: 3 }], reason: "Thử tăng sản phẩm ngừng hoạt động",
+  }, 422)).data.code, "PRODUCT_INACTIVE");
+  assert.equal((await patch(path, co, {
+    items: [{ product_id: p3.id, quantity: 1 }], reason: "Thử thêm sản phẩm ngừng hoạt động",
+  }, 422)).data.code, "PRODUCT_INACTIVE");
   const decrease = await patch(path, co, { expected_version: beforeEdit, delivery_address: "Địa chỉ sau",
-    items: [{ product_id: p1.id, quantity: 1 }, { product_id: p2.id, quantity: 1 }] });
+    items: [{ product_id: p1.id, quantity: 1 }, { product_id: p2.id, quantity: 1 }],
+    reason: "Giảm hàng và cập nhật địa chỉ" });
   assert.equal(decrease.data.status, "CONFIRMED");
   assert.equal(decrease.data.items[0].id, savedItem.id);
   assert.equal(decrease.data.items[0].unit_price_vnd_snapshot, savedItem.unit_price_vnd_snapshot);
-  assert.equal((await patch(path, co, { expected_version: beforeEdit, delivery_address: "Dữ liệu cũ" }, 409)).data.code, "CONCURRENT_UPDATE");
+  assert.equal((await patch(path, co, {
+    expected_version: beforeEdit, delivery_address: "Dữ liệu cũ", reason: "Thử ghi bằng phiên bản cũ",
+  }, 409)).data.code, "CONCURRENT_UPDATE");
   assert.equal((await db.query("SELECT delivery_address,version,updated_by FROM orders WHERE id=$1", [created.id])).rows[0].delivery_address, "Địa chỉ sau");
   const auditConstraint = "tc035_audit_" + key.slice(-8);
   await db.query("ALTER TABLE audit_logs ADD CONSTRAINT " + auditConstraint +
     " CHECK ((after_state->>'delivery_address') IS DISTINCT FROM '" + auditConstraint + "')");
   try {
-    await patch(path, co, { expected_version: decrease.data.version, delivery_address: auditConstraint }, 500);
+    await patch(path, co, {
+      expected_version: decrease.data.version,
+      delivery_address: auditConstraint,
+      reason: "Kiểm tra rollback khi audit lỗi",
+    }, 500);
   } finally {
     await db.query("ALTER TABLE audit_logs DROP CONSTRAINT " + auditConstraint);
   }
@@ -315,7 +329,7 @@ test("TC-017 TC-018 TC-021 TC-022 TC-023 TC-024 TC-025 TC-030 TC-031 TC-032 TC-0
   const cancelled = await create(path + "/cancel", co, { reason: "Đổi lịch thử" }, 200);
   assert.equal(cancelled.data.cancel_reason, "Đổi lịch thử");
   assert.equal(cancelled.data.cancelled_by, co.data.user.id);
-  await patch(path, co, { delivery_address: "Sai" }, 409);
+  await patch(path, co, { delivery_address: "Sai", reason: "Thử sửa đơn đã hủy" }, 409);
   await create(path + "/confirm", co, undefined, 409);
   await create(path + "/cancel", co, { reason: "Lần hai" }, 409);
   const log = (await request(path + "/audit", 200, { session: co })).data.items;

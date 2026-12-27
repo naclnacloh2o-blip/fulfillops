@@ -28,7 +28,7 @@
 - **Quy tắc nghiệp vụ chính:**
   1. Chỉ đơn trạng thái `DRAFT` có ít nhất 1 dòng sản phẩm mới được xác nhận (`ORDER_STATE_CONFLICT` / `ORDER_NOT_CONFIRMABLE`).
   2. Kho được chọn phải tồn tại và `active = true` (`WAREHOUSE_NOT_FOUND` / `WAREHOUSE_INACTIVE`); mọi sản phẩm trong lô phải `active = true` (`PRODUCT_INACTIVE`).
-  3. Hệ thống khóa `warehouses` (`FOR SHARE`), `products` (`FOR SHARE`) và `inventories` (`FOR UPDATE`, sắp xếp theo `product_id`) để chống race condition giữa các đơn đồng thời (`TC-032`).
+  3. Hệ thống khóa `warehouses` (`FOR SHARE`), `products` (`FOR SHARE`) và `inventories` (`FOR UPDATE`, sắp xếp theo `product_id`) để chống race condition giữa các đơn đồng thời (`TC-034` Sprint 3).
   4. Kiểm tra tồn khả dụng tích lũy (`quantity - reservedQuantity >= requested`) cho toàn bộ dòng hàng; nếu thiếu bất kỳ dòng nào thì rollback toàn bộ (`409 INSUFFICIENT_AVAILABLE_STOCK`).
   5. Tạo `Allocation` (`generation` tăng dần) kèm `AllocationItem` và `WarehouseTask`, cộng `reservedQuantity`, ghi sổ `InventoryMovement` loại `RESERVE` và `AuditLog` (`ALLOCATION_RESERVED`, `ORDER_CONFIRMED`).
   6. Đổi kho trước bàn giao (`POST /api/orders/:id/reallocate`) bắt buộc có `reason` (`422 REASON_REQUIRED`), giải phóng tồn giữ ở kho cũ (`RELEASE`) và giữ nguyên tử tại kho mới.

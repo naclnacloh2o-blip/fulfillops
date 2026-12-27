@@ -56,7 +56,7 @@ async function req(path, {session, method='GET', body, form, expected=200, origi
   await req(`/api/orders/${order.id}/confirm`,{session:co,method:'POST'});
   await req(`/api/orders/${order.id}/confirm`,{session:co,method:'POST',expected:409});
   await req(`/api/orders/${order.id}/cancel`,{session:co,method:'POST'});
-  await req(`/api/orders/${order.id}`,{session:co,method:'PATCH',body:{recipient_name:'Sua sau huy'},expected:409});
+  await req(`/api/orders/${order.id}`,{session:co,method:'PATCH',body:{recipient_name:'Sua sau huy',reason:'Thử sửa đơn đã hủy'},expected:409});
   const racing = await req('/api/orders', {session:co,method:'POST',expected:201,body:{order_code:'test-race-'+suffix,recipient_name:'Khach mau',delivery_address:'Dia chi mau',items:[{product_id:p1.id,quantity:1}]}});
   const concurrent = await Promise.all([1, 2].map(() => fetch(`${base}/api/orders/${racing.id}/confirm`, {method:'POST',headers:{origin,cookie:co.cookie,'x-csrf-token':co.csrf}})));
   assert.deepEqual(concurrent.map(r => r.status).sort(), [200,409]);

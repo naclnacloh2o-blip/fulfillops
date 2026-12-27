@@ -82,14 +82,14 @@ Bảo đảm người dùng thuộc ba vai trò nội bộ được xác thực 
 - **Luồng thay thế và ngoại lệ:**
   - *Đăng nhập đa thiết bị:* Cùng một tài khoản đăng nhập trên nhiều trình duyệt/thiết bị được cấp các phiên độc lập; đăng xuất ở thiết bị này không làm mất phiên ở thiết bị khác.
   - *Thông tin xác thực sai hoặc tài khoản bị khóa:* Tên đăng nhập không tồn tại, sai mật khẩu hoặc tài khoản đang `inactive` đều bị từ chối với thông báo đồng nhất, không tạo phiên.
-  - *Vi phạm bảo vệ yêu cầu ghi:* Yêu cầu đăng nhập/đăng xuất hoặc thao tác ghi thiếu/sai `Origin` hoặc `CSRF` bị từ chối ngay trước khi xử lý nghiệp vụ.
+  - *Vi phạm bảo vệ yêu cầu ghi:* Đăng nhập cần Origin hợp lệ. Khi đăng nhập thành công hệ thống cấp phiên và CSRF. Đăng xuất và các lệnh ghi dùng phiên cần cả Origin hợp lệ và CSRF khớp phiên.
 - **Điều kiện sau:** Phiên đăng nhập hợp lệ tồn tại đúng 8 giờ kể từ lúc tạo (hoặc bị thu hồi ngay khi đăng xuất); không lộ mật khẩu hay token thô trong cơ sở dữ liệu, phản hồi hoặc log.
 - **BR liên quan:** `BR-01`
 - **AC liên quan:**
   - `AC-01.1`: Tài khoản đang hoạt động thuộc một trong ba vai trò đăng nhập đúng mật khẩu được tạo phiên có thời hạn cố định 8 giờ, khôi phục đúng danh tính/vai trò khi tải lại trang và không làm lộ mật khẩu hay token thô.
   - `AC-01.2`: Yêu cầu đăng nhập với tên đăng nhập không tồn tại, mật khẩu sai hoặc tài khoản bị khóa đều bị từ chối đồng nhất và không phát sinh phiên đăng nhập.
   - `AC-01.3`: Tài khoản đăng nhập đồng thời trên hai thiết bị khi đăng xuất tại một thiết bị thì chỉ phiên tại thiết bị đó bị thu hồi, phiên còn lại vẫn hoạt động bình thường.
-  - `AC-01.4`: Mọi yêu cầu thay đổi dữ liệu thiếu hoặc sai thông tin bảo vệ `Origin` / `CSRF`, hoặc sử dụng phiên đã hết hạn/đã thu hồi đều bị từ chối.
+  - `AC-01.4`: Đăng nhập thiếu/sai Origin, lệnh ghi bằng phiên (kể cả đăng xuất) thiếu/sai Origin hoặc CSRF, hoặc sử dụng phiên đã hết hạn/đã thu hồi đều bị từ chối.
 
 ### `UC-02` — Kiểm soát quyền truy cập
 
@@ -323,18 +323,22 @@ Theo dõi minh bạch tồn thực tế, tồn đang giữ và tồn khả dụn
 - **Mã:** `UC-10`
 - **Tên:** Tra cứu lịch sử biến động tồn kho
 - **Feature sở hữu:** `FEAT-05` — Quản lý tồn kho
-- **Mục tiêu:** Cho phép `COORDINATOR` đối soát toàn bộ lịch sử thay đổi tồn thực tế và tồn giữ của hệ thống theo thời gian và loại nghiệp vụ nguồn.
+- **Mục tiêu:** Cho phép `COORDINATOR` đối soát lịch sử thay đổi tồn thực tế và tồn giữ của một cặp kho–sản phẩm được chọn, có lọc thời gian và loại biến động.
 - **Actor:** `COORDINATOR`
 - **Điều kiện trước:** Người dùng đăng nhập với vai trò `COORDINATOR`.
 - **Luồng chính:**
-  1. `COORDINATOR` lọc và tra cứu lịch sử biến động tồn kho theo sản phẩm, kho hàng, khoảng thời gian và loại biến động (`INIT`, `ADJUST`, `RESERVE`, `RELEASE`, `DEDUCT`, `RETURN`).
+  1. `COORDINATOR` chọn kho và sản phẩm trên màn hình tồn kho, sau đó lọc lịch sử của cặp đã chọn theo khoảng ngày và loại biến động (`INIT`, `ADJUST`, `RESERVE`, `RELEASE`, `DEDUCT`, `RETURN`).
   2. Hệ thống trả danh sách phân trang hiển thị rõ từng bản ghi gồm: sản phẩm, kho hàng, số lượng trước, số lượng biến động, số lượng sau (phân biệt rõ phần biến động trên tồn thực tế và phần biến động trên tồn giữ), loại biến động, người thực hiện, thời điểm, lý do và tham chiếu nghiệp vụ nguồn liên quan.
+  3. UI chuyển ngày bắt đầu thành mốc UTC bao gồm đầu ngày `Asia/Ho_Chi_Minh`; ngày kết thúc được tính bao gồm cả ngày bằng cách gửi mốc UTC đầu ngày kế tiếp làm giới hạn loại trừ. Bỏ trống bộ lọc nào thì không áp dụng điều kiện đó.
 - **Luồng thay thế và ngoại lệ:**
   - *Vai trò khác `COORDINATOR` truy cập sổ biến động hoặc yêu cầu sửa/xóa bản ghi lịch sử:* Đều bị từ chối; sổ biến động hoàn toàn bất biến và chỉ đọc.
+  - *Ngày bắt đầu sau ngày kết thúc:* UI không gửi truy vấn và hiển thị lỗi xác thực.
+  - *Đổi sản phẩm khi chưa bấm lọc:* Mở lịch sử sản phẩm mới ở trang đầu với các điều kiện đã áp dụng gần nhất. Ô lọc và truy vấn phải khớp nhau.
+  - *Tải lịch sử thất bại:* Giữ điều kiện vừa gửi để thử lại, báo lỗi và ẩn kết quả cũ cùng phân trang.
 - **Điều kiện sau:** Dữ liệu tồn kho và lịch sử biến động không bị thay đổi.
 - **BR liên quan:** `BR-02`, `BR-09`
 - **AC liên quan:**
-  - `AC-10.1`: `COORDINATOR` lọc và tra cứu được lịch sử biến động tồn kho theo sản phẩm, kho hàng, thời gian và đủ 6 loại biến động (`INIT`, `ADJUST`, `RESERVE`, `RELEASE`, `DEDUCT`, `RETURN`), hiển thị đầy đủ số trước/biến động/sau (tách biệt tồn thực tế và tồn giữ), người thực hiện, thời điểm, lý do và nghiệp vụ nguồn.
+  - `AC-10.1`: `COORDINATOR` tra cứu lịch sử của cặp kho–sản phẩm đã chọn, lọc theo khoảng ngày hoặc từng loại trong 6 loại (`INIT`, `ADJUST`, `RESERVE`, `RELEASE`, `DEDUCT`, `RETURN`) và kết hợp hai điều kiện. Phân trang giữ bộ lọc đã áp dụng. Mỗi dòng tách số trước, mức thay đổi và số sau của tồn thực tế và tồn đang giữ, kèm người thực hiện, thời điểm theo giờ Việt Nam, lý do và loại, mã nghiệp vụ nguồn nếu có.
   - `AC-10.2`: Lịch sử biến động tồn kho chỉ cho phép `COORDINATOR` tra cứu, không thể bị chỉnh sửa hay xóa trực tiếp bởi bất kỳ vai trò nào.
 
 ---
@@ -354,15 +358,19 @@ Cho phép tiếp nhận nhu cầu đặt hàng mới của khách vào trạng t
 - **Actor:** `COORDINATOR`
 - **Điều kiện trước:** Hệ thống có sản phẩm đang hoạt động (`active = true`); người dùng đăng nhập với vai trò `COORDINATOR`.
 - **Luồng chính:**
-  1. `COORDINATOR` nhập thông tin đơn hàng (mã đơn duy nhất hoặc mã gợi ý, tên người nhận, số điện thoại, địa chỉ nhận hàng và hạn giao dự kiến nếu có) cùng danh sách các sản phẩm đang `active`, số lượng và đơn giá áp dụng.
+  1. `COORDINATOR` mở biểu mẫu tạo đơn thủ công và nhập thông tin đơn hàng (mã đơn duy nhất tự nhập hoặc mã gợi ý từ `GET /api/orders/suggest-code` theo định dạng `dh-YYYYMMDD-NNN` tính theo ngày Việt Nam `UTC+07:00` và tăng số thứ tự theo số học vượt mốc `999 → 1000`, tên người nhận, số điện thoại, địa chỉ nhận hàng và hạn giao dự kiến nếu có) cùng danh sách các sản phẩm đang `active`, số lượng và đơn giá áp dụng.
   2. Hệ thống kiểm tra dữ liệu bắt buộc, kiểm tra không có sản phẩm nào bị lặp lại trên nhiều dòng của cùng đơn, tính chính xác tổng tiền đơn hàng và chụp snapshot thông tin sản phẩm cùng đơn giá đã chọn cho từng dòng đơn.
-  3. Hệ thống lưu đơn hàng ở trạng thái `DRAFT` (chưa giữ tồn kho) và ghi `AuditLog`.
+  3. Hệ thống lưu đơn hàng ở trạng thái `DRAFT` (chưa giữ tồn kho) với đúng mã đơn đã nhập hoặc chọn và ghi `AuditLog`.
 - **Luồng thay thế và ngoại lệ:**
   - *Trùng mã đơn, thiếu trường bắt buộc, số lượng/đơn giá không hợp lệ, lặp sản phẩm trong cùng đơn hoặc chọn sản phẩm `inactive`:* Hệ thống từ chối và không lưu đơn dở dang.
-- **Điều kiện sau:** Đơn hàng mới ở trạng thái `DRAFT` được lưu kèm snapshot dòng hàng và tổng tiền chính xác; `quantity` và `reserved_quantity` không thay đổi.
+  - *Phản hồi gợi ý mã (`GET /api/orders/suggest-code`) đến muộn hoặc gặp lỗi (Cải tiến V2 — `DELTA-MOD-05`):*
+    - Chỉ `COORDINATOR` được gọi `GET /api/orders/suggest-code` (`WAREHOUSE_STAFF` và `ADMIN` bị chặn `403 FORBIDDEN`).
+    - Nếu người dùng đã tự gõ mã đơn trước khi phản hồi gợi ý trở về, hoặc đã đóng/mở lại biểu mẫu tạo đơn, phản hồi cũ đến muộn bị bỏ qua và **không được ghi đè** mã người dùng vừa nhập.
+    - Khi mở form tạo mới mà API gợi ý tạm lỗi (`500`), biểu mẫu vẫn mở sạch (xóa mã của lần mở trước), không khóa thao tác nhập tay mã đơn và cho phép bấm nút *Gợi ý mã* để thử lại; mã tự nhập được gửi nguyên vẹn trong `POST /api/orders` và lưu đúng vào cột `orders.order_code` trên PostgreSQL.
+- **Điều kiện sau:** Đơn hàng mới ở trạng thái `DRAFT` được lưu đúng `order_code` kèm snapshot dòng hàng và tổng tiền chính xác; `quantity` và `reserved_quantity` không thay đổi.
 - **BR liên quan:** `BR-06`, `BR-09`, `BR-10`
 - **AC liên quan:**
-  - `AC-11.1`: `COORDINATOR` tạo được đơn hàng thủ công ở trạng thái `DRAFT` với đầy đủ thông tin người nhận, số điện thoại, địa chỉ, danh sách sản phẩm, số lượng và đơn giá được phép điều chỉnh trước xác nhận; hệ thống tính đúng tổng tiền, lưu snapshot dòng hàng và ghi `AuditLog`.
+  - `AC-11.1`: `COORDINATOR` tạo được đơn hàng thủ công ở trạng thái `DRAFT` với đầy đủ thông tin người nhận, số điện thoại, địa chỉ, danh sách sản phẩm, số lượng và đơn giá được phép điều chỉnh trước xác nhận; hệ thống hỗ trợ gợi ý mã `dh-YYYYMMDD-NNN` theo ngày Việt Nam mà không ghi đè mã tự nhập khi phản hồi về muộn hoặc khi API gợi ý lỗi, lưu chính xác mã đã chọn vào DB, tính đúng tổng tiền, lưu snapshot dòng hàng và ghi `AuditLog` (đối chiếu thêm `TC-V2-02` tại `DOC-04`).
   - `AC-11.2`: Việc tạo đơn hàng `DRAFT` hoàn toàn không giữ tồn (`reserved_quantity` không đổi) và không trừ tồn thực tế (`quantity` không đổi).
   - `AC-11.3`: Hệ thống từ chối tạo đơn hàng nếu mã đơn bị trùng, thiếu thông tin bắt buộc, số lượng/giá không hợp lệ, lặp cùng một sản phẩm trên nhiều dòng của đơn hoặc sử dụng sản phẩm đang `inactive`.
 
@@ -381,12 +389,12 @@ Cho phép tiếp nhận nhu cầu đặt hàng mới của khách vào trạng t
      - Kiểm tra cấu trúc cột, sản phẩm tồn tại và đang `active`, số lượng hợp lệ, đồng thời phát hiện **trùng/xung đột mã đơn** khi mã đơn trong file đã tồn tại từ trước trong cơ sở dữ liệu hoặc các dòng mang cùng mã đơn ngay trong file lại khai báo thông tin nhận hàng mâu thuẫn nhau.
   3. Nếu toàn bộ file hợp lệ, hệ thống sinh một mã lô `import_batch_id` duy nhất và tạo tất cả các đơn hàng ở trạng thái `DRAFT` (chưa giữ tồn kho) kèm snapshot và `AuditLog` lô trong cùng một bước không tách rời.
 - **Luồng thay thế và ngoại lệ:**
-  - *Có bất kỳ lỗi dữ liệu nào trong file (gồm trùng mã đơn đã có trong hệ thống, xung đột thông tin người nhận giữa các dòng cùng mã đơn, lặp sản phẩm trong cùng đơn, sản phẩm `inactive`), vượt giới hạn tài nguyên hoặc lỗi lưu trữ:* Hệ thống hủy bỏ toàn bộ (**không lưu một phần file**) và trả danh sách thông tin lỗi theo dòng để `COORDINATOR` chỉnh sửa file rồi tải lại.
+  - *Có bất kỳ lỗi dữ liệu nào trong file (gồm trùng mã đơn đã có trong hệ thống, xung đột thông tin người nhận giữa các dòng cùng mã đơn, lặp sản phẩm trong cùng đơn, sản phẩm `inactive`), vượt giới hạn tài nguyên hoặc lỗi lưu trữ:* Hệ thống hủy bỏ toàn bộ (**không lưu một phần file**) và chỉ rõ dòng khi xác định được lỗi dữ liệu. Lỗi lưu bất ngờ trả 500 theo SPEC-003, không quy lỗi cho một dòng chưa xác định.
 - **Điều kiện sau:** Hoặc toàn bộ đơn hàng (bao gồm các đơn nhiều dòng sản phẩm) trong file được tạo ở trạng thái `DRAFT` với cùng `import_batch_id` và không giữ tồn, hoặc cơ sở dữ liệu hoàn toàn không thay đổi.
 - **BR liên quan:** `BR-06`, `BR-09`, `BR-10`, `BR-11`
 - **AC liên quan:**
   - `AC-12.1`: Khi file CSV hợp lệ toàn bộ (bao gồm cả đơn hàng gồm nhiều dòng sản phẩm có cùng mã đơn và thống nhất thông tin người nhận), hệ thống gom đúng các dòng theo mã đơn để tạo đủ 100% đơn hàng ở trạng thái `DRAFT`, gắn cùng một `import_batch_id` để tra cứu theo lô, chụp đầy đủ snapshot và chưa giữ tồn kho.
-  - `AC-12.2`: Khi file CSV sai định dạng/giới hạn hoặc chỉ cần có một lỗi dữ liệu (như mã đơn đã tồn tại trong hệ thống, các dòng cùng mã đơn trong file mâu thuẫn thông tin người nhận, lặp cùng sản phẩm trong một đơn, sản phẩm `inactive` hoặc lỗi lưu trữ giữa chừng), hệ thống trả chi tiết lỗi cho `COORDINATOR` chỉnh sửa và bảo đảm không có bất kỳ đơn hàng một phần nào được lưu vào cơ sở dữ liệu.
+  - `AC-12.2`: Khi file CSV sai định dạng/giới hạn hoặc chỉ cần có một lỗi dữ liệu (như mã đơn đã tồn tại trong hệ thống, các dòng cùng mã đơn trong file mâu thuẫn thông tin người nhận, lặp cùng sản phẩm trong một đơn, sản phẩm `inactive`), hệ thống trả chi tiết lỗi cho `COORDINATOR` chỉnh sửa. Lỗi lưu giữa chừng trả lỗi hệ thống. Trong cả hai trường hợp không lưu đơn, dòng hàng hay nhật ký của lô.
 
 ---
 
@@ -419,7 +427,7 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **Điều kiện sau:** Không làm thay đổi dữ liệu đơn hàng hay tồn kho.
 - **BR liên quan:** `BR-02`, `BR-09`, `BR-23`, `BR-24`
 - **AC liên quan:**
-  - `AC-13.1`: `COORDINATOR` tìm kiếm, lọc theo trạng thái/lô nhập CSV và xem được chi tiết tiến độ theo từng sản phẩm (số đặt, đã phân bổ, đang soạn/chờ bàn giao, đã bàn giao, đã giao thành công, còn thiếu, đang giao bổ sung, hàng hoàn/đối soát) cùng lịch sử thay đổi của đơn hàng mà không bị cộng lặp số lượng.
+  - `AC-13.1`: `COORDINATOR` tìm kiếm, lọc theo trạng thái, kết quả thực hiện, hạn giao và lô nhập CSV và xem được chi tiết tiến độ theo từng sản phẩm (số đặt, đã phân bổ, đang soạn/chờ bàn giao, đã bàn giao, đã giao thành công, còn thiếu, đang giao bổ sung, hàng hoàn/đối soát) cùng lịch sử thay đổi của đơn hàng mà không bị cộng lặp số lượng.
   - `AC-13.2`: `WAREHOUSE_STAFF` chỉ tra cứu được dữ liệu đơn hàng cần thiết thuộc kho mình được phân công, bị ẩn hoàn toàn đơn giá, tổng tiền đơn, thông tin khách hàng ngoài nhiệm vụ và không xem được `AuditLog` quản trị.
 
 ### `UC-14` — Quản lý vòng đời đơn hàng
@@ -431,9 +439,9 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **Actor:** `COORDINATOR`
 - **Điều kiện trước:** Đơn hàng đã tồn tại trong hệ thống; người dùng đăng nhập với vai trò `COORDINATOR`.
 - **Luồng chính:**
-  1. **Cập nhật trước xác nhận (`DRAFT`):** `COORDINATOR` chỉnh sửa thông tin người nhận, số điện thoại, địa chỉ, hạn giao dự kiến, danh sách sản phẩm (`active`), số lượng và đơn giá; hệ thống tính lại tổng tiền, cập nhật snapshot và ghi `AuditLog` (chưa giữ tồn).
+  1. **Cập nhật trước xác nhận (`DRAFT`):** `COORDINATOR` nhập lý do sửa và chỉnh sửa thông tin người nhận, số điện thoại, địa chỉ, hạn giao dự kiến, danh sách sản phẩm (`active`), số lượng và đơn giá; hệ thống tính lại tổng tiền, cập nhật snapshot và ghi `AuditLog` (chưa giữ tồn).
   2. **Xác nhận đơn hàng (`DRAFT → CONFIRMED`):** `COORDINATOR` kiểm tra phương án một kho đáp ứng đủ 100% đơn (từ danh sách tại `UC-15`) và quyết định xác nhận. Hệ thống thực hiện **trong cùng một giao dịch nguyên tử với `UC-16`**: kiểm tra lại tồn khả dụng tại kho được chọn, chuyển đơn sang `CONFIRMED`, khóa cứng snapshot dòng hàng, tạo `Allocation`, giữ đủ tồn (`reserved_quantity` tăng, ghi `RESERVE`), tạo `WarehouseTask` và ghi `AuditLog`.
-  3. **Cập nhật sau xác nhận (`CONFIRMED`).** `COORDINATOR` chỉ được sửa số điện thoại và địa chỉ nhận hàng đến trước lần bàn giao thành công đầu tiên của đơn. Hệ thống yêu cầu `expected_version`, giữ nguyên snapshot dòng hàng và giá trị đơn, tăng phiên bản, ghi `AuditLog`, đồng thời cho phép sửa khi mới có vận đơn nháp hoặc khi đối tác đã từ chối nhận. Vận đơn nháp liên quan tăng phiên bản để buộc điều phối viên tải lại dữ liệu mới trước khi bàn giao.
+  3. **Cập nhật sau xác nhận (`CONFIRMED`).** `COORDINATOR` chỉ được sửa số điện thoại và địa chỉ nhận hàng đến trước lần bàn giao thành công đầu tiên của đơn. Hệ thống yêu cầu lý do sửa và `expected_version`, giữ nguyên snapshot dòng hàng và giá trị đơn, tăng phiên bản, ghi `AuditLog`, đồng thời cho phép sửa khi mới có vận đơn nháp hoặc khi đối tác đã từ chối nhận. Vận đơn nháp liên quan tăng phiên bản để buộc điều phối viên tải lại dữ liệu mới trước khi bàn giao.
   4. **Hủy đơn hàng (`→ CANCELLED`):** Khi chưa có bất kỳ lô hàng nào của đơn được bàn giao thành công (`HANDED_OVER`), `COORDINATOR` nhập lý do hủy đơn; hệ thống thực hiện đồng bộ việc chuyển đơn sang `CANCELLED`, hủy toàn bộ nhiệm vụ kho, phân bổ và vận đơn chưa bàn giao liên quan, giải phóng lượng tồn đang giữ (`reserved_quantity` giảm, ghi `RELEASE`, **không cộng thêm `quantity` thực tế**) và ghi `AuditLog`.
 - **Luồng thay thế và ngoại lệ:**
   - *Kho được chọn không đáp ứng đủ 100% hoặc xảy ra lỗi khi xác nhận:* Toàn bộ thao tác hủy bỏ, đơn hàng giữ nguyên trạng thái `DRAFT`, không tồn tại đơn `CONFIRMED` chưa giữ đủ tồn.
@@ -444,7 +452,7 @@ Cung cấp khả năng tra cứu tiến độ thực hiện đơn hàng xuyên s
 - **AC liên quan:**
   - `AC-14.1`: Khi đơn ở trạng thái `DRAFT`, `COORDINATOR` sửa được thông tin đơn, sản phẩm, số lượng và đơn giá mà chưa làm phát sinh giữ tồn kho.
   - `AC-14.2`: Khi xác nhận đơn hàng, hệ thống bắt buộc kiểm tra và thực hiện đồng thời cùng `UC-16` việc chuyển đơn sang `CONFIRMED`, giữ đủ 100% tồn tại một kho, tạo `Allocation`, tạo `WarehouseTask`, ghi `RESERVE` và `AuditLog`; nếu bất kỳ bước nào lỗi thì hủy bỏ toàn bộ về `DRAFT`.
-  - `AC-14.3`: Khóa tên người nhận, hạn giao, sản phẩm, số lượng và đơn giá khi xác nhận. Chỉ `COORDINATOR` được sửa số điện thoại và địa chỉ không rỗng trước lần bàn giao thành công đầu tiên, kể cả khi đã có vận đơn nháp hoặc đối tác từng từ chối nhận; sau mốc đó hệ thống từ chối cập nhật. Mọi lần sửa thành công kiểm tra `expected_version`, tăng phiên bản đơn và vận đơn nháp liên quan, ghi `AuditLog`.
+  - `AC-14.3`: Khóa tên người nhận, hạn giao, sản phẩm, số lượng và đơn giá khi xác nhận. Chỉ `COORDINATOR` được sửa số điện thoại và địa chỉ không rỗng trước lần bàn giao thành công đầu tiên, kể cả khi đã có vận đơn nháp hoặc đối tác từng từ chối nhận; sau mốc đó hệ thống từ chối cập nhật. Người sửa nhập lý do. Mọi lần sửa thành công kiểm tra `expected_version`, tăng phiên bản đơn và vận đơn nháp liên quan, ghi `AuditLog`.
   - `AC-14.4`: Khi hủy đơn hàng trước khi có bất kỳ lô nào bàn giao thành công, hệ thống hủy nguyên tử đơn hàng cùng các nhiệm vụ, phân bổ và vận đơn chưa bàn giao liên quan, giải phóng đúng lượng `reserved_quantity` (`RELEASE`), không cộng tăng `quantity` thực tế và lưu lý do vào `AuditLog`.
   - `AC-14.5`: Nếu đơn hàng đã có ít nhất một lô bàn giao thành công cho đối tác vận chuyển (`HANDED_OVER`), hệ thống từ chối hủy toàn bộ đơn theo luồng hủy thông thường.
 
@@ -508,6 +516,9 @@ Thực hiện quyết định phân bổ chính thức đơn hàng vào kho, cam
   - *Tranh chấp tồn khả dụng tại thời điểm thực thi, vượt trần giao bổ sung hoặc kho được chọn `inactive`:* Thao tác bị từ chối; với phân bổ ban đầu thì đơn giữ nguyên `DRAFT`, với phân bổ lại thì **bảo toàn toàn bộ phương án phân bổ và lượng tồn giữ cũ**, với giao bổ sung thì không phát sinh lô mới.
   - *Lô hàng đã được bàn giao thành công (`HANDED_OVER`):* Nghiêm cấm phân bổ lại dữ liệu hàng đã bàn giao; mọi thiếu hụt phát sinh sau bàn giao được xử lý qua `UC-24`.
   - *Khách dừng nhận một lô giao bổ sung chưa bàn giao:* `COORDINATOR` gọi `POST /api/reconciliation/orders/:id/supplements/:allocationId/cancel` kèm lý do. Hệ thống hủy riêng lô bổ sung, nhiệm vụ và vận đơn nháp liên quan, đồng thời giải phóng `reserved_quantity` bằng đúng một `RELEASE`. Không hủy đơn gốc hoặc thay đổi phần đã giao.
+  - *Luồng tương thích lịch sử (`NFR-10`) — Giữ hàng cho đơn `CONFIRMED` chưa có phân bổ (dữ liệu nâng cấp trước Sprint 3):*
+    - **Phân biệt với Nhánh 1 và Nhánh 2:** Đơn tạo mới trong Sprint 3 không bao giờ rơi vào trạng thái `CONFIRMED` mà thiếu phân bổ (vì `POST /api/orders/:id/confirm` luôn giữ hàng nguyên tử ở Nhánh 1); đổi kho cho đơn đã có phân bổ dùng `POST /api/orders/:id/reallocate` (Nhánh 2). Luồng tương thích này **chỉ kích hoạt** cho đơn `CONFIRMED` kế thừa từ cơ sở dữ liệu Sprint 1–2 chưa có `Allocation` (`allocations.length === 0`).
+    - **Vai trò, điều kiện & thực thi:** Chỉ `COORDINATOR` thực hiện qua thẻ **"Giữ hàng cho đơn lịch sử"** trên màn hình `/fulfillment` (gọi `POST /api/fulfillment/orders/:id/approve`; `WAREHOUSE_STAFF` và `ADMIN` bị chặn `403`). Giao diện chỉ cho chọn các kho `active` đáp ứng đủ 100% (`ENOUGH`). Backend khóa dòng đơn hàng, kiểm tra đơn ở trạng thái `CONFIRMED` (`409 ORDER_STATE_CONFLICT`), chưa từng có phân bổ (`409 ORDER_ALREADY_ALLOCATED` — chống duyệt lặp), tất cả dòng thuộc đúng **một kho duy nhất** (`409 SINGLE_WAREHOUSE_REQUIRED`), khớp chính xác 100% các dòng và số lượng đặt (`409 ALLOCATION_COVERAGE_MISMATCH`), sau đó tái sử dụng `reserveOrderAllocation` để tạo 1 `Allocation(HELD)` + 1 `WarehouseTask(PENDING)`, tăng `reserved_quantity` (không đổi `quantity`), ghi `InventoryMovement(RESERVE)` với lý do `"Duyệt phân bổ đơn hàng xác nhận lịch sử"` và ghi `AuditLog(ALLOCATION_RESERVED)`. Kiểm chứng chi tiết xem `TC-V2-03` tại `DOC-04`.
 - **Điều kiện sau:** Lượng tồn đang giữ (`reserved_quantity`), `Allocation`, `WarehouseTask` và `InventoryMovement` (`RESERVE` / `RELEASE`) hoàn toàn khớp nhau; tồn thực tế (`quantity`) chưa bị trừ.
 - **BR liên quan:** `BR-06`, `BR-07`, `BR-09`, `BR-12`, `BR-13`, `BR-15`, `BR-23`
 - **AC liên quan:**
@@ -784,3 +795,45 @@ Giải quyết dứt điểm các đơn hàng khách chưa nhận đủ sau khi 
   - `AC-25.1`: Chỉ đóng giao thiếu khi có kết quả giao thiếu hoặc thất bại, khách dừng nhận và không còn việc đang xử lý. Mỗi phần chưa giao phải đã về kho hoặc được khai báo mất đúng lô, dòng hàng và số lượng còn lại, có lý do cùng mã hoặc liên kết chứng cứ. Không cộng hàng mất vào kho.
   - `AC-25.2`: Khi đủ điều kiện đóng giao thiếu, hệ thống chuyển kết quả thực hiện đơn sang `CLOSED_SHORT` (phân biệt rõ với `CANCELLED` và `DELIVERED`), lưu số lượng thiếu, lý do kết thúc và chứng cứ vào `AuditLog` mà không làm thay đổi số lượng đã giao hay tồn kho thực tế, đồng thời chặn mọi phân bổ/giao bổ sung tiếp theo cho đơn đó.
   - `AC-25.3`: Hệ thống phân biệt rõ trạng thái khách hàng đã nhận đủ hàng (`DELIVERED`) với việc hoàn tất đối soát các lô phát sinh trước đó, không khóa việc xác nhận thực nhận hàng hoàn hợp lệ chỉ vì khách hàng đã nhận đủ đơn.
+
+---
+
+## 3. Phần Mở rộng V2 Ngoài 25 Use Case Lõi (Read-only Overlay)
+
+> **Lưu ý phạm vi & chống trùng mã:** Mục này mô tả tính năng bổ sung **V2** trên nhánh `main` dưới dạng overlay chỉ đọc (không tạo Sprint 4 và không tăng số lượng 25 UC chính thức `UC-01..UC-25` trong `DOC-01` §1.5). Các mã nguồn gốc từ [SPEC-006 §24-A](../specs/SPEC-006-exceptions-control.md#24-a-phạm-vi-alert-inbox-tích-hợp) (`UC-026-A`, `US-029-A`, `FR-040-A`, `AC-FR040-A-01`, `TC-101-A`) được bảo toàn nguyên vẹn. **Phân biệt mã Feature:** `SPEC-006:FEAT-013` là *Cảnh báo vận hành* trong hồ sơ Control cũ, **tách biệt hoàn toàn** với `FEAT-13` của Sprint 3 (*Quản lý hàng hoàn* / `UC-23`).
+
+### `UC-026-A` — Xem hộp thư cảnh báo vận hành chỉ đọc (`Alert Inbox`)
+
+- **Mã gốc bảo toàn:** `UC-026-A` · `US-029-A` · `FR-040-A` · `AC-FR040-A-01` · `TC-101-A` *(tham chiếu `SPEC-006 §24-A`, [DOC-07 `DELTA-ADD-01`](07-delta-spec-v2.md#delta-add-01-added--hộp-thư-cảnh-báo-vận-hành-chỉ-đọc-cho-điều-phối-viên-alert-inbox), lịch sử đặc tả: bổ sung theo nhánh sau V1)*.
+- **Actor:** `COORDINATOR`.
+- **Điều kiện trước:** `AlertInboxModule` được gắn trên `AppModule` (chỉ mở `GET /api/control/alerts` và chạy bộ đánh giá nền `AlertsService`); các controller ghi của `ControlModule` không được đăng ký.
+- **Luồng chính:**
+  1. Định kỳ theo chu kỳ cấu hình (`60s` mặc định, điều chỉnh qua `FULFILLOPS_ALERT_INTERVAL_MS`), `AlertsService` tự quét dữ liệu nguồn PostgreSQL theo 7 quy tắc (`ORDER_ALLOCATION_SHORTAGE`, `TASK_BLOCKED`, `TASK_OVERDUE`, `ORDER_DELIVERY_OVERDUE`, `TRIP_DEPARTURE_OVERDUE`, `DELIVERY_FAILED_OR_PARTIAL`, `TRANSPORT_DATA_MISSING`) để mở/cập nhật bản ghi `operational_alerts` hoặc tự chuyển sang `RESOLVED` (`AUTO_RESOLVED_RULE_NOT_DETECTED`) khi điều kiện cảnh báo không còn, ghi `audit_logs` với `actor_id = null`. Không tạo bảng thông báo riêng và không lưu trạng thái đã đọc theo từng tài khoản.
+  2. `COORDINATOR` mở `/notifications` (hoặc gọi `GET /api/control/alerts`); giao diện mặc định lọc trạng thái `OPEN` (*Đang mở*), hiển thị danh sách phân trang (20 mục/trang), mức độ nghiêm trọng, mã thực thể, thời điểm cập nhật và bằng chứng (không chứa SĐT, giá bán hay phiên).
+  3. `COORDINATOR` có thể chuyển bộ lọc trạng thái giữa *Đang mở* (`OPEN`), *Đang xử lý* (`ACKNOWLEDGED`), *Đã xử lý* (`RESOLVED`) và *Tất cả*, hoặc chuyển trang; màn hình tự làm mới mỗi 30 giây.
+  4. **Phân biệt lọc *Đã xử lý* với quyền đánh dấu xử lý:** Lựa chọn lọc *Đã xử lý* (`RESOLVED`) chỉ cho phép **xem lại** các cảnh báo đã được bộ đánh giá nền tự đóng khi lỗi nguồn được giải quyết (hoặc bản ghi lịch sử), **không cung cấp quyền hay nút thao tác để điều phối viên đánh dấu xác nhận/đóng cảnh báo** trên màn hình.
+- **Luồng thay thế và ngoại lệ:**
+  - *Truy cập trực tiếp trái vai trò hoặc gọi route Control Plane cũ:* `WAREHOUSE_STAFF` và `ADMIN` gọi `GET /api/control/alerts` nhận `403 FORBIDDEN` và khi mở trực tiếp `/notifications` trên trình duyệt nhận màn hình `"GIỚI HẠN PHÂN QUYỀN"`; mọi route ghi/điều khiển của Control Plane cũ (`POST /api/control/alerts/evaluate`, `PATCH /api/control/alerts/:id`, `/api/control/recommendations*`, `/api/control/dashboard*`, `/api/control/returns*`) đều trả `404 Not Found`.
+  - *Trạng thái rỗng:* Khi không có cảnh báo khớp bộ lọc, màn hình hiển thị `"Không có cảnh báo phù hợp."`.
+  - *Lỗi khi đổi bộ lọc hoặc chuyển trang:* Màn hình xóa danh sách và tổng số của bộ lọc trước, hiển thị thông báo lỗi (`role="alert"`) và không hiện nhầm dữ liệu cũ.
+  - *Phản hồi đến muộn:* Nếu phản hồi của bộ lọc/trang cũ trả về sau phản hồi của bộ lọc/trang mới (dù thành công hay lỗi 500), màn hình bỏ qua hoàn toàn phản hồi cũ.
+  - *Tải chậm vượt chu kỳ làm mới 30 giây:* Phản hồi hợp lệ của cùng bộ lọc/trang vẫn hoàn tất và tắt trạng thái đang tải; nếu lượt tự làm mới nền trên cùng bộ lọc/trang bị lỗi tạm thời thì giữ nguyên dữ liệu đã tải thành công kèm cảnh báo lỗi nhẹ và tự xóa báo lỗi khi lượt sau thành công.
+- **AC liên quan:**
+  - `AC-FR040-A-01` *(chi tiết hóa trong `AC-V2-ADD01.1..01.3` tại `DOC-07`)*: `COORDINATOR` đọc và lọc chỉ đọc danh sách `OperationalAlert` theo trạng thái/phân trang, tự làm mới an toàn trước phản hồi muộn/lỗi đổi lọc/tải > 30s; `WAREHOUSE_STAFF` và `ADMIN` bị chặn `403` (API) & `"GIỚI HẠN PHÂN QUYỀN"` (UI); toàn bộ route Control Plane ghi/cũ trả `404`; không tạo bảng mới hay mutation thực thể nghiệp vụ.
+- **Phân loại đầy đủ 7 quy tắc cảnh báo của `AlertsService` theo nghiệp vụ Sprint 3 và trạng thái khắc phục:**
+  - *Đã khắc phục trên bản cải tiến V2 (đều có regression test RED trước sửa → GREEN sau sửa):*
+    1. Thẻ lối tắt trên trang chủ (`frontend/src/app/App.tsx:95`) sửa thành `"Xem các cảnh báo vận hành mới (chỉ đọc)."` đúng nghiệp vụ chỉ đọc (`frontend/test/auth-ui.test.tsx`).
+    2. `ORDER_DELIVERY_OVERDUE` (`alerts.service.ts`): bổ sung `o.closed_short_at IS NULL` và đối chiếu `order_outstanding` — đơn `CLOSED_SHORT`, `DELIVERED` hoặc `CANCELLED` không sinh cảnh báo mới và tự đóng cảnh báo `OPEN` cũ (`AUTO_RESOLVED_RULE_NOT_DETECTED` + `AuditLog(ALERT_AUTO_RESOLVED)`), trong khi đơn mở quá hạn thực vẫn cảnh báo `CRITICAL`.
+    3. `DELIVERY_FAILED_OR_PARTIAL` (`alerts.service.ts`): bổ sung truy vấn trực tiếp bảng `carrier_shipments` (`status = 'RESULT_RECORDED'`) của Sprint 3 song song nhánh đọc `trips` lịch sử (`NFR-10`), đưa vào `AUTO_RESOLVE_RULES`; mở `HIGH` khi lô giao `PARTIAL`/`FAILED` (không mở khi `HANDED_OVER` chưa có kết quả hoặc giao `FULL`), giữ `OPEN` nếu còn hàng ngoài kho (`outside_warehouse_quantity > 0`, bảo vệ `AC-25.3`) hoặc đơn chưa giao đủ, và tự chuyển `RESOLVED` ngay khi đơn `CLOSED_SHORT` hoặc giao bù đủ `DELIVERED` với `outside_warehouse_quantity = 0`.
+    4. `TRANSPORT_DATA_MISSING` (`alerts.service.ts`): bỏ điều kiện báo động giả `unit_weight_kg_snapshot IS NULL` (khối lượng là trường tùy chọn ở Sprint 3, không gắn tải trọng đội xe), chỉ giữ kiểm tra phòng thủ `BTRIM(o.delivery_address) = ''` trên lô đang mở (thực tế DB đã khóa bằng CHECK `orders_delivery_address_trimmed_check`); mọi cảnh báo tồn dư cũ từ khối lượng tùy chọn tự đóng sang `RESOLVED`.
+  - *Bảng phân loại ranh giới nghiệp vụ cho cả 7 quy tắc trong `AlertRuleCode` (không xóa enum để giữ tương thích `NFR-10`):*
+
+| Quy tắc (`AlertRuleCode`) | Phân loại phạm vi Sprint 3 | Hành vi với trạng thái kết thúc & tự giải quyết |
+| :--- | :--- | :--- |
+| `TASK_BLOCKED` | **Nghiệp vụ Sprint 3 hiện hành** (`UC-18`, `UC-19`, `UC-21`) | Chỉ mở trên đơn `CONFIRMED` chưa đóng thiếu, lô chưa hủy; tự đóng khi `resume`/hủy/bàn giao (`ISSUED`). |
+| `TASK_OVERDUE` | **Nghiệp vụ Sprint 3 hiện hành** (`UC-18`, `UC-19`) | Quá 4 giờ từ `COALESCE(assigned_at, created_at)` trên đơn mở; tự đóng khi bàn giao (`ISSUED`) hoặc hủy (`CANCELLED`). |
+| `ORDER_DELIVERY_OVERDUE` | **Nghiệp vụ Sprint 3 hiện hành** (`UC-13`, `UC-22`, `UC-25`) | Mở `CRITICAL` khi quá `expected_delivery_at` và còn dòng thiếu; tự đóng khi `DELIVERED`, `CANCELLED` hoặc `CLOSED_SHORT`. |
+| `DELIVERY_FAILED_OR_PARTIAL` | **Nghiệp vụ Sprint 3 hiện hành** (`carrier_shipments` `UC-22..25`) + tương thích `trips` cũ | Mở `HIGH` khi lô có dòng giao thiếu/thất bại; tự đóng khi `CLOSED_SHORT` hoặc đơn `DELIVERED` và `outside_warehouse_quantity = 0`. |
+| `TRANSPORT_DATA_MISSING` | **Phòng thủ dữ liệu vận chuyển Sprint 3** (bỏ kiểm khối lượng tùy chọn của đội xe cũ) | Không cảnh báo khi `unit_weight_kg` trống; chỉ giữ phòng thủ trống `delivery_address` trên lô đang mở; tự đóng cảnh báo tồn dư cũ. |
+| `ORDER_ALLOCATION_SHORTAGE` | **Chỉ phục vụ dữ liệu lịch sử (`NFR-10`)** — đơn `CONFIRMED` trước Sprint 3 chưa phân bổ | Đơn mới Sprint 3 luôn giữ tồn nguyên tử khi xác nhận nên không phát sinh; tự đóng khi duyệt giữ hàng (`approve`), đủ tồn hoặc hủy đơn. |
+| `TRIP_DEPARTURE_OVERDUE` | **Chỉ phục vụ dữ liệu lịch sử (`NFR-10`)** — bảng `trips` đội xe nội bộ cũ | Bảng `trips` rỗng trên DB Sprint 3 mới; **không chuyển đổi cưỡng ép sang `carrier_shipments`** vì quá hạn bàn giao vận đơn đối tác đã có `handover_overdue`/`?overdue=true` tại `UC-20` và khác thực thể `TRIP`. |

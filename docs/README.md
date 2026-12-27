@@ -3,7 +3,7 @@
 | Cần tìm | Tài liệu |
 | --- | --- |
 | Ba sprint và công việc của từng thành viên | [Kế hoạch và phân công](phan-cong.md) |
-| Bộ đặc tả và hồ sơ nghiệm thu Sprint 3 | [Tài liệu Sprint 3](sprint-3/README.md) |
+| Bộ đặc tả và hồ sơ nghiệm thu Sprint 3 | [Tài liệu Sprint 3](sprint-3/README.md) · [Đặc tả thay đổi V2 · DOC-07](sprint-3/07-delta-spec-v2.md) |
 | Nội dung bàn giao tại mốc Sprint 2 | [Checklist đối chiếu](sprint-2.md) |
 | Mục tiêu nghiệp vụ (BO), bài toán (BP) và quy tắc (BR) | [Bối cảnh và BO](business/business-context.md), [BP](business/business-problems.md), [BR Sprint 1](business/business-rules.md), [BR phân bổ và vận hành kho](specs/SPEC-004-warehouse-fulfillment.md) |
 | User Story, Use Case, yêu cầu và hợp đồng API | [Mục lục đặc tả theo phạm vi](specs/README.md) |
@@ -20,4 +20,4 @@
 
 Các hồ sơ thử nghiệm về chuyến xe nội bộ và điều hành được dẫn trong [mục tài liệu tham chiếu](specs/README.md#tài-liệu-tham-chiếu). Khi đọc mã ID, dùng phiên bản tài liệu và commit ghi trong báo cáo.
 
-[Khởi chạy dự án](../README.md#khởi-chạy-trên-môi-trường-local-docker-compose) · [Luồng demo Sprint 3](../README.md#luồng-demo-sprint-3)
+[Khởi chạy dự án](../README.md#hướng-dẫn-chạy-dự-án-trên-máy-local-docker-compose) · [Luồng demo Sprint 3](../README.md#luồng-demo-sprint-3)

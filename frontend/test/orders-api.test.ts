@@ -89,7 +89,7 @@ test("catalog đơn hàng báo lỗi nếu một trang sau không tải được
   );
 });
 
-test("TC-037 API đơn hàng gửi batch, expected_version, lý do hủy và phân trang audit", async () => {
+test("Sprint 1 TC-037 API đơn hàng gửi batch, expected_version, lý do hủy và phân trang audit", async () => {
   const requests: Array<{ path: string; method: string; body?: string }> = [];
   globalThis.fetch = async (input, init) => {
     requests.push({
@@ -110,14 +110,28 @@ test("TC-037 API đơn hàng gửi batch, expected_version, lý do hủy và ph�
   };
 
   await ordersApi.listOrders({ page: 1, page_size: 20, import_batch_id: "11111111-1111-4111-8111-111111111111" });
-  await ordersApi.updateOrder("o1", { recipient_name: "Người nhận", expected_version: 7 });
+  await ordersApi.updateOrder("o1", {
+    recipient_name: "Người nhận",
+    expected_version: 7,
+    reason: "Sửa tên theo yêu cầu khách",
+  });
   await ordersApi.cancelOrder("o1");
   await ordersApi.cancelOrder("o1", "Khách yêu cầu");
   await ordersApi.getAudit("o1", 2);
 
   assert.ok(requests[0].path.includes("import_batch_id=11111111-1111-4111-8111-111111111111"));
-  assert.deepEqual(JSON.parse(requests[1].body!), { recipient_name: "Người nhận", expected_version: 7 });
+  assert.deepEqual(JSON.parse(requests[1].body!), {
+    recipient_name: "Người nhận",
+    expected_version: 7,
+    reason: "Sửa tên theo yêu cầu khách",
+  });
   assert.equal(requests[2].body, undefined);
   assert.deepEqual(JSON.parse(requests[3].body!), { reason: "Khách yêu cầu" });
   assert.equal(requests[4].path, "/api/orders/o1/audit?page=2&page_size=20");
+});
+
+test("B14 TC-028: hướng dẫn thử lại theo mã tra cứu, không phản chiếu lỗi lưu", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ message: "SQL secret" }),
+    { status: 500, headers: { "X-Request-Id": "test-b14" } });
+  await assert.rejects(ordersApi.importCsv(new File(["a"], "a.csv")), /thử lại.*test-b14/i);
 });

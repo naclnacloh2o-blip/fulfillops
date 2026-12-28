@@ -7,6 +7,7 @@ const {
 const { resolve } = require("node:path");
 const { Client } = require("pg");
 const { config } = require("dotenv");
+const { seedCarriers } = require("./seed-carriers.cjs");
 
 config({ path: resolve(__dirname, "../../.env"), quiet: true });
 
@@ -96,8 +97,10 @@ async function main() {
       }
     }
 
+    const insertedCarriers = await seedCarriers(client);
     await client.query("COMMIT");
     console.log(`Inserted ${insertedUsers.length} demo users.`);
+    console.log(`Inserted ${insertedCarriers} demo carriers; existing carriers kept unchanged.`);
     if (skippedUsers.length > 0) {
       console.warn(
         `Kept existing users unchanged: ${skippedUsers.join(", ")}. ` +

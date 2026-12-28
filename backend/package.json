@@ -9,6 +9,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:seed": "node prisma/seed.cjs",
+    "prisma:seed:carriers": "node prisma/seed-carriers.cjs",
     "prisma:seed:catalog": "tsx prisma/seed-catalog.ts",
     "admin:bootstrap": "node prisma/bootstrap-admin.cjs",
     "test:admin:integration": "node --test test/admin-users-http.cjs",

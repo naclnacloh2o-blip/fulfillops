@@ -4,6 +4,8 @@ import { hashPassword } from "../src/modules/auth/password";
 
 const { config } = require("dotenv");
 const { Client } = require("pg");
+const { seedCarriers } = require("./seed-carriers.cjs");
+const { seedHandedOverShipments } = require("./seed-carrier-shipments.cjs");
 
 config({ path: resolve(__dirname, "../../.env"), quiet: true });
 
@@ -391,8 +393,11 @@ async function main(): Promise<void> {
       `,
     );
 
+    await seedCarriers(client);
+    const handedOver = await seedHandedOverShipments(client);
     await client.query("COMMIT");
     console.log("New UC-16 drafts:", drafts.rowCount);
+    console.log("New handed-over demo carrier shipments:", handedOver);
     console.log("New UC-03/UC-18 shift staff:", shiftStaff.rowCount);
     console.log("New UC-03/UC-18 shift order:", shiftOrder.rowCount);
     console.log(

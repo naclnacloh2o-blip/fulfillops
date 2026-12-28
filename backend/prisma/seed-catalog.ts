@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
+import { hashPassword } from "../src/modules/auth/password";
 
 const { config } = require("dotenv");
 const { Client } = require("pg");
@@ -246,40 +247,38 @@ async function main(): Promise<void> {
         FROM new_orders o CROSS JOIN demo_product p
       `,
     );
-    // Dedicated shift-handover staff (kho-ca1 / kho-ca2) and one open IN_PROGRESS
-    // order (demo-ca-01) for UC-03 + UC-18 so locking kho-ca1 never affects other scenarios.
+    // Dedicated shift-handover staff (kho1 / kho2, password 12345 by default) and
+    // one open IN_PROGRESS order (dh-ca) for UC-03 + UC-18 so locking kho1 never
+    // affects warehouse01 or other scenarios.
+    const shiftDemoPassword =
+      process.env.FULFILLOPS_SHIFT_DEMO_PASSWORD ?? "12345";
+    const [kho1Hash, kho2Hash] = await Promise.all([
+      hashPassword(shiftDemoPassword),
+      hashPassword(shiftDemoPassword),
+    ]);
     const shiftStaff = await client.query(
       `
-        WITH template_staff AS (
-          SELECT password_hash FROM users
-          WHERE username IN ('warehouse01', 'coordinator01', 'kho1')
-          ORDER BY
-            (username = 'warehouse01' AND active) DESC,
-            (username = 'warehouse01') DESC,
-            (username = 'coordinator01' AND active) DESC,
-            (username = 'kho1' AND active) DESC
-          LIMIT 1
-        ), hn AS (
+        WITH hn AS (
           SELECT id FROM warehouses
           WHERE warehouse_code = 'kho-hn-01' AND active
           LIMIT 1
-        ), desired(username, full_name) AS (
+        ), desired(username, full_name, password_hash) AS (
           VALUES
-            ('kho-ca1', 'Trần Văn Hùng (Ca trước)'),
-            ('kho-ca2', 'Lê Thị Mai (Ca sau)')
+            ('kho1', 'Trần Văn Hùng (Ca trước)', $1::varchar),
+            ('kho2', 'Lê Thị Mai (Ca sau)', $2::varchar)
         )
         INSERT INTO users (
           id, username, full_name, password_hash, role, active,
           warehouse_id, created_at, updated_at
         )
-        SELECT gen_random_uuid(), d.username, d.full_name, t.password_hash,
+        SELECT gen_random_uuid(), d.username, d.full_name, d.password_hash,
                'WAREHOUSE_STAFF'::user_role, TRUE, hn.id, NOW(), NOW()
         FROM desired d
-        CROSS JOIN template_staff t
         CROSS JOIN hn
         ON CONFLICT (username) DO NOTHING
         RETURNING username
       `,
+      [kho1Hash, kho2Hash],
     );
 
     const shiftOrder = await client.query(
@@ -287,7 +286,7 @@ async function main(): Promise<void> {
         WITH guard AS (
           SELECT 1
           WHERE NOT EXISTS (
-            SELECT 1 FROM orders WHERE order_code = 'demo-ca-01'
+            SELECT 1 FROM orders WHERE order_code = 'dh-ca'
           )
         ), coordinator AS (
           SELECT id FROM users
@@ -296,7 +295,7 @@ async function main(): Promise<void> {
           LIMIT 1
         ), staff AS (
           SELECT id, warehouse_id FROM users
-          WHERE username = 'kho-ca1' AND role = 'WAREHOUSE_STAFF' AND active
+          WHERE username = 'kho1' AND role = 'WAREHOUSE_STAFF' AND active
           LIMIT 1
         ), demo_stock AS (
           SELECT p.id AS product_id, p.product_code, p.name, p.unit,
@@ -316,7 +315,7 @@ async function main(): Promise<void> {
             status, source, item_type_count, order_total_vnd, expected_delivery_at,
             created_by, updated_by, confirmed_by, confirmed_at, version, updated_at
           )
-          SELECT gen_random_uuid(), 'demo-ca-01', 'Trần Minh Quân', '0912345602',
+          SELECT gen_random_uuid(), 'dh-ca', 'Trần Minh Quân', '0912345602',
                  'Số 15 Tạ Quang Bửu, Hai Bà Trưng, Hà Nội', 'CONFIRMED', 'MANUAL',
                  1, d.current_unit_price_vnd * 10, NOW() + INTERVAL '7 days',
                  c.id, c.id, c.id, NOW(), 2, NOW()

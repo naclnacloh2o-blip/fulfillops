@@ -329,7 +329,11 @@ export class FulfillmentService {
         update = {
           ...(input.action === "assign" ? { status: "ASSIGNED" as const } : {}),
           assignee: { connect: { id: input.assignee_id! } },
-          assignedAt: now,
+          // assignedAt is the SLA origin used by TASK_OVERDUE. A transfer only
+          // changes responsibility, so resetting it would make an overdue task
+          // appear on time again. Legacy null values must remain null so the
+          // alert rule can continue to fall back to createdAt.
+          ...(isAssignment ? { assignedAt: now } : {}),
           version: { increment: 1 },
         };
       } else if (input.action === "start") {
@@ -373,7 +377,10 @@ export class FulfillmentService {
           task_id: task.id,
           task_status: beforeStatus,
           ...(input.action === "transfer"
-            ? { assignee_id: task.assigneeId }
+            ? {
+                assignee_id: task.assigneeId,
+                assigned_at: task.assignedAt?.toISOString() ?? null,
+              }
             : {}),
         },
         afterState: {
@@ -387,7 +394,11 @@ export class FulfillmentService {
             resume: "ASSIGNED",
           }[input.action],
           ...(input.action === "transfer"
-            ? { assignee_id: input.assignee_id }
+            ? {
+                assignee_id: input.assignee_id,
+                assigned_at: task.assignedAt?.toISOString() ?? null,
+                transferred_at: now.toISOString(),
+              }
             : {}),
         },
         reason: input.reason,

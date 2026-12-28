@@ -77,6 +77,11 @@ test("TC-042 transfers an open task with a reason without changing its reservati
     assignee_id: staff.id,
   });
   await patch(taskPath, staff, { action: "start" });
+  const originalAssignedAt = "2026-01-15T04:00:00.000Z";
+  await rows("UPDATE warehouse_tasks SET assigned_at=$2 WHERE id=$1", [
+    allocation.task.id,
+    originalAssignedAt,
+  ]);
 
   await rows("UPDATE users SET active=false WHERE id=$1", [staff.id]);
   const missingReason = await patch(
@@ -94,6 +99,14 @@ test("TC-042 transfers an open task with a reason without changing its reservati
   });
   assert.equal(transferred.task.status, "IN_PROGRESS");
   assert.equal(transferred.task.assignee_id, replacement.id);
+  assert.equal(
+    (
+      await rows("SELECT assigned_at FROM warehouse_tasks WHERE id=$1", [
+        allocation.task.id,
+      ])
+    )[0].assigned_at.toISOString(),
+    originalAssignedAt,
+  );
   assert.deepEqual(
     await stock(warehouse.data.id, product.data.id),
     {
@@ -110,9 +123,40 @@ test("TC-042 transfers an open task with a reason without changing its reservati
   assert.equal(event.before_state.task_id, allocation.task.id);
   assert.equal(event.before_state.task_status, "IN_PROGRESS");
   assert.equal(event.before_state.assignee_id, staff.id);
+  assert.equal(event.before_state.assigned_at, originalAssignedAt);
   assert.equal(event.after_state.task_status, "IN_PROGRESS");
   assert.equal(event.after_state.assignee_id, replacement.id);
+  assert.equal(event.after_state.assigned_at, originalAssignedAt);
+  assert.ok(Date.parse(event.after_state.transferred_at));
   assert.equal(event.reason, "Nhân viên hiện tại không thể tiếp tục");
+
+  await rows("UPDATE warehouse_tasks SET assigned_at=NULL WHERE id=$1", [
+    allocation.task.id,
+  ]);
+  await rows("UPDATE users SET active=true WHERE id=$1", [staff.id]);
+  await patch(taskPath, coordinator, {
+    action: "transfer",
+    assignee_id: staff.id,
+    reason: "Dữ liệu cũ chưa có mốc phân công",
+  });
+  assert.equal(
+    (
+      await rows("SELECT assigned_at FROM warehouse_tasks WHERE id=$1", [
+        allocation.task.id,
+      ])
+    )[0].assigned_at,
+    null,
+  );
+  const legacyEvent = (
+    await get(`/orders/${savedOrder.id}/audit`, coordinator)
+  ).items.find(
+    (item) =>
+      item.action === "WAREHOUSE_TASK_TRANSFERRED" &&
+      item.reason === "Dữ liệu cũ chưa có mốc phân công",
+  );
+  assert.equal(legacyEvent.before_state.assigned_at, null);
+  assert.equal(legacyEvent.after_state.assigned_at, null);
+  assert.ok(Date.parse(legacyEvent.after_state.transferred_at));
 
   const cancelled = await send(`/orders/${savedOrder.id}/cancel`, {
     method: "POST",

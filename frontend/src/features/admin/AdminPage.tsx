@@ -1,4 +1,4 @@
-import React, { useEffect, useState, type FormEvent } from "react";
+import React, { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../../shared/api/client";
 import { EmptyState, StatusBadge } from "../../shared/ui/ops-ui";
 import type { Role } from "../auth/auth-api";
@@ -54,8 +54,28 @@ export function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [editFeedback, setEditFeedback] = useState<{
+    kind: "alert" | "status";
+    code?: string;
+    message: string;
+  } | null>(null);
+
+  const detailRef = useRef<HTMLElement>(null);
+  const selectedId = selected?.id;
+  useEffect(() => {
+    if (selectedId) detailRef.current?.scrollIntoView?.({ block: "start" });
+  }, [selectedId]);
+
+  useEffect(() => {
+    function refresh() {
+      if (!busy) setListRevision((value) => value + 1);
+    }
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [busy]);
 
   function chooseUser(user: AdminUser) {
+    setEditFeedback(null);
     setSelected(user);
     if (user.role !== "DRIVER") {
       setEditForm({
@@ -85,6 +105,33 @@ export function AdminPage() {
       });
     return () => controller.abort();
   }, [filters, listRevision]);
+
+  useEffect(() => {
+    if (!selectedId || loading || busy) return;
+    const controller = new AbortController();
+    const syncCount = (fresh: AdminUser) => {
+      if (controller.signal.aborted) return;
+      // Keep unsaved edits and the original version for optimistic locking.
+      setSelected((current) =>
+        current?.id === fresh.id && current.version === fresh.version ? fresh : current,
+      );
+    };
+    const row = users.find((user) => user.id === selectedId);
+    if (row) syncCount(row);
+    else {
+      // Locking an account may remove it from the active-only list.
+      void adminApi.getUser(selectedId, controller.signal).then(syncCount).catch((err) => {
+        if (!controller.signal.aborted) setError(errorMessage(err));
+      });
+    }
+    return () => controller.abort();
+  }, [users, selectedId, loading, busy]);
+
+  useEffect(() => {
+    if (selected?.active_nonterminal_task_count === 0) {
+      setEditFeedback((feedback) => feedback?.code === "ACTIVE_TASK_HANDOFF_REQUIRED" ? null : feedback);
+    }
+  }, [selected?.active_nonterminal_task_count]);
 
   async function createUser(event: FormEvent) {
     event.preventDefault();
@@ -127,10 +174,11 @@ export function AdminPage() {
       ...(editForm.new_password ? { new_password: editForm.new_password } : {}),
     };
     if (Object.keys(changes).length === 0) {
-      setNotice("Chưa có thay đổi cần lưu.");
+      setEditFeedback({ kind: "status", message: "Chưa có thay đổi cần lưu." });
       return;
     }
     setBusy(true);
+    setEditFeedback(null);
     setError("");
     setNotice("");
     try {
@@ -139,12 +187,23 @@ export function AdminPage() {
         ...changes,
       });
       chooseUser(updated);
-      setNotice(
-        "Đã cập nhật tài khoản. Các phiên liên quan sẽ được thu hồi khi đổi vai trò, trạng thái hoặc mật khẩu.",
-      );
+      let message = `Đã cập nhật tài khoản ${updated.username}.`;
+      if (updated.active !== selected.active) {
+        message = updated.active
+          ? `Đã mở khóa tài khoản ${updated.username}. Người dùng cần đăng nhập lại.`
+          : `Đã khóa tài khoản ${updated.username}. Các phiên đăng nhập cũ đã bị thu hồi.`;
+      }
+      if (updated.role !== selected.role) {
+        message += ` Vai trò mới của ${updated.username} là ${roleLabels[updated.role]}.`;
+      }
+      setEditFeedback({ kind: "status", message });
       setListRevision((value) => value + 1);
     } catch (err) {
-      setError(errorMessage(err));
+      setEditFeedback({
+        kind: "alert",
+        code: err instanceof ApiError ? err.code : undefined,
+        message: errorMessage(err),
+      });
     } finally {
       setBusy(false);
     }
@@ -315,7 +374,7 @@ export function AdminPage() {
           </label>
         </div>
 
-        {loading ? (
+        {loading && users.length === 0 ? (
           <p role="status">Đang tải tài khoản…</p>
         ) : users.length === 0 ? (
           <EmptyState
@@ -333,7 +392,6 @@ export function AdminPage() {
                   <th>Nhiệm vụ mở</th>
                   <th>Trạng thái</th>
                   <th>Đăng nhập gần nhất</th>
-                  <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -344,6 +402,14 @@ export function AdminPage() {
                       <small className="transport-secondary">
                         {user.full_name ?? "Chưa đặt họ tên"}
                       </small>
+                      <button
+                        type="button"
+                        className="text-button"
+                        disabled={busy || loading}
+                        onClick={() => chooseUser(user)}
+                      >
+                        Xem / sửa
+                      </button>
                     </td>
                     <td>{roleLabels[user.role]}</td>
                     <td>{user.active_nonterminal_task_count}</td>
@@ -354,15 +420,6 @@ export function AdminPage() {
                       />
                     </td>
                     <td>{formatTime(user.last_login_at)}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => chooseUser(user)}
-                      >
-                        Xem / sửa
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -394,7 +451,7 @@ export function AdminPage() {
       </section>
 
       {selected && (
-        <section className="ops-card" aria-labelledby="user-detail-title">
+        <section ref={detailRef} className="ops-card" aria-labelledby="user-detail-title">
           <div className="ops-card__header">
             <div>
               <h2 id="user-detail-title">Chi tiết: {selected.username}</h2>
@@ -412,6 +469,9 @@ export function AdminPage() {
             </button>
           </div>
 
+          {selected.role === "WAREHOUSE_STAFF" && selected.active_nonterminal_task_count === 0 && (
+            <p className="field-hint">Không còn nhiệm vụ mở. Có thể đổi vai trò.</p>
+          )}
           {selected.active_nonterminal_task_count > 0 && (
             <div
               className="exception-panel exception-panel--warning"
@@ -424,8 +484,11 @@ export function AdminPage() {
                 </strong>
               </div>
               <p>
-                Có thể khóa tài khoản. Cần bàn giao hết nhiệm vụ trước khi đổi
-                khỏi vai trò nhân viên kho.
+                {selected.active
+                  ? "Có thể khóa tài khoản ngay."
+                  : "Tài khoản đã khóa. Các nhiệm vụ vẫn thuộc nhân viên này."}{" "}
+                Điều phối viên cần chuyển giao từng nhiệm vụ còn mở trước khi
+                đổi vai trò.
               </p>
             </div>
           )}
@@ -436,7 +499,10 @@ export function AdminPage() {
               nhật tại đây.
             </div>
           ) : (
-            <form onSubmit={(event) => void updateUser(event)}>
+            <form
+              onSubmit={(event) => void updateUser(event)}
+              onChange={() => setEditFeedback(null)}
+            >
               <div className="ops-grid ops-grid--2">
                 <label>
                   Họ tên
@@ -502,6 +568,14 @@ export function AdminPage() {
                   />
                 </label>
               </div>
+              {editFeedback && (
+                <div
+                  className={editFeedback.kind === "alert" ? "form-error" : "notice"}
+                  role={editFeedback.kind}
+                >
+                  {editFeedback.message}
+                </div>
+              )}
               <div className="ops-card__footer">
                 <span className="ops-card__desc">
                   Đổi vai trò, trạng thái hoặc mật khẩu sẽ thu hồi các phiên

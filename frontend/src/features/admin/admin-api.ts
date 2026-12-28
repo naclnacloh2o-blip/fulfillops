@@ -61,6 +61,8 @@ export const adminApi = {
       `/api/admin/users${query({ page: 1, page_size: 20, sort: "username_asc", ...filters })}`,
       { signal },
     ),
+  getUser: (id: string, signal: AbortSignal) =>
+    request<AdminUser>(`/api/admin/users/${encodeURIComponent(id)}`, { signal }),
   createUser: (payload: {
     username: string;
     full_name?: string;

@@ -738,15 +738,55 @@ export function App() {
     void restore();
   }, [restore]);
 
+  const expireSession = useCallback(() => {
+    setSession(null);
+    setNotice("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+  }, []);
+
   useEffect(() => {
-    const onExpired = () => {
-      setSession(null);
-      setNotice("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+    if (!session) return;
+    const controller = new AbortController();
+    let checking = false;
+    const verifyCurrentSession = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        const restored = await authApi.me(controller.signal);
+        if (controller.signal.aborted) return;
+        if (
+          session.user.id !== restored.user.id ||
+          session.user.username !== restored.user.username ||
+          session.user.role !== restored.user.role ||
+          session.session_expires_at !== restored.session_expires_at
+        ) setSession(restored);
+      } catch (err) {
+        // Network failures do not prove the session has been revoked.
+        if (!controller.signal.aborted && err instanceof ApiError && err.status === 401)
+          expireSession();
+      } finally {
+        checking = false;
+      }
     };
+    const verifyWhenVisible = () => {
+      if (document.visibilityState === "visible") verifyCurrentSession();
+    };
+    window.addEventListener("focus", verifyCurrentSession);
+    document.addEventListener("visibilitychange", verifyWhenVisible);
+    const interval = window.setInterval(verifyWhenVisible, 15_000);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", verifyCurrentSession);
+      document.removeEventListener("visibilitychange", verifyWhenVisible);
+      window.clearInterval(interval);
+    };
+  }, [session, expireSession]);
+
+  useEffect(() => {
+    const onExpired = () => expireSession();
     window.addEventListener("fulfillops:session-expired", onExpired);
     return () =>
       window.removeEventListener("fulfillops:session-expired", onExpired);
-  }, []);
+  }, [expireSession]);
 
   useEffect(() => {
     if (loading) return;
@@ -766,13 +806,12 @@ export function App() {
     const remaining = Date.parse(session.session_expires_at) - Date.now();
     const timeout = window.setTimeout(
       () => {
-        setSession(null);
-        setNotice("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        expireSession();
       },
       Math.max(0, Math.min(remaining, 2147483647)),
     );
     return () => window.clearTimeout(timeout);
-  }, [session]);
+  }, [session, expireSession]);
 
   async function logout() {
     setLogoutBusy(true);
@@ -815,6 +854,7 @@ export function App() {
 
   return session ? (
     <Workspace
+      key={`${session.user.id}:${session.user.role}`}
       session={session}
       onLogout={() => void logout()}
       busy={logoutBusy}

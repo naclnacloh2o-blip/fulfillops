@@ -21,7 +21,7 @@ Object.defineProperty(globalThis, "navigator", {
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
-const { render, screen, fireEvent, cleanup, waitFor } =
+const { render, screen, fireEvent, cleanup, waitFor, within } =
   await import("@testing-library/react");
 const { App } = await import("../src/app/App");
 const { saveThemePreference } = await import("../src/shared/ui/theme");
@@ -320,6 +320,63 @@ test("Admin xem cảnh báo nhiệm vụ và cập nhật tài khoản theo vers
   assert.ok(await screen.findByText(/Đã cập nhật tài khoản/));
 });
 
+test("khóa và mở khóa báo tại khung chi tiết, tải lại cập nhật số nhiệm vụ còn mở", async () => {
+  const { AdminPage } = await import("../src/features/admin/AdminPage");
+  let filteredOut = false;
+  let user = {
+    id: "staff-1", username: "kho1", full_name: null, role: "WAREHOUSE_STAFF",
+    active: true, version: 1, active_nonterminal_task_count: 2,
+    warehouse_code: "kho-a", last_login_at: null,
+  };
+  globalThis.fetch = async (input, init) => {
+    if (String(input).startsWith("/api/admin/users?")) {
+      return json({ items: filteredOut ? [] : [user], pagination: { total_pages: 1 } });
+    }
+    assert.equal(String(input), "/api/admin/users/staff-1");
+    if (!init?.method) return json(user);
+    assert.equal(init?.method, "PATCH");
+    const changes = JSON.parse(String(init.body));
+    if (changes.role) {
+      return json({ code: "ACTIVE_TASK_HANDOFF_REQUIRED", message: "Cần bàn giao trước." }, 409);
+    }
+    user = { ...user, active: changes.active, version: user.version + 1 };
+    return json(user);
+  };
+  render(<AdminPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Xem / sửa" }));
+  const detail = within(screen.getByRole("region", { name: "Chi tiết: kho1" }));
+  const save = detail.getByRole("button", { name: "Lưu thay đổi" });
+  const role = detail.getByLabelText("Vai trò");
+  const active = detail.getByLabelText("Trạng thái");
+  fireEvent.change(role, { target: { value: "COORDINATOR" } });
+  fireEvent.click(save);
+  assert.equal((await detail.findByRole("alert")).textContent, "Cần bàn giao trước.");
+  fireEvent.change(role, { target: { value: "WAREHOUSE_STAFF" } });
+  fireEvent.change(active, { target: { value: "false" } });
+  assert.equal(detail.queryByText(/Đã khóa tài khoản/), null);
+  fireEvent.click(save);
+  assert.ok(await detail.findByText(/Đã khóa tài khoản kho1/));
+  assert.equal(detail.queryByRole("alert"), null);
+  assert.equal(detail.queryByText(/Có thể khóa tài khoản/), null);
+  assert.ok(detail.getByText(/Còn 2 nhiệm vụ kho đang mở/));
+  const reload = screen.getByRole("button", { name: "Tải lại" }) as HTMLButtonElement;
+  await waitFor(() => assert.equal(reload.disabled, false));
+  for (const count of [1, 0]) {
+    filteredOut = count === 0;
+    user = { ...user, active_nonterminal_task_count: count };
+    if (count) fireEvent.click(reload);
+    else fireEvent(window, new Event("focus"));
+    if (count) assert.ok(await detail.findByText(/Còn 1 nhiệm vụ kho đang mở/));
+    else await waitFor(() => assert.ok(!detail.queryByText(/nhiệm vụ kho đang mở/)));
+  }
+  assert.ok(detail.getByText(/Không còn nhiệm vụ mở/));
+  assert.ok(screen.getByText("Không tìm thấy tài khoản"));
+  fireEvent.change(active, { target: { value: "true" } });
+  fireEvent.click(save);
+  assert.ok(await detail.findByText(/Đã mở khóa tài khoản kho1/));
+  assert.equal(detail.queryByText(/Đã khóa tài khoản/), null);
+});
+
 test("trang chủ điều phối mô tả hộp thông báo đúng nghiệp vụ chỉ đọc", async () => {
   globalThis.fetch = async (input) => {
     const path = String(input);
@@ -402,3 +459,63 @@ test(
     globalThis.fetch = nativeFetch;
   },
 );
+
+test("phiên được kiểm tra lại khi quay lại tab, chống gọi trùng và chỉ thoát khi 401", async () => {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    value: "visible",
+  });
+  let mode: "current" | "changed" | "pending" | "offline" | "revoked" =
+    "current";
+  let meCalls = 0;
+  let resolvePending: ((response: Response) => void) | null = null;
+  const changedSession = {
+    ...session,
+    user: { id: "demo", username: "warehouse01", role: "COORDINATOR" as const },
+  };
+  globalThis.fetch = async (input) => {
+    const path = String(input);
+    if (path === "/api/auth/me") {
+      meCalls += 1;
+      if (mode === "pending")
+        return new Promise<Response>((resolve) => {
+          resolvePending = resolve;
+        });
+      if (mode === "offline") throw new Error("offline");
+      if (mode === "revoked")
+        return json({ code: "AUTHENTICATION_REQUIRED" }, 401);
+      return json(mode === "changed" ? changedSession : session);
+    }
+    if (path === "/api/health" || path === "/api/health/database")
+      return json({ status: "ok" });
+    throw new Error(`unexpected request ${path}`);
+  };
+
+  render(<App />);
+  assert.ok(await screen.findByText(/Xin chào, warehouse01/));
+  assert.equal(meCalls, 1);
+
+  mode = "pending";
+  window.dispatchEvent(new Event("focus"));
+  window.dispatchEvent(new Event("focus"));
+  await waitFor(() => assert.ok(resolvePending));
+  assert.equal(meCalls, 2);
+  resolvePending!(json(session));
+  await waitFor(() => assert.equal(screen.getAllByText("Nhân viên kho").length > 0, true));
+
+  mode = "changed";
+  window.dispatchEvent(new Event("focus"));
+  await waitFor(() => assert.ok(screen.getAllByText("Điều phối viên").length > 0));
+
+  const callsBeforeOffline = meCalls;
+  mode = "offline";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await waitFor(() => assert.equal(meCalls, callsBeforeOffline + 1));
+  assert.ok(screen.getByText(/Xin chào, warehouse01/));
+  assert.ok(screen.getAllByText("Điều phối viên").length > 0);
+
+  mode = "revoked";
+  window.dispatchEvent(new Event("focus"));
+  assert.ok(await screen.findByLabelText("Tên đăng nhập"));
+  assert.ok(screen.getByText(/Phiên đăng nhập đã hết hạn/));
+});

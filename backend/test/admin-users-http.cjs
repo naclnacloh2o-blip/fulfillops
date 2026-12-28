@@ -122,25 +122,39 @@ test("TC-011: staff with open work can be disabled and must hand off before chan
   for (const user of [staff, replacement]) {
     await patch(`/fulfillment/staff/${user.id}`, co, { warehouse_id: warehouse.id });
   }
-  const saved = await post("/orders", co, {
-    order_code: code, recipient_name: "Người nhận thử", recipient_phone: "0900000104",
-    delivery_address: "Địa chỉ thử", items: [{ product_id: product.id, quantity: 4 }],
-  });
-  await post(`/orders/${saved.id}/confirm`, co, { warehouse_id: warehouse.id }, 200);
-  const { items: [allocation] } = await get(`/fulfillment?order_id=${saved.id}`, co);
-  const path = `/fulfillment/tasks/${allocation.task.id}`;
-  await patch(path, co, { action: "assign", assignee_id: staff.id });
+  async function assignOrder(orderCode) {
+    const saved = await post("/orders", co, {
+      order_code: orderCode, recipient_name: "Người nhận thử", recipient_phone: "0900000104",
+      delivery_address: "Địa chỉ thử", items: [{ product_id: product.id, quantity: 4 }],
+    });
+    await post(`/orders/${saved.id}/confirm`, co, { warehouse_id: warehouse.id }, 200);
+    const { items: [allocation] } = await get(`/fulfillment?order_id=${saved.id}`, co);
+    await patch(`/fulfillment/tasks/${allocation.task.id}`, co, { action: "assign", assignee_id: staff.id });
+    return allocation.task.id;
+  }
+  const first = await assignOrder(code);
+  const second = await assignOrder(`${code}-2`);
   const existing = await get(account(staff.id), admin);
-  assert.equal(existing.active_nonterminal_task_count, 1);
+  assert.equal(existing.active_nonterminal_task_count, 2);
   assert.equal((await patch(account(staff.id), admin, {
     expected_version: existing.version, role: "COORDINATOR",
   }, 409)).code, "ACTIVE_TASK_HANDOFF_REQUIRED");
   const staffSession = await login(staff.username, pass);
   const disabled = await patch(account(staff.id), admin, { expected_version: existing.version, active: false });
   await get("/auth/me", staffSession, 401);
-  assert.deepEqual(await rows("SELECT assignee_id, status FROM warehouse_tasks WHERE id = $1", [allocation.task.id]),
+  const handoff = { action: "transfer", assignee_id: replacement.id, reason: "Người phụ trách đã bị khóa tài khoản" };
+  assert.equal(disabled.active_nonterminal_task_count, 2);
+  await patch(`/fulfillment/tasks/${second}`, co, handoff);
+  assert.equal((await get(account(staff.id), admin)).active_nonterminal_task_count, 1);
+  assert.equal((await get(account(replacement.id), admin)).active_nonterminal_task_count, 1);
+  assert.deepEqual(await rows("SELECT assignee_id, status FROM warehouse_tasks WHERE id = $1", [first]),
     [{ assignee_id: staff.id, status: "ASSIGNED" }]);
-  await patch(path, co, { action: "transfer", assignee_id: replacement.id, reason: "Người phụ trách đã bị khóa tài khoản" });
+  assert.equal((await patch(account(staff.id), admin, {
+    expected_version: disabled.version, role: "COORDINATOR",
+  }, 409)).code, "ACTIVE_TASK_HANDOFF_REQUIRED");
+  await patch(`/fulfillment/tasks/${first}`, co, handoff);
+  assert.equal((await get(account(staff.id), admin)).active_nonterminal_task_count, 0);
+  assert.equal((await get(account(replacement.id), admin)).active_nonterminal_task_count, 2);
   const changed = await patch(account(staff.id), admin, { expected_version: disabled.version, role: "COORDINATOR" });
   assert.equal(changed.role, "COORDINATOR");
   assert.equal(changed.warehouse_id, null);

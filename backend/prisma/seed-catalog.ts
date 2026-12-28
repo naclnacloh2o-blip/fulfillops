@@ -29,6 +29,14 @@ const warehouses = [
 
 const products = [
   {
+    code: "sp-uc16",
+    name: "Áo demo UC-16",
+    unit: "cai",
+    price: "125000",
+    weight: "0.500",
+    active: true,
+  },
+  {
     code: "sp-keyboard-k2",
     name: "Bàn phím cơ Keychron K2",
     unit: "cai",
@@ -148,6 +156,7 @@ async function main(): Promise<void> {
     );
 
     const inventories = [
+      ["kho-hn-01", "sp-uc16", 100],
       ["kho-hn-01", "sp-keyboard-k2", 50],
       ["kho-hn-01", "sp-mouse-mx3", 20],
       ["kho-hn-01", "sp-monitor-24", 10],
@@ -156,7 +165,9 @@ async function main(): Promise<void> {
     ] as const;
 
     for (const [warehouseCode, productCode, quantity] of inventories) {
-      if (!insertedWarehouses.has(warehouseCode) || !insertedProducts.has(productCode)) continue;
+      // A new UC-16 product also needs stock on databases seeded before this demo.
+      if (!insertedProducts.has(productCode)) continue;
+      if (productCode !== "sp-uc16" && !insertedWarehouses.has(warehouseCode)) continue;
       const warehouseId = warehouseIds.get(warehouseCode);
       const productId = productIds.get(productCode);
       if (!warehouseId || !productId) {
@@ -183,7 +194,45 @@ async function main(): Promise<void> {
       );
     }
 
+    // Only add missing drafts. Never reopen a confirmed order or reset its stock.
+    const drafts = await client.query(
+      `
+        WITH coordinator AS (
+          SELECT id FROM users
+          WHERE role = 'COORDINATOR' AND active AND username IN ('dieuphoi', 'coordinator01')
+          ORDER BY username = 'dieuphoi' DESC
+          LIMIT 1
+        ), demo_product AS (
+          SELECT p.* FROM products p
+          JOIN inventories i ON i.product_id = p.id
+          JOIN warehouses w ON w.id = i.warehouse_id
+          WHERE p.product_code = 'sp-uc16' AND p.active
+            AND w.warehouse_code = 'kho-hn-01' AND w.active
+            AND i.quantity - i.reserved_quantity >= 10
+        ), new_orders AS (
+          INSERT INTO orders (
+            id, order_code, recipient_name, recipient_phone, delivery_address,
+            status, source, item_type_count, order_total_vnd, created_by, updated_by, updated_at
+          )
+          SELECT gen_random_uuid(), 'demo-uc16-0' || n, 'Khách UC-16 ' || n,
+                 '0900000001', 'Đại học Bách khoa Hà Nội', 'DRAFT', 'MANUAL',
+                 1, p.current_unit_price_vnd * 10, c.id, c.id, NOW()
+          FROM generate_series(1, 3) AS n
+          CROSS JOIN coordinator c CROSS JOIN demo_product p
+          ON CONFLICT (order_code) DO NOTHING
+          RETURNING id
+        )
+        INSERT INTO order_items (
+          id, order_id, product_id, quantity, product_code_snapshot,
+          product_name_snapshot, unit_snapshot, unit_price_vnd_snapshot, unit_weight_kg_snapshot
+        )
+        SELECT gen_random_uuid(), o.id, p.id, 10, p.product_code,
+               p.name, p.unit, p.current_unit_price_vnd, p.unit_weight_kg
+        FROM new_orders o CROSS JOIN demo_product p
+      `,
+    );
     await client.query("COMMIT");
+    console.log("New UC-16 drafts:", drafts.rowCount);
     console.log(
       "Catalog demo seed completed without replacing existing catalog or inventory data.",
     );

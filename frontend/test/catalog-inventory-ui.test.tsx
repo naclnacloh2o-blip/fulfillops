@@ -348,7 +348,10 @@ test("TC-024 inventory: lọc lịch sử theo loại và ngày, giữ bộ lọ
     target: { value: "2026-03-02" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Lọc lịch sử" }));
-  assert.ok(await screen.findByText("Ngày bắt đầu không được sau ngày kết thúc."));
+  assert.equal(
+    (await screen.findByRole("alert")).textContent?.trim(),
+    "Ngày bắt đầu không được sau ngày kết thúc.",
+  );
   assert.equal(movementPaths.length, 1);
 
   fireEvent.change(screen.getByLabelText("Từ ngày"), {

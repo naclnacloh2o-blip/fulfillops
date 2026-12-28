@@ -1143,6 +1143,8 @@ export function CatalogInventoryPage({
                     />
                   </label>
                 </div>
+                {error && <div className="form-error">{error}</div>}
+                {notice && <div className="notice">{notice}</div>}
                 <div className="ops-card__footer">
                   <span className="ops-card__desc">
                     Hệ thống tự động kiểm tra phiên bản dữ liệu để tránh ghi đè

@@ -101,6 +101,12 @@ Mỗi lần tập tiếp theo dùng một đơn khác. Chạy lại seed chỉ t
 giữ nguyên đơn đã xác nhận và số dư hiện tại. Nếu đã có database từ bản trước,
 chạy lại bước 2 sau khi cập nhật mã nguồn để nạp dữ liệu mới.
 
+**Demo bàn giao Carrier.** Cùng bước `prisma:seed:catalog` tạo hai đơn
+`demo-carrier-001` (GHN) và `demo-carrier-002` (GHTK), có vận đơn đã bàn giao
+và chưa ghi nhận kết quả giao. Seed trừ tồn theo số lượng bàn giao và ghi sổ kho.
+Chạy lại giữ nguyên đơn đã có. Nếu thiếu tài khoản demo đang hoạt động, đối tác
+hoặc tồn khả dụng tại `kho-hn-01`, seed bỏ qua đơn tương ứng và in cảnh báo.
+
 **Demo UC-03 & UC-18 (Khóa nhân viên giữa ca & chuyển giao nhiệm vụ).** `prisma:seed:catalog` tạo thêm hai tài khoản kho tách biệt tại `kho-hn-01` với mật khẩu mặc định `12345` (có thể ghi đè qua `FULFILLOPS_SHIFT_DEMO_PASSWORD`): `kho1` (*Trần Văn Hùng (Ca trước)*) và `kho2` (*Lê Thị Mai (Ca sau)*), kèm sản phẩm `sp-ca` (tồn đầu màn **`100 / 10 / 90`**) và đơn `dh-ca` (`CONFIRMED`, `10` món, nhiệm vụ `IN_PROGRESS` đang do `kho1` phụ trách). Khóa và đổi vai trò `kho1` không ảnh hưởng tới `warehouse01` hay các kịch bản khác; chạy lại seed giữ nguyên dữ liệu đã thao tác.
 
 3. Khởi tạo tài khoản Quản trị viên (`ADMIN`) đầu tiên (đặt trước `ADMIN_BOOTSTRAP_USERNAME` và `ADMIN_BOOTSTRAP_PASSWORD` có độ dài **12–128 ký tự** trong biến môi trường shell):

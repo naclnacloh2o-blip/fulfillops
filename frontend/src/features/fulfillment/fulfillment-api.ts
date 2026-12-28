@@ -29,6 +29,7 @@ export interface FulfillmentItem {
 export interface FulfillmentTask {
   id: string;
   status: TaskStatus;
+  version: number;
   assignee_id: string | null;
   assignee_name: string | null;
   reason: string | null;
@@ -51,6 +52,13 @@ export interface FulfillmentStaff {
   full_name: string;
   email: string;
   warehouse_id: string | null;
+}
+
+export function staffLabel(person: FulfillmentStaff) {
+  // The existing staff API returns the login name in the email field.
+  return person.email && person.email !== person.full_name
+    ? `${person.full_name} (${person.email})`
+    : person.full_name;
 }
 
 export interface AllocationPlanLine {

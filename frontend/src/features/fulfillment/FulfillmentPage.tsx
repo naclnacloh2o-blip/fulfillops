@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { TaskTransfer } from "./TaskTransfer";
 import type { Role } from "../auth/auth-api";
 import { catalogApi, type Warehouse } from "../catalog/catalog-api";
 import {
@@ -10,6 +11,7 @@ import {
 import { ApiError } from "../../shared/api/client";
 import {
   fulfillmentApi,
+  staffLabel,
   type FulfillmentAllocation,
   type FulfillmentStaff,
   type TaskAction,
@@ -32,8 +34,10 @@ function errorText(error: unknown, fallback: string) {
 
 function AllocationSummary({
   allocation,
+  assignee,
 }: {
   allocation: FulfillmentAllocation;
+  assignee?: FulfillmentStaff;
 }) {
   return (
     <article className="fulfillment-allocation">
@@ -42,7 +46,7 @@ function AllocationSummary({
           <strong>
             {allocation.warehouse_code} · {allocation.warehouse_name}
           </strong>
-          <small>{allocation.order_code}</small>
+          <small>Đơn {allocation.order_code}</small>
         </div>
         <span className="role-pill">
           {taskLabels[allocation.task.status] ?? allocation.task.status}
@@ -59,7 +63,7 @@ function AllocationSummary({
         ))}
       </ul>
       <p className="field-hint">
-        Người phụ trách: {allocation.task.assignee_name ?? "Chưa phân công"}
+        Người phụ trách: {assignee ? staffLabel(assignee) : allocation.task.assignee_name ?? "Chưa phân công"}
         {allocation.task.reason ? ` · Ghi chú: ${allocation.task.reason}` : ""}
       </p>
     </article>
@@ -75,7 +79,14 @@ export function FulfillmentPage({
 }) {
   const coordinator = role === "COORDINATOR";
   const [orders, setOrders] = useState<OrderListItem[]>([]);
-  const [orderSearch, setOrderSearch] = useState("");
+  // Bind a selection to this history entry, including searches beyond page one.
+  const [initial] = useState(() => {
+    const saved = window.history.state?.fulfillment;
+    return coordinator && saved?.userId === userId ? saved as { orderId: string; query: string } : null;
+  });
+  const [orderSearch, setOrderSearch] = useState(initial?.query ?? "");
+  const [query, setQuery] = useState(initial?.query ?? "");
+  const [transferred, setTransferred] = useState<{ taskId: string; version: number; message: string } | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState("");
   const [order, setOrder] = useState<CoordinatorOrderDetail | null>(null);
   const [availability, setAvailability] = useState<OrderAvailability | null>(
@@ -90,12 +101,32 @@ export function FulfillmentPage({
     {},
   );
   const [taskAssignee, setTaskAssignee] = useState<Record<string, string>>({});
-  const [transferReason, setTransferReason] = useState<Record<string, string>>({});
   const [taskReason, setTaskReason] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  function selectOrder(orderId: string, appliedQuery = query) {
+    setQuery(appliedQuery);
+    if (!orderId) {
+      setOrder(null);
+      setAvailability(null);
+      setAllocations([]);
+      setLoading(false);
+    }
+    setSelectedOrderId(orderId);
+    setTransferred(null);
+    setNotice("");
+  }
+
+  useEffect(() => {
+    if (!coordinator || loading) return;
+    window.history.replaceState({
+      ...window.history.state,
+      fulfillment: { userId, orderId: selectedOrderId, query },
+    }, "");
+  }, [coordinator, loading, userId, selectedOrderId, query]);
 
   const loadAllocations = useCallback(async (orderId?: string) => {
     const response = await fulfillmentApi.list(orderId);
@@ -113,6 +144,7 @@ export function FulfillmentPage({
             page: 1,
             page_size: 100,
             status: "CONFIRMED",
+            q: initial?.query,
           }),
           catalogApi.listWarehouses({ page: 1, page_size: 100 }),
           fulfillmentApi.listStaff(),
@@ -121,17 +153,12 @@ export function FulfillmentPage({
           setOrders(orderResponse.items);
           setWarehouses(warehouseResponse.items.filter((item) => item.active));
           setStaff(staffResponse.items);
-          setStaffWarehouse(
-            Object.fromEntries(
-              staffResponse.items.map((item) => [
-                item.id,
-                item.warehouse_id ?? "",
-              ]),
-            ),
-          );
-          setSelectedOrderId(
-            (value) => value || orderResponse.items[0]?.id || "",
-          );
+          if (initial && !orderResponse.items.some((item) => item.id === initial.orderId)) {
+            if (initial.orderId) setNotice("Đơn đã chọn không còn trong danh sách. Vui lòng chọn lại đơn.");
+            setSelectedOrderId("");
+          } else {
+            setSelectedOrderId(initial?.orderId ?? orderResponse.items[0]?.id ?? "");
+          }
         })
       : loadAllocations();
     void task
@@ -144,10 +171,11 @@ export function FulfillmentPage({
     return () => {
       current = false;
     };
-  }, [coordinator, loadAllocations]);
+  }, [coordinator, initial, loadAllocations]);
 
   useEffect(() => {
-    if (!coordinator || !selectedOrderId) return;
+    if (!coordinator) return;
+    if (!selectedOrderId) return;
     let current = true;
     setLoading(true);
     setError("");
@@ -170,7 +198,6 @@ export function FulfillmentPage({
         setAvailability(availabilityResponse);
         setAllocations(allocationResponse.items);
         setTaskAssignee({});
-
       })
       .catch(
         (err: unknown) =>
@@ -182,6 +209,34 @@ export function FulfillmentPage({
       current = false;
     };
   }, [coordinator, selectedOrderId]);
+
+  useEffect(() => {
+    if (loading || busy) return;
+    let current = true;
+    let refreshing = false;
+    async function refresh() {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const [tasks, people] = await Promise.all([
+          coordinator && !selectedOrderId ? null : fulfillmentApi.list(selectedOrderId || undefined),
+          coordinator ? fulfillmentApi.listStaff() : null,
+        ]);
+        if (!current) return;
+        if (tasks) setAllocations(tasks.items);
+        if (people) setStaff(people.items);
+      } catch (err) {
+        if (current) setError(errorText(err, "Không thể cập nhật nhiệm vụ kho."));
+      } finally {
+        refreshing = false;
+      }
+    }
+    window.addEventListener("focus", refresh);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [coordinator, selectedOrderId, busy, loading]);
 
   async function approvePlan() {
     if (!order || !legacyWarehouse) return;
@@ -229,10 +284,11 @@ export function FulfillmentPage({
         q: orderSearch,
       });
       setOrders(response.items);
-      setSelectedOrderId((current) =>
-        response.items.some((item) => item.id === current)
-          ? current
+      selectOrder(
+        response.items.some((item) => item.id === selectedOrderId)
+          ? selectedOrderId
           : (response.items[0]?.id ?? ""),
+        orderSearch,
       );
     } catch (err) {
       setError(errorText(err, "Không thể tìm đơn đã xác nhận."));
@@ -243,6 +299,7 @@ export function FulfillmentPage({
 
   async function saveStaffWarehouse(staffId: string) {
     const warehouseId = staffWarehouse[staffId];
+    if (warehouseId === undefined) return;
     setBusy(true);
     setError("");
     try {
@@ -253,6 +310,11 @@ export function FulfillmentPage({
       setStaff((items) =>
         items.map((item) => (item.id === updated.id ? updated : item)),
       );
+      setStaffWarehouse((values) => {
+        const next = { ...values };
+        delete next[staffId];
+        return next;
+      });
       setNotice("Đã cập nhật kho làm việc của nhân viên.");
     } catch (err) {
       setError(errorText(err, "Không thể gán kho cho nhân viên."));
@@ -261,22 +323,23 @@ export function FulfillmentPage({
     }
   }
 
-  async function act(allocation: FulfillmentAllocation, action: TaskAction) {
+  async function act(allocation: FulfillmentAllocation, action: Exclude<TaskAction, "transfer">) {
     const payload: {
       action: TaskAction;
       assignee_id?: string;
       reason?: string;
     } = { action };
-    if (action === "assign" || action === "transfer") {
+    if (action === "assign") {
       payload.assignee_id = taskAssignee[allocation.task.id];
-      if (!payload.assignee_id) {
-        setError(action === "transfer" ? "Hãy chọn người nhận chuyển giao." : "Hãy chọn nhân viên phụ trách.");
+      if (!staff.some((person) =>
+        person.id === payload.assignee_id && person.warehouse_id === allocation.warehouse_id
+      )) {
+        setError("Hãy chọn nhân viên phụ trách.");
         return;
       }
     }
-    if (action === "report" || action === "resume" || action === "transfer") {
-      const reasons = action === "transfer" ? transferReason : taskReason;
-      payload.reason = reasons[allocation.task.id]?.trim();
+    if (action === "report" || action === "resume") {
+      payload.reason = taskReason[allocation.task.id]?.trim();
       if (!payload.reason) {
         setError("Hãy nhập lý do cụ thể.");
         return;
@@ -294,9 +357,8 @@ export function FulfillmentPage({
         items.map((item) => (item.id === updated.id ? updated : item)),
       );
       setTaskReason((values) => ({ ...values, [allocation.task.id]: "" }));
-      setTransferReason((values) => ({ ...values, [allocation.task.id]: "" }));
       setTaskAssignee((values) => ({ ...values, [allocation.task.id]: "" }));
-      setNotice(action === "transfer" ? "Đã chuyển giao nhiệm vụ." : "Đã cập nhật trạng thái nhiệm vụ.");
+      setNotice("Đã cập nhật trạng thái nhiệm vụ.");
     } catch (err) {
       setError(errorText(err, "Không thể cập nhật nhiệm vụ."));
     } finally {
@@ -344,6 +406,7 @@ export function FulfillmentPage({
                 Tìm theo mã đơn
                 <input
                   aria-label="Tìm đơn đã xác nhận"
+                  disabled={busy || loading}
                   value={orderSearch}
                   onChange={(event) => setOrderSearch(event.target.value)}
                   onKeyDown={(event) => {
@@ -357,7 +420,7 @@ export function FulfillmentPage({
               <button
                 className="primary-button compact"
                 type="button"
-                disabled={busy}
+                disabled={busy || loading}
                 onClick={() => void searchConfirmedOrders()}
               >
                 Tìm đơn
@@ -367,7 +430,8 @@ export function FulfillmentPage({
                 <select
                   aria-label="Đơn hàng đã xác nhận"
                   value={selectedOrderId}
-                  onChange={(event) => setSelectedOrderId(event.target.value)}
+                  disabled={busy}
+                  onChange={(event) => selectOrder(event.target.value)}
                 >
                   <option value="">Chọn đơn</option>
                   {orders.map((item) => (
@@ -440,6 +504,7 @@ export function FulfillmentPage({
 
           <section className="management-card">
             <h2>Nhân viên kho</h2>
+            <p className="field-hint">Lưu kho chỉ đổi nơi làm việc. Để đổi người phụ trách, chọn nhiệm vụ bên dưới.</p>
             <div className="table-scroll">
               <table className="management-table">
                 <thead>
@@ -458,7 +523,8 @@ export function FulfillmentPage({
                       <td>
                         <select
                           aria-label={`Kho làm việc của ${person.full_name}`}
-                          value={staffWarehouse[person.id] ?? ""}
+                          value={staffWarehouse[person.id] ?? person.warehouse_id ?? ""}
+                          disabled={busy}
                           onChange={(event) =>
                             setStaffWarehouse((values) => ({
                               ...values,
@@ -478,7 +544,7 @@ export function FulfillmentPage({
                         <button
                           className="text-button"
                           type="button"
-                          disabled={busy}
+                          disabled={busy || (staffWarehouse[person.id] ?? person.warehouse_id ?? "") === (person.warehouse_id ?? "")}
                           onClick={() => void saveStaffWarehouse(person.id)}
                         >
                           Lưu kho
@@ -500,7 +566,13 @@ export function FulfillmentPage({
         ) : (
           allocations.map((allocation) => (
             <div key={allocation.id} className="fulfillment-task">
-              <AllocationSummary allocation={allocation} />
+              <AllocationSummary
+                allocation={allocation}
+                assignee={staff.find((person) => person.id === allocation.task.assignee_id)}
+              />
+              {transferred?.taskId === allocation.task.id && transferred.version === allocation.task.version && (
+                <div className="notice" role="status">{transferred.message}</div>
+              )}
               {coordinator ? (
                 <div className="management-form">
                   {allocation.status === "HELD" &&
@@ -519,7 +591,7 @@ export function FulfillmentPage({
                             }))
                           }
                         >
-                          <option value="">Chọn nhân viên</option>
+                          <option value="">Chọn người phụ trách</option>
                           {staff
                             .filter(
                               (person) =>
@@ -527,7 +599,7 @@ export function FulfillmentPage({
                             )
                             .map((person) => (
                               <option key={person.id} value={person.id}>
-                                {person.full_name}
+                                {staffLabel(person)}
                               </option>
                             ))}
                         </select>
@@ -547,56 +619,25 @@ export function FulfillmentPage({
                       allocation.task.status,
                     ) &&
                     allocation.task.assignee_id && (
-                      <>
-                        <label>
-                          Người nhận chuyển giao
-                          <select
-                            aria-label={`Người nhận chuyển giao ${allocation.warehouse_code}`}
-                            value={taskAssignee[allocation.task.id] ?? ""}
-                            onChange={(event) =>
-                              setTaskAssignee((values) => ({
-                                ...values,
-                                [allocation.task.id]: event.target.value,
-                              }))
-                            }
-                          >
-                            <option value="">Chọn nhân viên</option>
-                            {staff
-                              .filter(
-                                (person) =>
-                                  person.warehouse_id ===
-                                    allocation.warehouse_id &&
-                                  person.id !== allocation.task.assignee_id,
-                              )
-                              .map((person) => (
-                                <option key={person.id} value={person.id}>
-                                  {person.full_name}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
-                        <label>
-                          Lý do chuyển giao
-                          <input
-                            aria-label={`Lý do chuyển giao ${allocation.warehouse_code}`}
-                            value={transferReason[allocation.task.id] ?? ""}
-                            onChange={(event) =>
-                              setTransferReason((values) => ({
-                                ...values,
-                                [allocation.task.id]: event.target.value,
-                              }))
-                            }
-                          />
-                        </label>
-                        <button
-                          className="primary-button compact"
-                          disabled={busy}
-                          type="button"
-                          onClick={() => void act(allocation, "transfer")}
-                        >
-                          Chuyển giao nhiệm vụ
-                        </button>
-                      </>
+                      <TaskTransfer
+                        key={`${userId}:${allocation.task.id}:${allocation.task.version}:${allocation.task.assignee_id}`}
+                        allocation={allocation}
+                        staff={staff}
+                        userId={userId}
+                        busy={busy}
+                        setBusy={setBusy}
+                        onTransferred={(updated) => {
+                          setError("");
+                          setNotice("");
+                          setAllocations((items) => items.map((item) => item.id === updated.id ? updated : item));
+                          const receiver = staff.find((person) => person.id === updated.task.assignee_id);
+                          setTransferred({
+                            taskId: updated.task.id,
+                            version: updated.task.version,
+                            message: `Đã chuyển giao nhiệm vụ đơn ${updated.order_code} cho ${receiver ? staffLabel(receiver) : updated.task.assignee_name}. Trạng thái vẫn là ${taskLabels[updated.task.status]}.`,
+                          });
+                        }}
+                      />
                     )}
                   {allocation.task.status === "BLOCKED" && (
                     <>

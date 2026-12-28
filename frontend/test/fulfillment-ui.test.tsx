@@ -25,7 +25,11 @@ const { render, screen, fireEvent, cleanup, waitFor } =
 const { FulfillmentPage } =
   await import("../src/features/fulfillment/FulfillmentPage");
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/fulfillment");
+  window.sessionStorage.clear();
+});
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -271,7 +275,7 @@ test("TC-044 nhân viên kho soạn hàng đến READY", async () => {
   assert.equal(screen.queryByRole("button", { name: /xuất hàng/i }), null);
 });
 
-for (const status of ["IN_PROGRESS", "BLOCKED"]) {
+for (const status of ["IN_PROGRESS", "BLOCKED", "READY"]) {
 test(`TC-042 chuyển giao nhiệm vụ ${status} với lý do riêng`, async () => {
   const updates: unknown[] = [];
   const allocation = {
@@ -347,6 +351,10 @@ test(`TC-042 chuyển giao nhiệm vụ ${status} với lý do riêng`, async ()
 
   render(<FulfillmentPage role="COORDINATOR" userId="coordinator-1" />);
   const recipient = await screen.findByLabelText("Người nhận chuyển giao HN");
+  assert.deepEqual(
+    Array.from((recipient as HTMLSelectElement).options, (option) => option.value),
+    ["", "staff-2"],
+  );
   fireEvent.click(screen.getByRole("button", { name: "Chuyển giao nhiệm vụ" }));
   await screen.findByText("Hãy chọn người nhận chuyển giao.");
   assert.equal(updates.length, 0);
@@ -373,6 +381,8 @@ test(`TC-042 chuyển giao nhiệm vụ ${status} với lý do riêng`, async ()
       },
     ]),
   );
+  assert.ok(await screen.findByText(/Người phụ trách: Nhân viên Lan/));
+  assert.equal((screen.getByLabelText("Lý do chuyển giao HN") as HTMLInputElement).value, "");
 });
 }
 
@@ -529,4 +539,90 @@ test("coordinator có thể bỏ gán kho cho nhân viên", async () => {
 
   await waitFor(() => assert.deepEqual(assignment, { warehouse_id: null }));
   assert.ok(await screen.findByText(/đã cập nhật kho làm việc/i));
+});
+
+test("TC-042 tải lại giữ đúng đơn và người nhận, kiểm tra lại điều kiện khi quay lại tab", async () => {
+  const people = [
+    { id: "old", full_name: "Ca trước", email: "kho1", warehouse_id: "hn" },
+    { id: "next", full_name: "Ca sau", email: "kho2", warehouse_id: "hn" },
+    { id: "other", full_name: "Kho khác", email: "kho3", warehouse_id: "hcm" },
+  ];
+  const orders = [
+    { ...order, id: "first", order_code: "dh-lh" },
+    { ...order, id: "second", order_code: "dh-ca" },
+  ];
+  let active = people;
+  let recipient = people[0];
+  let writes = 0;
+  let version = 1;
+  function allocation(item: typeof order) {
+    const person = item.id === "first" ? people[1] : recipient;
+    return {
+      id: item.id, order_id: item.id, order_code: item.order_code, warehouse_id: "hn",
+      warehouse_name: "Kho A", warehouse_code: "HN", items: [], status: "HELD",
+      task: { id: "task-" + item.id, version, status: "READY", assignee_id: person.id, assignee_name: person.full_name },
+    };
+  }
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.startsWith("/api/orders?")) return json({ items: orders });
+    if (url.startsWith("/api/warehouses?")) return json({ items: warehouses });
+    if (url === "/api/fulfillment/staff") return json({ items: active });
+    for (const item of orders) {
+      if (url === "/api/orders/" + item.id) return json(item);
+      if (url === "/api/orders/" + item.id + "/availability") return json({ order_id: item.id, warehouses: [] });
+      if (url === "/api/fulfillment?order_id=" + item.id) return json({ items: [allocation(item)] });
+    }
+    if (url === "/api/fulfillment/tasks/task-second") {
+      assert.deepEqual(JSON.parse(String(init?.body)), { action: "transfer", assignee_id: "next", reason: "Đổi ca" });
+      writes++;
+      recipient = people[1];
+      version++;
+      return json(allocation(orders[1]));
+    }
+    throw new Error("Unexpected request " + url);
+  };
+  const mount = () => render(<FulfillmentPage role="COORDINATOR" userId="co" />);
+  const select = () => screen.getByLabelText("Người nhận chuyển giao HN") as HTMLSelectElement;
+  const reason = () => screen.getByLabelText("Lý do chuyển giao HN") as HTMLInputElement;
+  const send = () => fireEvent.click(screen.getByText("Chuyển giao nhiệm vụ"));
+  mount();
+  await screen.findByText(/Người phụ trách: Ca sau/);
+  fireEvent.change(screen.getByLabelText("Đơn hàng đã xác nhận"), { target: { value: "second" } });
+  await screen.findByText(/Người phụ trách: Ca trước/);
+  assert.deepEqual(Array.from(select().options, (o) => o.text), ["Chọn người nhận mới", "Ca sau (kho2)"]);
+  fireEvent.change(select(), { target: { value: "next" } });
+  send();
+  await screen.findByText("Hãy nhập lý do cụ thể.");
+  fireEvent.change(reason(), { target: { value: "Đổi ca" } });
+  cleanup();
+  mount();
+  await screen.findByText(/Người phụ trách: Ca trước/);
+  assert.equal((screen.getByLabelText("Đơn hàng đã xác nhận") as HTMLSelectElement).value, "second");
+  assert.equal(select().value, "next");
+  assert.equal(reason().value, "Đổi ca");
+  assert.equal(writes, 0);
+  active = [people[0], people[2]];
+  fireEvent(window, new Event("focus"));
+  await screen.findByText(/chưa có nhân viên khác đang hoạt động/);
+  assert.ok(!screen.queryByText("Chuyển giao nhiệm vụ"));
+  active = people;
+  fireEvent(window, new Event("focus"));
+  await screen.findByLabelText("Người nhận chuyển giao HN");
+  assert.equal(select().value, "");
+  fireEvent.change(select(), { target: { value: "next" } });
+  send();
+  await screen.findByText(/Đã chuyển giao nhiệm vụ đơn dh-ca cho Ca sau \(kho2\)/);
+  assert.equal(writes, 1);
+  assert.equal(reason().value, "");
+  fireEvent.change(reason(), { target: { value: "Lần tiếp theo" } });
+  assert.equal(reason().value, "Lần tiếp theo");
+  version++;
+  cleanup();
+  mount();
+  await screen.findByText(/Người phụ trách: Ca sau/);
+  assert.equal(reason().value, "");
+  assert.equal(select().value, "");
+  assert.equal((screen.getByLabelText("Đơn hàng đã xác nhận") as HTMLSelectElement).value, "second");
+  assert.equal(writes, 1);
 });

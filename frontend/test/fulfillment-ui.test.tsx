@@ -626,3 +626,52 @@ test("TC-042 tải lại giữ đúng đơn và người nhận, kiểm tra lạ
   assert.equal((screen.getByLabelText("Đơn hàng đã xác nhận") as HTMLSelectElement).value, "second");
   assert.equal(writes, 1);
 });
+
+test("TC-042 giữ tên tài khoản và nhãn đã khóa sau khi khóa nhân viên, đồng bộ đơn xác nhận mới khi focus", async () => {
+  const people = [
+    { id: "old", full_name: "Ca trước", email: "kho1", warehouse_id: "hn" },
+    { id: "next", full_name: "Ca sau", email: "kho2", warehouse_id: "hn" },
+  ];
+  let confirmedOrders = [{ ...order, id: "first", order_code: "dh-ca" }];
+  let active = people;
+  let oldActive = true;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.startsWith("/api/orders?")) return json({ items: confirmedOrders });
+    if (url.startsWith("/api/warehouses?")) return json({ items: warehouses });
+    if (url === "/api/fulfillment/staff") return json({ items: active });
+    if (url === "/api/orders/first") return json(confirmedOrders[0]);
+    if (url === "/api/orders/first/availability") return json({ order_id: "first", warehouses: [] });
+    if (url === "/api/fulfillment?order_id=first") {
+      return json({
+        items: [{
+          id: "alloc-1", order_id: "first", order_code: "dh-ca", warehouse_id: "hn",
+          warehouse_name: "Kho A", warehouse_code: "HN", items: [], status: "HELD",
+          task: {
+            id: "task-1", version: 3, status: "IN_PROGRESS",
+            assignee_id: "old", assignee_name: "Ca trước",
+            assignee_username: "kho1", assignee_active: oldActive,
+          },
+        }],
+      });
+    }
+    throw new Error("Unexpected request " + url);
+  };
+
+  render(<FulfillmentPage role="COORDINATOR" userId="co" />);
+  await screen.findByText(/Người phụ trách: Ca trước \(kho1\)/);
+
+  active = [people[1]];
+  oldActive = false;
+  confirmedOrders = [...confirmedOrders, { ...order, id: "new-ord", order_code: "dh-xn" }];
+  fireEvent(window, new Event("focus"));
+
+  await screen.findByText(/Người phụ trách: Ca trước \(kho1\) \(đã khóa\)/);
+  await waitFor(() => {
+    const opts = Array.from(
+      (screen.getByLabelText("Đơn hàng đã xác nhận") as HTMLSelectElement).options,
+      (o) => o.text,
+    );
+    assert.ok(opts.includes("dh-xn"));
+  });
+});

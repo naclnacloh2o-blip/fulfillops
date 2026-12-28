@@ -12,6 +12,7 @@ import { ApiError } from "../../shared/api/client";
 import {
   fulfillmentApi,
   staffLabel,
+  taskAssigneeLabel,
   type FulfillmentAllocation,
   type FulfillmentStaff,
   type TaskAction,
@@ -63,7 +64,7 @@ function AllocationSummary({
         ))}
       </ul>
       <p className="field-hint">
-        Người phụ trách: {assignee ? staffLabel(assignee) : allocation.task.assignee_name ?? "Chưa phân công"}
+        Người phụ trách: {taskAssigneeLabel(allocation.task, assignee)}
         {allocation.task.reason ? ` · Ghi chú: ${allocation.task.reason}` : ""}
       </p>
     </article>
@@ -218,11 +219,20 @@ export function FulfillmentPage({
       if (refreshing) return;
       refreshing = true;
       try {
-        const [tasks, people] = await Promise.all([
+        const [orderList, tasks, people] = await Promise.all([
+          coordinator
+            ? ordersApi.listOrders({
+                page: 1,
+                page_size: 100,
+                status: "CONFIRMED",
+                q: query || undefined,
+              })
+            : null,
           coordinator && !selectedOrderId ? null : fulfillmentApi.list(selectedOrderId || undefined),
           coordinator ? fulfillmentApi.listStaff() : null,
         ]);
         if (!current) return;
+        if (orderList) setOrders(orderList.items);
         if (tasks) setAllocations(tasks.items);
         if (people) setStaff(people.items);
       } catch (err) {
@@ -236,7 +246,7 @@ export function FulfillmentPage({
       current = false;
       window.removeEventListener("focus", refresh);
     };
-  }, [coordinator, selectedOrderId, busy, loading]);
+  }, [coordinator, selectedOrderId, query, busy, loading]);
 
   async function approvePlan() {
     if (!order || !legacyWarehouse) return;

@@ -8,7 +8,9 @@ export const FULFILLMENT_INCLUDE = {
     orderBy: [{ orderItem: { productCodeSnapshot: "asc" } }, { id: "asc" }],
   },
   task: {
-    include: { assignee: { select: { fullName: true, username: true } } },
+    include: {
+      assignee: { select: { fullName: true, username: true, active: true } },
+    },
   },
 } satisfies Prisma.AllocationInclude;
 
@@ -42,6 +44,8 @@ export function projectFulfillment(row: FulfillmentRecord) {
           assignee_name: row.task.assignee
             ? (row.task.assignee.fullName ?? row.task.assignee.username)
             : null,
+          assignee_username: row.task.assignee?.username ?? null,
+          assignee_active: row.task.assignee?.active ?? null,
           reason: row.task.reason,
           version: row.task.version,
         }

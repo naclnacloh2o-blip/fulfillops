@@ -84,6 +84,11 @@ test("TC-042 transfers an open task with a reason without changing its reservati
   ]);
 
   await rows("UPDATE users SET active=false WHERE id=$1", [staff.id]);
+  const staffUsername = (await rows("SELECT username FROM users WHERE id=$1", [staff.id]))[0].username;
+  const replacementUsername = (await rows("SELECT username FROM users WHERE id=$1", [replacement.id]))[0].username;
+  const lockedView = await get(`/fulfillment?order_id=${savedOrder.id}`, coordinator);
+  assert.equal(lockedView.items[0].task.assignee_username, staffUsername);
+  assert.equal(lockedView.items[0].task.assignee_active, false);
   const missingReason = await patch(
     taskPath,
     coordinator,
@@ -99,6 +104,8 @@ test("TC-042 transfers an open task with a reason without changing its reservati
   });
   assert.equal(transferred.task.status, "IN_PROGRESS");
   assert.equal(transferred.task.assignee_id, replacement.id);
+  assert.equal(transferred.task.assignee_username, replacementUsername);
+  assert.equal(transferred.task.assignee_active, true);
   assert.equal(
     (
       await rows("SELECT assigned_at FROM warehouse_tasks WHERE id=$1", [

@@ -32,6 +32,8 @@ export interface FulfillmentTask {
   version: number;
   assignee_id: string | null;
   assignee_name: string | null;
+  assignee_username?: string | null;
+  assignee_active?: boolean | null;
   reason: string | null;
 }
 
@@ -59,6 +61,23 @@ export function staffLabel(person: FulfillmentStaff) {
   return person.email && person.email !== person.full_name
     ? `${person.full_name} (${person.email})`
     : person.full_name;
+}
+
+export function taskAssigneeLabel(
+  task: FulfillmentTask,
+  assignee?: FulfillmentStaff,
+) {
+  let base = assignee
+    ? staffLabel(assignee)
+    : task.assignee_name &&
+        task.assignee_username &&
+        task.assignee_username !== task.assignee_name
+      ? `${task.assignee_name} (${task.assignee_username})`
+      : (task.assignee_name ?? task.assignee_username ?? "Chưa phân công");
+  if (task.assignee_id && task.assignee_active === false) {
+    base += " (đã khóa)";
+  }
+  return base;
 }
 
 export interface AllocationPlanLine {

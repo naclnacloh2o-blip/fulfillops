@@ -101,6 +101,12 @@ Mỗi lần tập tiếp theo dùng một đơn khác. Chạy lại seed chỉ t
 giữ nguyên đơn đã xác nhận và số dư hiện tại. Nếu đã có database từ bản trước,
 chạy lại bước 2 sau khi cập nhật mã nguồn để nạp dữ liệu mới.
 
+**Demo bàn giao Carrier.** Cùng bước `prisma:seed:catalog` tạo hai đơn
+`demo-carrier-001` (GHN) và `demo-carrier-002` (GHTK), có vận đơn đã bàn giao
+và chưa ghi nhận kết quả giao. Seed trừ tồn theo số lượng bàn giao và ghi sổ kho.
+Chạy lại giữ nguyên đơn đã có. Nếu thiếu tài khoản demo đang hoạt động, đối tác
+hoặc tồn khả dụng tại `kho-hn-01`, seed bỏ qua đơn tương ứng và in cảnh báo.
+
 3. Khởi tạo tài khoản Quản trị viên (`ADMIN`) đầu tiên (đặt trước `ADMIN_BOOTSTRAP_USERNAME` và `ADMIN_BOOTSTRAP_PASSWORD` có độ dài **12–128 ký tự** trong biến môi trường shell):
 
 ```sh

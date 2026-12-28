@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 
 const { config } = require("dotenv");
 const { Client } = require("pg");
+const { seedCarriers } = require("./seed-carriers.cjs");
+const { seedHandedOverShipments } = require("./seed-carrier-shipments.cjs");
 
 config({ path: resolve(__dirname, "../../.env"), quiet: true });
 
@@ -231,8 +233,11 @@ async function main(): Promise<void> {
         FROM new_orders o CROSS JOIN demo_product p
       `,
     );
+    await seedCarriers(client);
+    const handedOver = await seedHandedOverShipments(client);
     await client.query("COMMIT");
     console.log("New UC-16 drafts:", drafts.rowCount);
+    console.log("New handed-over demo carrier shipments:", handedOver);
     console.log(
       "Catalog demo seed completed without replacing existing catalog or inventory data.",
     );

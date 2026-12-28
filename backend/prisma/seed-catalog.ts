@@ -29,6 +29,14 @@ const warehouses = [
 
 const products = [
   {
+    code: "sp-ca",
+    name: "Pin sạc dự phòng Xiaomi 10000mAh",
+    unit: "cai",
+    price: "350000",
+    weight: "0.250",
+    active: true,
+  },
+  {
     code: "sp-uc16",
     name: "Áo demo UC-16",
     unit: "cai",
@@ -156,6 +164,7 @@ async function main(): Promise<void> {
     );
 
     const inventories = [
+      ["kho-hn-01", "sp-ca", 100],
       ["kho-hn-01", "sp-uc16", 100],
       ["kho-hn-01", "sp-keyboard-k2", 50],
       ["kho-hn-01", "sp-mouse-mx3", 20],
@@ -165,9 +174,15 @@ async function main(): Promise<void> {
     ] as const;
 
     for (const [warehouseCode, productCode, quantity] of inventories) {
-      // A new UC-16 product also needs stock on databases seeded before this demo.
+      // New demo products also need initial stock on databases seeded before them.
       if (!insertedProducts.has(productCode)) continue;
-      if (productCode !== "sp-uc16" && !insertedWarehouses.has(warehouseCode)) continue;
+      if (
+        productCode !== "sp-uc16" &&
+        productCode !== "sp-ca" &&
+        !insertedWarehouses.has(warehouseCode)
+      ) {
+        continue;
+      }
       const warehouseId = warehouseIds.get(warehouseCode);
       const productId = productIds.get(productCode);
       if (!warehouseId || !productId) {
@@ -231,8 +246,156 @@ async function main(): Promise<void> {
         FROM new_orders o CROSS JOIN demo_product p
       `,
     );
+    // Dedicated shift-handover staff (kho-ca1 / kho-ca2) and one open IN_PROGRESS
+    // order (demo-ca-01) for UC-03 + UC-18 so locking kho-ca1 never affects other scenarios.
+    const shiftStaff = await client.query(
+      `
+        WITH template_staff AS (
+          SELECT password_hash FROM users
+          WHERE username IN ('warehouse01', 'coordinator01', 'kho1')
+          ORDER BY
+            (username = 'warehouse01' AND active) DESC,
+            (username = 'warehouse01') DESC,
+            (username = 'coordinator01' AND active) DESC,
+            (username = 'kho1' AND active) DESC
+          LIMIT 1
+        ), hn AS (
+          SELECT id FROM warehouses
+          WHERE warehouse_code = 'kho-hn-01' AND active
+          LIMIT 1
+        ), desired(username, full_name) AS (
+          VALUES
+            ('kho-ca1', 'Trần Văn Hùng (Ca trước)'),
+            ('kho-ca2', 'Lê Thị Mai (Ca sau)')
+        )
+        INSERT INTO users (
+          id, username, full_name, password_hash, role, active,
+          warehouse_id, created_at, updated_at
+        )
+        SELECT gen_random_uuid(), d.username, d.full_name, t.password_hash,
+               'WAREHOUSE_STAFF'::user_role, TRUE, hn.id, NOW(), NOW()
+        FROM desired d
+        CROSS JOIN template_staff t
+        CROSS JOIN hn
+        ON CONFLICT (username) DO NOTHING
+        RETURNING username
+      `,
+    );
+
+    const shiftOrder = await client.query(
+      `
+        WITH guard AS (
+          SELECT 1
+          WHERE NOT EXISTS (
+            SELECT 1 FROM orders WHERE order_code = 'demo-ca-01'
+          )
+        ), coordinator AS (
+          SELECT id FROM users
+          WHERE role = 'COORDINATOR' AND active AND username IN ('dieuphoi', 'coordinator01')
+          ORDER BY username = 'dieuphoi' DESC
+          LIMIT 1
+        ), staff AS (
+          SELECT id, warehouse_id FROM users
+          WHERE username = 'kho-ca1' AND role = 'WAREHOUSE_STAFF' AND active
+          LIMIT 1
+        ), demo_stock AS (
+          SELECT p.id AS product_id, p.product_code, p.name, p.unit,
+                 p.current_unit_price_vnd, p.unit_weight_kg,
+                 i.id AS inventory_id, i.warehouse_id, i.quantity, i.reserved_quantity
+          FROM products p
+          JOIN inventories i ON i.product_id = p.id
+          JOIN warehouses w ON w.id = i.warehouse_id
+          JOIN staff s ON s.warehouse_id = w.id
+          WHERE p.product_code = 'sp-ca' AND p.active
+            AND w.warehouse_code = 'kho-hn-01' AND w.active
+            AND i.quantity - i.reserved_quantity >= 10
+          FOR UPDATE OF i
+        ), new_order AS (
+          INSERT INTO orders (
+            id, order_code, recipient_name, recipient_phone, delivery_address,
+            status, source, item_type_count, order_total_vnd, expected_delivery_at,
+            created_by, updated_by, confirmed_by, confirmed_at, version, updated_at
+          )
+          SELECT gen_random_uuid(), 'demo-ca-01', 'Trần Minh Quân', '0912345602',
+                 'Số 15 Tạ Quang Bửu, Hai Bà Trưng, Hà Nội', 'CONFIRMED', 'MANUAL',
+                 1, d.current_unit_price_vnd * 10, NOW() + INTERVAL '7 days',
+                 c.id, c.id, c.id, NOW(), 2, NOW()
+          FROM guard
+          CROSS JOIN coordinator c
+          CROSS JOIN demo_stock d
+          ON CONFLICT (order_code) DO NOTHING
+          RETURNING id
+        ), new_item AS (
+          INSERT INTO order_items (
+            id, order_id, product_id, quantity, product_code_snapshot,
+            product_name_snapshot, unit_snapshot, unit_price_vnd_snapshot, unit_weight_kg_snapshot
+          )
+          SELECT gen_random_uuid(), o.id, d.product_id, 10, d.product_code,
+                 d.name, d.unit, d.current_unit_price_vnd, d.unit_weight_kg
+          FROM new_order o
+          CROSS JOIN demo_stock d
+          RETURNING id, order_id
+        ), new_allocation AS (
+          INSERT INTO allocations (
+            id, order_id, warehouse_id, generation, status,
+            approved_by, approved_at, created_at, updated_at
+          )
+          SELECT gen_random_uuid(), o.id, d.warehouse_id, 1, 'HELD',
+                 c.id, NOW(), NOW(), NOW()
+          FROM new_order o
+          CROSS JOIN coordinator c
+          CROSS JOIN demo_stock d
+          RETURNING id, warehouse_id
+        ), new_alloc_item AS (
+          INSERT INTO allocation_items (id, allocation_id, order_item_id, quantity, created_at)
+          SELECT gen_random_uuid(), a.id, oi.id, 10, NOW()
+          FROM new_allocation a
+          CROSS JOIN new_item oi
+          RETURNING id
+        ), new_task AS (
+          INSERT INTO warehouse_tasks (
+            id, allocation_id, status, assignee_id, version,
+            assigned_at, started_at, created_at, updated_at
+          )
+          SELECT gen_random_uuid(), a.id, 'IN_PROGRESS', s.id, 3,
+                 NOW() - INTERVAL '10 minutes', NOW() - INTERVAL '5 minutes', NOW(), NOW()
+          FROM new_allocation a
+          CROSS JOIN staff s
+          RETURNING id
+        ), reserve_stock AS (
+          UPDATE inventories i
+          SET reserved_quantity = i.reserved_quantity + 10,
+              version = i.version + 1,
+              updated_by = c.id,
+              updated_at = NOW()
+          FROM demo_stock d
+          CROSS JOIN coordinator c
+          CROSS JOIN new_allocation a
+          WHERE i.id = d.inventory_id
+          RETURNING i.warehouse_id, i.product_id, d.quantity AS before_on_hand,
+                    i.quantity AS after_on_hand, d.reserved_quantity AS before_reserved,
+                    i.reserved_quantity AS after_reserved, a.id AS allocation_id, c.id AS actor_id
+        )
+        INSERT INTO inventory_movements (
+          id, warehouse_id, product_id, movement_type,
+          before_on_hand, delta_on_hand, after_on_hand,
+          before_reserved, delta_reserved, after_reserved,
+          reference_type, reference_id, reason, actor_id
+        )
+        SELECT gen_random_uuid(), r.warehouse_id, r.product_id, 'RESERVE',
+               r.before_on_hand, 0, r.after_on_hand,
+               r.before_reserved, 10, r.after_reserved,
+               'ALLOCATION', r.allocation_id, 'Xác nhận đơn và giữ hàng demo UC-03/UC-18', r.actor_id
+        FROM reserve_stock r
+        CROSS JOIN new_alloc_item
+        CROSS JOIN new_task
+      `,
+    );
+
     await client.query("COMMIT");
     console.log("New UC-16 drafts:", drafts.rowCount);
+    console.log("New UC-03/UC-18 shift staff:", shiftStaff.rowCount);
+    console.log("New UC-03/UC-18 shift order:", shiftOrder.rowCount);
     console.log(
       "Catalog demo seed completed without replacing existing catalog or inventory data.",
     );

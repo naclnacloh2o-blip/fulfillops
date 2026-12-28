@@ -317,6 +317,7 @@ export function OrdersPage({
         unit_price_vnd: item.unit_price_vnd_snapshot,
       })),
     );
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function handleSuggestCode() {

@@ -552,7 +552,7 @@ export function CarrierHandoverPanel() {
           </label>
         </div>
 
-        <div className="ops-grid ops-grid--2">
+        <div className="ops-grid ops-grid--2" style={{ alignItems: "start" }}>
           <div>
             {shipments.length === 0 ? (
               <EmptyState

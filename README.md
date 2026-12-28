@@ -85,6 +85,7 @@ docker run --rm node:24.22.2-bookworm-slim node -e "console.log(require('node:cr
 2. Khởi chạy PostgreSQL, áp dụng đủ 9 migration, nạp dữ liệu mẫu và bật ứng dụng:
 
 ```sh
+docker compose build backend
 docker compose up -d postgres
 docker compose run --rm backend npm run prisma:migrate:deploy --workspace=@fulfillops/backend
 docker compose run --rm backend npm run prisma:seed --workspace=@fulfillops/backend
@@ -97,8 +98,8 @@ tìm `demo-uc16-01`, `demo-uc16-02` hoặc `demo-uc16-03`. Mỗi đơn nháp đ�
 Chọn kho `kho-hn-01` để xác nhận. Lần đầu, tồn thực tế / đang giữ / khả dụng
 chuyển từ 100 / 0 / 100 sang 100 / 10 / 90 và nhiệm vụ kho ở trạng thái Chờ phân công.
 Mỗi lần tập tiếp theo dùng một đơn khác. Chạy lại seed chỉ thêm mã còn thiếu khi đủ hàng,
-giữ nguyên đơn đã xác nhận và số dư hiện tại. Nếu dùng Docker với bản cũ, build lại
-backend trước khi chạy seed để nhận mã mới.
+giữ nguyên đơn đã xác nhận và số dư hiện tại. Nếu đã có database từ bản trước,
+chạy lại bước 2 sau khi cập nhật mã nguồn để nạp dữ liệu mới.
 
 3. Khởi tạo tài khoản Quản trị viên (`ADMIN`) đầu tiên (đặt trước `ADMIN_BOOTSTRAP_USERNAME` và `ADMIN_BOOTSTRAP_PASSWORD` có độ dài **12–128 ký tự** trong biến môi trường shell):
 
